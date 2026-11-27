@@ -1,7 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Menu } from 'lucide-react'
-import { Button, Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@cyber/ui'
+import { Button, Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger, ThemeToggle } from '@cyber/ui'
+import { useTheme } from '@cyber/theme'
 import { Brand } from './Brand'
+
+/** 亮/暗主题开关：rail 底部一行，与导航同栏；窄屏抽屉里同样可用。 */
+function ThemeRailToggle() {
+  const { isDark, toggle } = useTheme()
+  return (
+    <div className="mx-3 mt-2 flex shrink-0 items-center justify-between px-2.5">
+      <span className="text-caption font-medium text-ink-3">外观</span>
+      <ThemeToggle isDark={isDark} onToggle={toggle} size="sm" toLightLabel="切换到亮色主题" toDarkLabel="切换到暗色主题" />
+    </div>
+  )
+}
 
 /** The shell's first tab stop: jump past the rail and its repeated navigation
  *  into the page's <main> landmark (Page renders it with `tabIndex={-1}`). */
@@ -47,6 +59,7 @@ export function ConsoleRail({ title, active, context, children, footer }: {
     <div className="mx-3 mb-2 border-t border-hairline px-2.5 pt-3 text-caption font-medium text-ink-3">{title}</div>
     {context && <div className="mx-3 mb-3 shrink-0">{context}</div>}
     {children}
+    <ThemeRailToggle />
     <div className="m-3 mt-auto shrink-0 border-t border-hairline pt-3">{footer}</div>
   </>
   return <>

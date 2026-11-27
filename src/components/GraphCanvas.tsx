@@ -120,6 +120,10 @@ interface Props {
    * 照常生效（主干边加粗、节点编号），两者互不覆盖。
    */
   coldDim?: boolean
+  /**
+   * 星团总览（资产图）：域名/网段画成发光星团而不是圆点。仅总览层开启。
+   */
+  clusterMode?: boolean
   onSelect: (id: string | null) => void
 }
 
@@ -165,7 +169,7 @@ function visibleEdges(edges: GraphEdge[], showOrigin: boolean): GraphEdge[] {
  * so the frame loop always paints the current selection.
  */
 export const GraphCanvas = forwardRef<GraphControls, Props>(function GraphCanvas(
-  { model, selected, matches, showLabels, layout, cameraKey, ready = true, timeGate, hoverPreview = true, onSelect, showOriginLinks = true, showHelpers = true, rightInset = 0, leftInset = 0, bottomInset = 0, coldDim = false },
+  { model, selected, matches, showLabels, layout, cameraKey, ready = true, timeGate, hoverPreview = true, onSelect, showOriginLinks = true, showHelpers = true, rightInset = 0, leftInset = 0, bottomInset = 0, coldDim = false, clusterMode = false },
   ref,
 ) {
   const wrapRef = useRef<HTMLDivElement | null>(null)
@@ -266,8 +270,8 @@ export const GraphCanvas = forwardRef<GraphControls, Props>(function GraphCanvas
   // from the deterministic layout, so a drop has to be re-applied to each new
   // sim. Only 重新布局 (or a layout switch) clears it.
   const manualRef = useRef(new Map<string, { x: number; y: number }>())
-  const stateRef = useRef({ selected, matches, showLabels, showHelpers, timeGate, hoverPreview, rightInset, leftInset, bottomInset, coldDim })
-  stateRef.current = { selected, matches, showLabels, showHelpers, timeGate, hoverPreview, rightInset, leftInset, bottomInset, coldDim }
+  const stateRef = useRef({ selected, matches, showLabels, showHelpers, timeGate, hoverPreview, rightInset, leftInset, bottomInset, coldDim, clusterMode })
+  stateRef.current = { selected, matches, showLabels, showHelpers, timeGate, hoverPreview, rightInset, leftInset, bottomInset, coldDim, clusterMode }
   // The 发起边 drawing switch filters sim.edges (so paint AND hit-testing agree),
   // but the unfiltered model is the source of truth when it is toggled back on.
   const modelRef = useRef(model)
@@ -611,7 +615,16 @@ export const GraphCanvas = forwardRef<GraphControls, Props>(function GraphCanvas
     // on a settled canvas.
     if (focusFadeUntilRef.current > performance.now()) start()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, matches, showLabels, showHelpers, timeGate, hoverPreview, rightInset, leftInset, coldDim])
+  }, [selected, matches, showLabels, showHelpers, timeGate, hoverPreview, rightInset, leftInset, coldDim, clusterMode])
+
+  // A theme flip repaints the map from the rebuilt palette (canvas-theme.ts
+  // re-reads the CSS tokens on the next paint; this schedules it).
+  useEffect(() => {
+    window.addEventListener('zrcin:themechange', paintOnce)
+    return () => window.removeEventListener('zrcin:themechange', paintOnce)
+    // paintOnce reads every mutable input through refs, so one closure is fine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   /** One coalesced size measurement per frame (see the resize effect). */
   function scheduleSizeSync() {
@@ -873,6 +886,7 @@ export const GraphCanvas = forwardRef<GraphControls, Props>(function GraphCanvas
       timeGate: state.timeGate,
       rightInset: state.rightInset,
       leftInset: state.leftInset,
+      clusterMode: state.clusterMode,
     })
     // 验收钩子：这一帧的绘制耗时写进 data-frame-ms（每 500ms 一次，不全量写 DOM）。
     // 星图观感是纯绘制改动，成本必须能从页面直接读到，不用另开 profiler。
@@ -1688,7 +1702,7 @@ export const GraphCanvas = forwardRef<GraphControls, Props>(function GraphCanvas
         aria-label={ariaLabel}
         aria-describedby={helpID}
         aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Enter Escape"
-        className="absolute inset-0 touch-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70 focus-visible:outline-offset-2"
+        className="absolute inset-0 h-full w-full touch-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70 focus-visible:outline-offset-2"
         onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

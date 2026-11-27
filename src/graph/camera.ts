@@ -32,9 +32,13 @@ export interface Bounds {
  * Where one project's last camera lives. The view belongs to the project, not
  * to this component instance: the graph page unmounts when the operator opens
  * another panel and a reload tears it down, so the camera has to outlive both.
+ *
+ * v2：画布 CSS 尺寸修复（显式 h-full w-full）之前，HiDPI 下画布被放大 dpr 倍，
+ * 保存的 x/y 平移量按错误的视口几何算出——直接恢复会把图谱放回错误位置。
+ * 换版本号让旧值全部失效，首帧回到 openCamera 的居中取景。
  */
 export function cameraStorageKey(projectID: string): string {
-  return `zrcin.graph.camera:${projectID}`
+  return `zrcin.graph.camera.v2:${projectID}`
 }
 
 /**

@@ -37,11 +37,11 @@ test('the cyber-ui tokens keep their exact values in both themes', () => {
   // A representative cross-section: background/card/primary/ink/radius. If a
   // component pass ever needs a new colour it adds one; it never retunes these.
   assert.equal(token('--radius', 'light'), '0.5rem')
-  assert.equal(token('--background', 'light'), '#f4f5f7')
+  assert.equal(token('--background', 'light'), '#fafafa')
   assert.equal(token('--card', 'light'), '#ffffff')
   assert.equal(token('--primary', 'light'), '#c92a2a')
   assert.equal(token('--ink-1', 'light'), '#14161b')
-  assert.equal(token('--border', 'light'), '#dfe2e8')
+  assert.equal(token('--border', 'light'), '#e6e9ee')
 
   assert.equal(token('--background', 'dark'), '#0a0c10')
   assert.equal(token('--surface-1', 'dark'), '#0d1015')

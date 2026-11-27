@@ -15,7 +15,7 @@
 // 坐标换算回世界坐标交给 onCenter（GraphPanel 接 canvas.centerOn）。
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { EdgeKind, GraphModel, GraphNode } from '@/graph/model'
-import { CANVAS, MATCH_RING, edgeStyle, halfExtentX, nodeColor } from '@/graph/render'
+import { CANVAS, MATCH_RING, edgeStyle, halfExtentX, nodeColor, PAINT, ensureCanvasTheme } from '@/graph/render'
 import { radiusOf, type LayoutMode } from '@/graph/sim'
 import { useHovered, useView, type GraphView } from '@/graph/view-store'
 import { GraphResizeHandle, useGraphResize, type OverlaySize } from './GraphResize'
@@ -34,7 +34,7 @@ export const MINI_LONG = 168
 export const MINI_MIN = 88
 /** 最大边占画布的份额：小地图不能反客为主盖住要读的图。 */
 export const MINI_MAX_RATIO = 1 / 3
-/** 尺寸记忆：与相机（zrcin.graph.camera:<项目>）、右侧面板宽度同一族。 */
+/** 尺寸记忆：与相机（zrcin.graph.camera.v2:<项目>）、右侧面板宽度同一族。 */
 export const MINI_SIZE_KEY = 'zrcin.graph.minimapSize'
 const PADDING = 7
 const FRAME_INSET = 3
@@ -57,9 +57,11 @@ const MAX_VISIBLE_EDGES = 36
 const FULL_VIEW = 0.97
 
 const TAU = Math.PI * 2
-const VIEWPORT_DIM = 'rgba(5,7,10,0.42)'
-const VIEWPORT_FRAME = 'rgba(231,234,240,0.95)'
-const FOCUS_RING = 'rgba(231,234,240,0.95)'
+// 视口暗角与亮框：与主画布同源（canvas-theme 的 PAINT，主题切换时一起重建），
+// 缩略图永远不会比主图先换色。
+const VIEWPORT_DIM = () => PAINT.viewportDim
+const VIEWPORT_FRAME = () => PAINT.viewportFrame
+const FOCUS_RING = () => PAINT.viewportFrame
 
 interface WorldBounds {
   minX: number
@@ -340,6 +342,7 @@ export function GraphMinimap({
     const canvas = canvasRef.current
     const current = sceneRef.current
     if (!canvas || !current) return
+    ensureCanvasTheme()
     const dpr = typeof window !== 'undefined' && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1
     const pixelW = Math.round(size.w * dpr)
     const pixelH = Math.round(size.h * dpr)
@@ -430,20 +433,20 @@ export function GraphMinimap({
       ctx.beginPath()
       ctx.rect(0, 0, size.w, size.h)
       if (visible) ctx.rect(rx, ry, rw, rh)
-      ctx.fillStyle = VIEWPORT_DIM
+      ctx.fillStyle = VIEWPORT_DIM()
       ctx.fill('evenodd')
       ctx.restore()
       if (visible) {
         ctx.globalAlpha = 1
-        ctx.fillStyle = 'rgba(231,234,240,0.05)'
+        ctx.fillStyle = PAINT.viewportHighlight
         ctx.fillRect(rx, ry, rw, rh)
         // 深色垫底再描亮框，压得住下面的灰色密度。
         if (clipped) ctx.setLineDash([3, 3])
         ctx.lineWidth = 2.4
-        ctx.strokeStyle = 'rgba(5,7,10,0.8)'
+        ctx.strokeStyle = PAINT.viewportFrameUnder
         ctx.strokeRect(rx, ry, rw, rh)
         ctx.lineWidth = 1
-        ctx.strokeStyle = VIEWPORT_FRAME
+        ctx.strokeStyle = VIEWPORT_FRAME()
         ctx.strokeRect(rx, ry, rw, rh)
         ctx.setLineDash([])
       }
@@ -463,7 +466,7 @@ export function GraphMinimap({
       const n = current.model.byId.get(current.hovered)
       if (n) {
         ctx.lineWidth = 1.2
-        ctx.strokeStyle = FOCUS_RING
+        ctx.strokeStyle = FOCUS_RING()
         ctx.beginPath()
         ctx.arc(xOf(n.x), yOf(n.y), 4, 0, TAU)
         ctx.stroke()
@@ -496,6 +499,13 @@ export function GraphMinimap({
   useEffect(() => {
     drawRef.current(typeof performance !== 'undefined' ? performance.now() : 0)
   }, [bounds, model, view, live, motion, hovered, matches])
+
+  // 主题切换：canvas-theme 重建调色板后补画一帧，缩略图与主图同一帧换色。
+  useEffect(() => {
+    const repaint = () => drawRef.current(typeof performance !== 'undefined' ? performance.now() : 0)
+    window.addEventListener('zrcin:themechange', repaint)
+    return () => window.removeEventListener('zrcin:themechange', repaint)
+  }, [])
 
   // prefers-reduced-motion 是无障碍设置：环仍画出来，但不再转动。
   useEffect(() => {

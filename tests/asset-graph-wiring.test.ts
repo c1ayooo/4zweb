@@ -37,12 +37,32 @@ test('the tree reads left-to-right from a project card, no drill mode', () => {
   assert.match(panel, /canvas\.current\?\.fit\(\{ margin: 0\.14, capAtOne: true \}\)/)
 })
 
-test('focusing a domain uses the subtree with an explicit way back', () => {
+test('focusing a domain uses the asset subtree with an explicit way back', () => {
   const panel = read('components/assets/AssetGraphPanel.tsx')
-  assert.match(panel, /subtree\(view, id\)/)
-  assert.match(panel, /filterAssetModel\(model, focusIds\)/)
+  // The asset hierarchy rides brief edges, which chain.ts's subtree() never
+  // walks — the focus must come from the asset graph's own downstream closure.
+  assert.match(panel, /assetSubtreeIds\(full, id\)/)
+  assert.match(panel, /filterAssetModel\(full, focusIds\)/)
+  assert.doesNotMatch(panel, /subtree\(/)
   assert.match(panel, /只看这棵子树/)
   assert.match(panel, /返回全图/)
+})
+
+test('the overview folds each top-level asset into one cluster, click zooms in', () => {
+  const panel = read('components/assets/AssetGraphPanel.tsx')
+  const lib = read('lib/asset-graph.ts')
+  // 星团 is the opening view; the tidy tree stays one toggle away.
+  assert.match(panel, /useState<'cluster' \| 'tree'>\('cluster'\)/)
+  assert.match(panel, /buildAssetOverviewModel/)
+  assert.match(panel, /clusterMode=\{clusterView\}/)
+  // A cluster click enters the subtree instead of parking on a selection.
+  assert.match(panel, /handleSelect/)
+  assert.match(panel, /setFocusIds\(assetSubtreeIds\(full, id\)\)/)
+  // The overview model keeps the fence colours honest: cluster nodes stay
+  // facts with their kind, sized by the downstream count.
+  assert.match(lib, /export function buildAssetOverviewModel/)
+  assert.match(lib, /clusterRadiusOf/)
+  assert.match(lib, /export function assetSubtreeIds/)
 })
 
 test('leaving the fence goes through the stated consequences', () => {

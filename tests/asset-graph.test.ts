@@ -4,7 +4,10 @@ import {
   ASSET_FACT_KINDS,
   assetFenceOf,
   assetKindLabel,
+  assetSubtreeIds,
   buildAssetGraphModel,
+  buildAssetOverviewModel,
+  clusterRadiusOf,
   filterAssetModel,
 } from '../src/lib/asset-graph.ts'
 import type { AssetGraph } from '../src/lib/types.ts'
@@ -85,15 +88,114 @@ test('subtree focus keeps the branch and drops the rest', () => {
       ],
     }),
   )
-  const focused = filterAssetModel(full, new Set(['asset:project', 'asset:row:a.example', 'asset:host:h1', 'asset:service:s1']))
+  const seed = 'asset:row:a.example'
+  // The closure is self + descendants only: the project card stays out of a
+  // focused view on purpose (the header already says 只看这棵子树).
+  const focused = filterAssetModel(full, assetSubtreeIds(full, seed))
   assert.deepEqual(
     focused.nodes.map((n) => n.label).sort(),
-    [':443', 'a.example', 'h1', '项目'],
+    [':443', 'a.example', 'h1'],
   )
-  assert.equal(focused.edges.length, 3)
+  assert.equal(focused.edges.length, 2)
   assert.equal(focused.byId.get('asset:row:b.example'), undefined)
   assert.deepEqual(focused.incoming.get('asset:host:h1'), ['asset:row:a.example'])
   assert.ok(focused.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y)))
+})
+
+// 星团的下游闭包：自己 + 全部后代；未知 id 得空集而不是抛错。这是点击放大
+// 与「只看这棵子树」共用的集合——chain.ts 的 subtree() 只走 premise/intent
+// 边，资产层级边是 brief，它从来不是这里的答案。
+test('assetSubtreeIds collects the whole downstream and keeps the seed', () => {
+  const full = buildAssetGraphModel(
+    graph({
+      nodes: [
+        { id: 'asset:project', kind: 'project', label: '项目' },
+        { id: 'asset:row:a.example', kind: 'domain', label: 'a.example' },
+        { id: 'asset:row:b.example', kind: 'domain', label: 'b.example' },
+        { id: 'asset:host:h1', kind: 'host', label: 'h1' },
+        { id: 'asset:service:s1', kind: 'service', label: ':443' },
+        { id: 'asset:url:u1', kind: 'url', label: '/a' },
+      ],
+      edges: [
+        { id: 'e1', source: 'asset:project', target: 'asset:row:a.example', kind: 'contains' },
+        { id: 'e2', source: 'asset:project', target: 'asset:row:b.example', kind: 'contains' },
+        { id: 'e3', source: 'asset:row:a.example', target: 'asset:host:h1', kind: 'contains' },
+        { id: 'e4', source: 'asset:host:h1', target: 'asset:service:s1', kind: 'contains' },
+        { id: 'e5', source: 'asset:service:s1', target: 'asset:url:u1', kind: 'contains' },
+      ],
+    }),
+  )
+  const ids = assetSubtreeIds(full, 'asset:row:a.example')
+  assert.equal(ids.size, 4)
+  for (const id of ['asset:row:a.example', 'asset:host:h1', 'asset:service:s1', 'asset:url:u1']) {
+    assert.ok(ids.has(id), id)
+  }
+  assert.equal(ids.has('asset:row:b.example'), false)
+  assert.equal(ids.has('asset:project'), false)
+  assert.equal(assetSubtreeIds(full, 'asset:nope').size, 0)
+  assert.equal(assetSubtreeIds(full, '').size, 0)
+})
+
+// 星团总览：每个顶级资产折成一团星——kind/围栏原样保留（配色照读），规模
+// 按下游资产数放大，边只剩 项目 → 星团；子树在聚焦之后才回到画布。
+test('the overview folds the tree into one cluster per top-level asset', () => {
+  const full = buildAssetGraphModel(
+    graph({
+      nodes: [
+        { id: 'asset:project', kind: 'project', label: '项目' },
+        { id: 'asset:row:a.example', kind: 'domain', label: 'a.example', fence: 'in_fence' },
+        { id: 'asset:row:b.example', kind: 'range', label: '10.0.0.0/8' },
+        { id: 'asset:host:h1', kind: 'host', label: 'h1' },
+        { id: 'asset:service:s1', kind: 'service', label: ':443' },
+      ],
+      edges: [
+        { id: 'e1', source: 'asset:project', target: 'asset:row:a.example', kind: 'contains' },
+        { id: 'e2', source: 'asset:project', target: 'asset:row:b.example', kind: 'contains' },
+        { id: 'e3', source: 'asset:row:a.example', target: 'asset:host:h1', kind: 'contains' },
+        { id: 'e4', source: 'asset:host:h1', target: 'asset:service:s1', kind: 'contains' },
+      ],
+    }),
+  )
+  const overview = buildAssetOverviewModel(
+    graph({
+      nodes: [
+        { id: 'asset:project', kind: 'project', label: '项目' },
+        { id: 'asset:row:a.example', kind: 'domain', label: 'a.example', fence: 'in_fence' },
+        { id: 'asset:row:b.example', kind: 'range', label: '10.0.0.0/8' },
+        { id: 'asset:host:h1', kind: 'host', label: 'h1' },
+        { id: 'asset:service:s1', kind: 'service', label: ':443' },
+      ],
+      edges: [
+        { id: 'e1', source: 'asset:project', target: 'asset:row:a.example', kind: 'contains' },
+        { id: 'e2', source: 'asset:project', target: 'asset:row:b.example', kind: 'contains' },
+        { id: 'e3', source: 'asset:row:a.example', target: 'asset:host:h1', kind: 'contains' },
+        { id: 'e4', source: 'asset:host:h1', target: 'asset:service:s1', kind: 'contains' },
+      ],
+    }),
+  )
+  assert.equal(overview.nodes.length, 3)
+  const domain = overview.byId.get('asset:row:a.example')
+  assert.equal(domain?.type, 'fact')
+  assert.equal(domain?.kind, 'domain')
+  assert.equal(domain?.fence, 'in_fence')
+  // 星数 = 下游资产数（h1 + s1），规模半径同步放大且进命中测试（quadtree 的
+  // radiusOf 对 w > 0 的域名/网段直接取 w）。
+  assert.equal(domain?.degree, 2)
+  assert.equal(domain?.w, clusterRadiusOf(2))
+  assert.equal(domain?.h, 0)
+  assert.equal(overview.byId.get('asset:row:b.example')?.degree, 0)
+  assert.equal(overview.edges.length, 2)
+  assert.ok(overview.edges.every((e) => e.source === 'asset:project'))
+  // 聚焦仍然从整树取子树：overview 只负责总览层这一帧。
+  const zoomed = filterAssetModel(full, assetSubtreeIds(full, 'asset:row:a.example'))
+  assert.deepEqual(zoomed.nodes.map((n) => n.label).sort(), [':443', 'a.example', 'h1'])
+})
+
+test('clusterRadiusOf scales with children and stays bounded', () => {
+  assert.equal(clusterRadiusOf(0), 16)
+  assert.ok(clusterRadiusOf(5) > clusterRadiusOf(1))
+  assert.equal(clusterRadiusOf(500), clusterRadiusOf(22))
+  assert.equal(clusterRadiusOf(-3), 16)
 })
 
 test('asset kind vocabulary and missing-data fallback', () => {

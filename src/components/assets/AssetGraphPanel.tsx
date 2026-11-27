@@ -1,12 +1,14 @@
 // The asset tree panel (spec #1 工单7-9/#8, the operator's aligned revision):
 // the same canvas, toolbar, minimap, list view and dock widths the engagement
-// map uses, pointed at the project-rooted asset tree. The layered tidy-tree
-// layout reads it left-to-right and symmetric — 项目卡片 → 域名/独立IP/网段 →
-// 主机 → 接口 → URL — exactly like the engagement graph's 链路树.
+// map uses, pointed at the project-rooted asset tree.
 //
-// One canvas, one tree: there is no second view to switch into. Focusing a
-// domain is 只看这棵子树 (the engagement graph's own subtree mechanism), and
-// the table one header toggle away remains the page's other reading.
+// The opening view is the 星团 overview (lib/asset-graph.ts folds the tree):
+// each domain / 独立IP / 网段 is one star cluster — a glowing core in its fence
+// colour, one star per downstream asset, sized by that count. Clicking a
+// cluster zooms the camera into its full subtree — 主机 → 接口 → URL, drawn as
+// the layered tidy-tree exactly like the engagement graph's 链路树); 返回全图
+// comes back. The tidy tree remains one toggle away, and the table view one
+// header toggle beyond that.
 //
 // The node panel is this panel's own: an asset node has fence standing, a
 // functional summary, tested reading, vulnerability tags and two actions
@@ -14,7 +16,7 @@
 // know about.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Focus, MessageSquarePlus, ShieldOff } from 'lucide-react'
+import { Focus, MessageSquarePlus, Orbit, ShieldOff } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -27,6 +29,8 @@ import {
   DialogTitle,
   Spinner,
   Textarea,
+  ToggleGroup,
+  ToggleGroupItem,
   useConfirm,
 } from '@cyber/ui'
 import { GraphCanvas, type GraphControls } from '@/components/GraphCanvas'
@@ -36,11 +40,16 @@ import { GraphToolbar } from '@/components/graph/GraphToolbar'
 import { DockResizeHandle, useDockSize, type DockSize } from '@/components/graph/DockResize'
 import { useViewWidth, useHovered } from '@/graph/view-store'
 import type { GraphModel } from '@/graph/model'
-import { subtree } from '@/graph/chain'
 import type { LayoutMode } from '@/graph/sim'
 import { cameraStorageKey } from '@/graph/camera'
 import { api } from '@/lib/api'
-import { assetKindLabel, buildAssetGraphModel, filterAssetModel } from '@/lib/asset-graph'
+import {
+  assetKindLabel,
+  assetSubtreeIds,
+  buildAssetGraphModel,
+  buildAssetOverviewModel,
+  filterAssetModel,
+} from '@/lib/asset-graph'
 import { FENCE_LABELS, fenceStateOf, fenceVariant } from '@/lib/assets'
 import { randomRequestKey } from '@/lib/directive'
 import { fmtInt, severityVariant } from '@/lib/format'
@@ -67,12 +76,16 @@ export function AssetGraphPanel({ current }: Props) {
     nodes: data.data?.nodes ?? [],
     edges: data.data?.edges ?? [],
   }
-  const model = useMemo(() => buildAssetGraphModel(data.data), [data.data])
+  // 两份模型共用一次 API 读数：`full` 是整棵树，`overview` 把每个顶级资产
+  // 折成一团星。聚焦（点击星团 / 只看这棵子树）永远从 full 里取子树。
+  const full = useMemo(() => buildAssetGraphModel(data.data), [data.data])
+  const overview = useMemo(() => buildAssetOverviewModel(data.data), [data.data])
   const canvas = useRef<GraphControls | null>(null)
   const stageWidth = useViewWidth()
   const dock = useDockSize(stageWidth)
   const [selected, setSelected] = useState<string | null>(null)
   const [focusIds, setFocusIds] = useState<ReadonlySet<string> | null>(null)
+  const [viewMode, setViewMode] = useState<'cluster' | 'tree'>('cluster')
   const [listView, setListView] = useState(false)
   const [hoverPreview, setHoverPreview] = useState(true)
   const [showLabels, setShowLabels] = useState(true)
@@ -80,6 +93,7 @@ export function AssetGraphPanel({ current }: Props) {
   // → hosts → interfaces → URLs, left to right, symmetric); the force map
   // stays one click away in the toolbar's 视图.
   const [layout, setLayout] = useState<LayoutMode>('layered')
+  const clusterView = viewMode === 'cluster' && !focusIds
 
   useEffect(() => setSelected(null), [focusIds])
 
@@ -87,14 +101,33 @@ export function AssetGraphPanel({ current }: Props) {
   // edge is the project card, and leaving the camera wherever the previous
   // model left it would open on an arbitrary corner.
   const view = useMemo(
-    () => (focusIds ? filterAssetModel(model, focusIds) : model),
-    [model, focusIds],
+    () =>
+      focusIds
+        ? filterAssetModel(full, focusIds)
+        : viewMode === 'cluster'
+          ? overview
+          : full,
+    [full, overview, focusIds, viewMode],
   )
   useEffect(() => {
     if (!data.data) return
     const frame = requestAnimationFrame(() => canvas.current?.fit({ margin: 0.14, capAtOne: true }))
     return () => cancelAnimationFrame(frame)
   }, [data.data, view])
+
+  // 星团的点击语义是「放大进去」：点一个域名/网段，镜头切进它的完整子树
+  // （主机 → 接口 → URL）。「返回全图」再回到星团总览。
+  const handleSelect = (id: string | null) => {
+    if (id && clusterView) {
+      const node = full.byId.get(id)
+      if (node && (node.kind === 'domain' || node.kind === 'range')) {
+        setFocusIds(assetSubtreeIds(full, id))
+        setSelected(null)
+        return
+      }
+    }
+    setSelected(id)
+  }
 
   const selectedNode = selected ? (graph.nodes.find((n) => n.id === selected) ?? null) : null
   const total = graph.nodes.length
@@ -116,9 +149,23 @@ export function AssetGraphPanel({ current }: Props) {
           </Button>
         )}
         <span className="text-[12px] font-medium text-ink">
-          {focusIds ? '只看这棵子树' : '项目资产树'}
+          {focusIds ? '只看这棵子树' : viewMode === 'cluster' ? '项目星图' : '项目资产树'}
         </span>
         <FenceTotals totals={graph.totals} />
+        {!focusIds && (
+          <ToggleGroup
+            value={viewMode}
+            onValueChange={(value) => setViewMode(value as 'cluster' | 'tree')}
+            ariaLabel="资产视图"
+          >
+            <ToggleGroupItem value="cluster" aria-label="星团视图">
+              <Orbit className="mr-1 h-3.5 w-3.5" /> 星团
+            </ToggleGroupItem>
+            <ToggleGroupItem value="tree" aria-label="树视图">
+              <Focus className="mr-1 h-3.5 w-3.5" /> 树
+            </ToggleGroupItem>
+          </ToggleGroup>
+        )}
         {graph.unlinked_vulns > 0 && (
           <a href="?view=vulns" className="ml-auto text-[11px] text-warning underline-offset-2 hover:underline">
             {graph.unlinked_vulns} 个未关联资产的漏洞
@@ -151,7 +198,8 @@ export function AssetGraphPanel({ current }: Props) {
           ready={!data.loading}
           showOriginLinks={false}
           hoverPreview={hoverPreview}
-          onSelect={setSelected}
+          clusterMode={clusterView}
+          onSelect={handleSelect}
         />
 
         {!listView && (
@@ -198,7 +246,9 @@ export function AssetGraphPanel({ current }: Props) {
             dock={dock}
             onClose={() => setSelected(null)}
             onFocus={(id) => {
-              setFocusIds(subtree(view, id))
+              // chain.ts 的 subtree 闭包只认 premise/intent 边，资产层级边是
+              // brief——这里必须走资产自己的下游闭包。
+              setFocusIds(assetSubtreeIds(full, id))
               setSelected(null)
             }}
             onChanged={data.reload}

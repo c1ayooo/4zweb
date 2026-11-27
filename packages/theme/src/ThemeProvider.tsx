@@ -43,6 +43,15 @@ export function ThemeProvider({ initial, storageKey, className, children }: Them
     const root = document.documentElement
     root.classList.toggle('dark', theme === 'dark')
     root.style.colorScheme = theme
+    // Canvas consumers (graph/canvas-theme.ts) listen for this and re-read the
+    // CSS tokens on their next paint; the browser chrome (theme-color meta)
+    // follows the same tokens so mobile chrome matches the shell.
+    try {
+      window.dispatchEvent(new Event('zrcin:themechange'))
+      const bg = getComputedStyle(root).getPropertyValue('--background').trim()
+      const meta = document.querySelector('meta[name="theme-color"]')
+      if (bg && meta) meta.setAttribute('content', bg)
+    } catch { /* noop */ }
   }, [theme])
 
   const tokens = getTokens(theme)

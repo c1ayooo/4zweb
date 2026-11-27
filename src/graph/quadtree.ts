@@ -25,6 +25,9 @@ export const COLLIDE_STRENGTH = 1.1
 
 /** The circle the renderer draws for a node. */
 export function radiusOf(n: GraphNode): number {
+  // 星团总览：域名/网段在总览层是按规模放大的星团（w 由 asset-graph.ts 的
+  // clusterRadiusOf 写入）；整树视图里 w = 0，这条不生效，圆点照旧。
+  if ((n.kind === 'domain' || n.kind === 'range') && n.w > 0) return n.w
   if (n.type === 'intent') return Math.hypot(n.w, n.h) * 0.78
   if (n.type === 'goal') return Math.hypot(n.w, n.h) * 0.7
   if (n.type === 'project') return Math.hypot(n.w, n.h) * 0.72

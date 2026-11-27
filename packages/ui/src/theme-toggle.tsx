@@ -16,8 +16,8 @@ export function ThemeToggle({
   onToggle,
   className,
   size = 'default',
-  toLightLabel = 'Switch to light theme',
-  toDarkLabel = 'Switch to dark theme',
+  toLightLabel = '切换到亮色主题',
+  toDarkLabel = '切换到暗色主题',
 }: ThemeToggleProps) {
   const iconSize = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'
   const btnSize = size === 'sm' ? 'h-7 w-7' : 'h-9 w-9'

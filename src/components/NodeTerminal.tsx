@@ -29,11 +29,26 @@ export function NodeTerminal({
   useEffect(() => {
     if (!node || !host) return
     setHint('连接中…')
-    // The PTY is a dark console inside a themeable shell: read the live CSS
+    // The PTY is a themed console inside a themeable shell: read the live CSS
     // variables so the terminal canvas, the pane frame and the rest of the
-    // console never disagree (dark palette: background #0a0c10, ink #e7eaf0).
+    // console never disagree (light and dark both come from app.css tokens).
     const root = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null
     const token = (name: string, fallback: string) => root?.getPropertyValue(name).trim() || fallback
+    // Selection wash = the accent hue at 30%: derived from --primary instead of
+    // a hardcoded dark-theme red, so it follows the theme like everything else.
+    const hexToRgb = (value: string): [number, number, number] | null => {
+      const hex = value.trim().replace('#', '')
+      if (hex.length !== 6) return null
+      return [
+        parseInt(hex.slice(0, 2), 16),
+        parseInt(hex.slice(2, 4), 16),
+        parseInt(hex.slice(4, 6), 16),
+      ]
+    }
+    const rgb = hexToRgb(token('--primary', '#f2554d'))
+    const selectionBackground = rgb
+      ? `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.30)`
+      : 'rgba(242,85,77,0.30)'
     // A blinking caret is a persistent animation: honour the motion preference
     // at construction time (xterm has no CSS-only way to stop it).
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -46,7 +61,7 @@ export function NodeTerminal({
         background: token('--background', '#0a0c10'),
         foreground: token('--foreground', '#e7eaf0'),
         cursor: token('--ink-1', '#e7eaf0'),
-        selectionBackground: 'rgba(242,85,77,0.30)',
+        selectionBackground,
       },
     })
     const fit = new FitAddon()

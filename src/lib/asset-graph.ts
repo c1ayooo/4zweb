@@ -171,6 +171,88 @@ export function filterAssetModel(model: GraphModel, ids: ReadonlySet<string>): G
   return { nodes, edges, byId, maxDepth, edgesById, stepByIntent: new Map(), factsById: new Map(), incoming, outgoing }
 }
 
+/**
+ * 一个资产的完整下游：自己 + 全部后代（域名 → 主机 → 接口 → URL）。
+ *
+ * graph/chain.ts 的 `subtree()` 只沿 premise/intent 边走，而资产层级边是
+ * brief——对资产树调用它只会留下种子节点，「只看这棵子树」一直是坏的。这里
+ * 沿模型自己的 outgoing 走，星团的点击放大与面板的聚焦共用同一个集合。
+ */
+export function assetSubtreeIds(model: GraphModel, id: string): ReadonlySet<string> {
+  const ids = new Set<string>()
+  if (!id || !model.byId.has(id)) return ids
+  ids.add(id)
+  const queue = [id]
+  while (queue.length > 0) {
+    const current = queue.shift() as string
+    for (const next of model.outgoing.get(current) ?? []) {
+      if (ids.has(next)) continue
+      ids.add(next)
+      queue.push(next)
+    }
+  }
+  return ids
+}
+
+/** 星团星图的绘制半径：随下挂资产数放大，封顶让一张总览放得下所有域名。 */
+export function clusterRadiusOf(stars: number): number {
+  return 16 + Math.min(Math.max(stars, 0), 22) * 1.15
+}
+
+/**
+ * 星团总览模型：项目卡片 + 每个顶级资产（域名/网段/独立主机）一个星团。
+ *
+ * 星团仍是 fact 节点（kind 保留，围栏色照读），只有两处不同：
+ *  - `degree` 写成下游资产数——既是星点数，也让 radiusOf 经 clusterRadiusOf
+ *    拿到按规模放大的命中/绘制半径（w 同时写入，见 graph/quadtree.ts）；
+ *  - 边只有 项目 → 星团，子树在点击放大（assetSubtreeIds + filterAssetModel）
+ *    之后才进入画布。
+ */
+export function buildAssetOverviewModel(data: AssetGraph | undefined): GraphModel {
+  const full = buildAssetGraphModel(data)
+  const rootID = data?.root || 'asset:project'
+  const root = full.byId.get(rootID)
+  if (!root) return full
+  const clusters: GraphNode[] = []
+  const edges: GraphEdge[] = []
+  const byId = new Map<string, GraphNode>([[root.id, root]])
+  const edgesById = new Map<string, GraphEdge>()
+  const incoming = new Map<string, string[]>()
+  const outgoing = new Map<string, string[]>([[root.id, []]])
+  for (const childID of full.outgoing.get(rootID) ?? []) {
+    const child = full.byId.get(childID)
+    if (!child) continue
+    const descendants = assetSubtreeIds(full, childID)
+    const cluster: GraphNode = {
+      ...child,
+      degree: Math.max(descendants.size - 1, 0),
+      w: clusterRadiusOf(Math.max(descendants.size - 1, 0)),
+      h: 0,
+    }
+    clusters.push(cluster)
+    byId.set(cluster.id, cluster)
+    outgoing.get(root.id)!.push(cluster.id)
+    const inc = incoming.get(cluster.id) ?? []
+    inc.push(root.id)
+    incoming.set(cluster.id, inc)
+    const edge: GraphEdge = { id: `overview:${root.id}:${cluster.id}`, source: root.id, target: cluster.id, kind: 'brief' }
+    edges.push(edge)
+    edgesById.set(edge.id, edge)
+  }
+  const nodes = [root, ...clusters]
+  return {
+    nodes,
+    edges,
+    byId,
+    maxDepth: clusters.length > 0 ? 1 : 0,
+    edgesById,
+    stepByIntent: new Map(),
+    factsById: new Map(),
+    incoming,
+    outgoing,
+  }
+}
+
 function emptyModel(
   byId: Map<string, GraphNode>,
   edgesById: Map<string, GraphEdge>,

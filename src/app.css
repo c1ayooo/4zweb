@@ -38,12 +38,12 @@
 :root {
   --radius: 0.5rem;
 
-  --background: #f4f5f7;
+  --background: #fafafa; /* 纸白：卡片纯白在纸底上轻微浮起 */
   --foreground: #14161b;
 
-  --surface-1: #eef0f4; /* rail / inset strip */
+  --surface-1: #f3f4f7; /* rail / inset strip */
   --surface-2: #f7f8fa; /* inner block, hover wash */
-  --surface-3: #e8ebf0; /* selected / pressed wash */
+  --surface-3: #eceff3; /* selected / pressed wash */
 
   --card: #ffffff;
   --card-foreground: #14161b;
@@ -57,24 +57,24 @@
   --primary-solid: #c92a2a;
   --primary-solid-hover: #b32525;
 
-  --secondary: #eceef2;
+  --secondary: #f1f3f6;
   --secondary-foreground: #1a1d24;
-  --muted: #eef0f4;
-  --muted-foreground: #5a6270;
-  --accent: #e6e9ef;
+  --muted: #f3f4f7;
+  --muted-foreground: #5d6470;
+  --accent: #eef1f6;
   --accent-foreground: #14161b;
 
   --destructive: #c92a2a;
   --destructive-foreground: #ffffff;
 
-  --border: #dfe2e8;
-  --hairline: #e9ebf0;
-  --input: #d7dbe2;
+  --border: #e6e9ee;
+  --hairline: #eef0f3;
+  --input: #d9dde3;
   --ring: #c92a2a;
 
   /* Ink levels: the only four text colours the UI may use. */
   --ink-1: #14161b;
-  --ink-2: #3f4653;
+  --ink-2: #3e4450;
   --ink-3: #6a7280;
 
   --success: #147a41;
@@ -90,6 +90,20 @@
   --ai: #6b3fc0;
   --stopped: #8f3a5f;
   --stopped-foreground: #ffffff;
+
+  /* Asset-graph kind hues (canvas). One hue per kind, distinct from every
+     semantic token above; the light set darkens the dark-theme hues so they
+     keep AA-contrast against the light canvas. */
+  --chart-domain: #1c6f92;
+  --chart-range: #a05a17;
+  --chart-evidence: #5b6b83;
+  --chart-intent: #7a4fc9;
+
+  /* Dialog / sheet scrims and the switch knob: the only non-token greys the
+     ui package still needed, now tokenised per theme. */
+  --overlay: rgba(20, 22, 27, 0.42);
+  --overlay-strong: rgba(20, 22, 27, 0.58);
+  --switch-knob: #ffffff;
 }
 
 .dark {
@@ -147,6 +161,15 @@
   --ai: #b388ff;
   --stopped: #de93b2;
   --stopped-foreground: #1a0710;
+
+  --chart-domain: #5bc0eb;
+  --chart-range: #d98a3d;
+  --chart-evidence: #9aa7bd;
+  --chart-intent: #c9a7ff;
+
+  --overlay: rgba(0, 0, 0, 0.42);
+  --overlay-strong: rgba(0, 0, 0, 0.6);
+  --switch-knob: #ffffff;
 }
 
 @theme inline {
@@ -372,7 +395,9 @@
   }
 
   .zrcin-page-header {
-    background: color-mix(in oklab, var(--card) 72%, var(--background));
+    /* 页头层次：纸白底上 card 是纯白，用 surface-1 调出比页面略深/比卡片略
+       灰的头部；暗色下方向一致（比 card 略深）。 */
+    background: color-mix(in oklab, var(--surface-1) 55%, var(--card));
   }
 
 

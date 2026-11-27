@@ -1,12 +1,32 @@
 <!doctype html>
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#0a0c10" />
     <title>4zrcin</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // 首帧主题同步：读 localStorage 里 ThemeProvider 存的选择，先于任何渲染
+      // 把 `.dark` 与 color-scheme 落到 <html> 上。默认暗色（控制台的底色）；
+      // 没有这段，选了亮色的操作员每次刷新都会先闪一帧暗色。
+      // 与 ThemeProvider 的 STORAGE_KEY ('aspect-theme') 保持一致。
+      (function () {
+        try {
+          var theme = localStorage.getItem('aspect-theme')
+          if (theme !== 'light' && theme !== 'dark') theme = 'dark'
+          var root = document.documentElement
+          root.classList.toggle('dark', theme === 'dark')
+          root.style.colorScheme = theme
+          // 浏览器框颜色同步首帧：亮色纯白，暗色与 --background 一致
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0a0c10' : '#fafafa')
+        } catch (e) {
+          /* localStorage 不可用时保持暗色默认 */
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

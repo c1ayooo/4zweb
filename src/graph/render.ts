@@ -73,6 +73,12 @@ export interface PaintOptions {
   coldDim?: boolean
   /** Operator toggle: show every intent label, not only the focused/running ones. */
   showLabels: boolean
+  /**
+   * 星团总览（资产图专用）：域名/网段不再是一个小圆点，而是一个星团——发光核 +
+   * 环绕星点（星数 = 下挂资产数）。点击一个星团，面板把镜头放进它的子树。
+   * 仅总览层开启；聚焦后的子树照常按事实点画。
+   */
+  clusterMode?: boolean
   time: number
   /** Layered layout draws depth bands; the force map stays paper-like. */
   layered: boolean
@@ -110,31 +116,59 @@ export interface PaintOptions {
 }
 
 // ---------------------------------------------------------------------------
-// Palette. The canvas paints the same dark console the DOM does, so its colours
-// are the app.css token values: canvas #0a0c10, surface #11151c, hairline
-// #1b2129, ink #e7eaf0/#a9b2c1/#788294, primary #f2554d, success #3dd68c,
-// warning #e5b53c, caution #f0883e, info #6cb6ff, review #2dd4bf, ai #b388ff,
-// stopped #de93b2.
-// `nodeColor` and `edgeColor` stay the only place a colour is chosen, and the
-// legend imports the same tables instead of re-declaring hexes that drift from
-// the brush.
+// Palette. The canvas paints the same console the DOM does, so every colour
+// comes from the app.css tokens via graph/canvas-theme.ts — rebuilt whenever
+// the theme flips (`zrcin:themechange`), so dark and light share one source of
+// truth and no hex is written twice. This module re-exports the tables: the
+// legend, the minimap and the contract tests keep importing them from here.
+// `nodeColor` and `edgeColor` stay the only place a colour is chosen.
 // ---------------------------------------------------------------------------
-export const CANVAS = {
-  background: '#0a0c10',
-  surface: '#11151c',
-  hairline: '#1b2129',
-  ink: '#e7eaf0',
-  ink2: '#a9b2c1',
-  ink3: '#788294',
-  primary: '#f2554d',
-  success: '#3dd68c',
-  warning: '#e5b53c',
-  caution: '#f0883e',
-  info: '#6cb6ff',
-  review: '#2dd4bf',
-  ai: '#b388ff',
-  stopped: '#de93b2',
-} as const
+import {
+  BOUNDARY_COLORS,
+  CANVAS,
+  EDGE_COLORS,
+  FACT_COLORS,
+  FENCE_COLORS,
+  GOAL_COLORS,
+  HELPER_MARKER_COLOR,
+  HOVER_RING,
+  INTENT_COLORS,
+  KEYBOARD_FOCUS_RING,
+  MATCH_RING,
+  ORIGIN_MARKER_COLOR,
+  PAINT,
+  PIN_COLOR,
+  PROJECT_COLOR,
+  REFERENCE_COLOR,
+  REVIEW_RING,
+  SELECTION_RING,
+  ensureCanvasTheme,
+  mixHex,
+  withAlpha,
+} from './canvas-theme.ts'
+export {
+  BOUNDARY_COLORS,
+  CANVAS,
+  EDGE_COLORS,
+  FACT_COLORS,
+  FENCE_COLORS,
+  GOAL_COLORS,
+  HELPER_MARKER_COLOR,
+  HOVER_RING,
+  INTENT_COLORS,
+  KEYBOARD_FOCUS_RING,
+  MATCH_RING,
+  ORIGIN_MARKER_COLOR,
+  PAINT,
+  PIN_COLOR,
+  PROJECT_COLOR,
+  REFERENCE_COLOR,
+  REVIEW_RING,
+  SELECTION_RING,
+  ensureCanvasTheme,
+  mixHex,
+  withAlpha,
+}
 
 // Solid red + marching dashes + a travelling comet is the live execution hue.
 // Teal + a slow breathing frame is "independent verification in progress": it
@@ -142,62 +176,7 @@ export const CANVAS = {
 // *solid* line: a blocked premise is dotted red (gate currently unsatisfied),
 // and a reviewing direction's produced-fact edge is dashed teal. A failed intent
 // is not executing anything, so it gets the ai hue instead of the live red.
-export const FACT_COLORS: Record<string, string> = {
-  vuln: CANVAS.primary,
-  cred: CANVAS.ai,
-  host: CANVAS.info,
-  service: CANVAS.success,
-  loot: CANVAS.warning,
-  artifact: CANVAS.caution,
-  note: CANVAS.ink3,
-  // The asset graph's own kinds (spec #1 工单7/#8). A fence standing, when a
-  // node has one, replaces the kind colour: on an asset map the red lines are
-  // read before the taxonomy. Each kind keeps a hue of its own (the render
-  // contract test forbids two fact kinds sharing one).
-  domain: '#5bc0eb',
-  range: '#d98a3d',
-  url: CANVAS.review,
-  evidence: '#9aa7bd',
-  intent: '#c9a7ff',
-}
-
-/** Fence standing → fill. Mirrors FENCE_LABELS on the asset page: in_fence is
- *  the one allowed colour, pending the one waiting for the operator, denied an
- *  explicit refusal, unregistered "no asset record" (never "out of fence"). */
-export const FENCE_COLORS: Record<string, string> = {
-  in_fence: CANVAS.success,
-  pending: CANVAS.warning,
-  denied: CANVAS.primary,
-  unregistered: CANVAS.ink3,
-}
-
-export const INTENT_COLORS: Record<string, string> = {
-  running: CANVAS.primary,
-  // Pre-run / waiting family: pending, claimed and waiting have no live work
-  // yet, so they share amber. They are separated by the status label and by
-  // the dashed produced edge; review_failed keeps its own orange.
-  claimed: CANVAS.warning,
-  pending: CANVAS.warning,
-  waiting: CANVAS.warning,
-  // Reviewing is the verification hue (teal), deliberately not the premise
-  // gate's blue. Its intent edges are dashed, so a solid blue line still only
-  // means 必要前提.
-  reviewing: CANVAS.review,
-  done: CANVAS.success,
-  failed: CANVAS.ai,
-  review_failed: CANVAS.caution,
-  parked: CANVAS.ink3,
-  // Not a ledger status: `failed`/`pending` with hold=true, i.e. an explicit
-  // stop. It gets its own hue (and the 已停止 label) so a policy stop never
-  // reads as a failed attempt.
-  stopped: CANVAS.stopped,
-}
-
-// Green is the "reading choice" family: a reference is a dashed green line, a
-// pin is the same hue as a solid double line, so the operator never has to guess
-// whether a relation is a gate (blue premise) or context they asked to see.
-export const PIN_COLOR = 'rgba(61,214,140,0.95)'
-export const REFERENCE_COLOR = 'rgba(61,214,140,0.82)'
+// (The tables themselves live in canvas-theme.ts; see the re-exports above.)
 /**
  * 选中后的“冷”不透明度：0.06 时非邻域只剩一层几乎看不见的底纹，选中的链满亮、
  * 一跳旁支半亮——三档一眼分得开。0.38 那版“被压暗”但仍会抢注意力，0.12 那版
@@ -261,15 +240,13 @@ export function focusColdAlpha(mix: number): number {
   return 1 - (1 - FOCUS_COLD_ALPHA) * m
 }
 
-export const KEYBOARD_FOCUS_RING = 'rgba(108,182,255,0.95)'
-export const REVIEW_RING = 'rgba(229,181,60,0.9)'
-export const MATCH_RING = 'rgba(242,85,77,0.7)'
-export const HOVER_RING = 'rgba(231,234,240,0.42)'
+// Interaction rings live in canvas-theme.ts too (token-driven, rebuilt on the
+// same theme change): the keyboard-focus blue, the review amber, the match red,
+// the hover/selection ink. The selection ring's shape semantics stay here:
 /** The standing marker on the selected node. Full alpha, drawn last: the panel
  *  says what is selected, but the map has to keep showing *where* it is after
  *  the pointer moves away. Shape as well as colour, so it survives colour-blind
  *  viewing, the dark theme and the narrow layout. */
-export const SELECTION_RING = 'rgba(236,240,248,0.95)'
 
 /** Which nodes dim, and by how much.
  *
@@ -313,49 +290,6 @@ export function chainDimAlpha(
   return focusAlpha(id, { focus: o.focus, matches: o.matches, focusMix: o.coldDim ? o.focusMix : 0 })
 }
 
-/** The relation colours the legend has to explain, in one place. */
-export const EDGE_COLORS = {
-  produced: 'rgba(242,85,77,0.45)',
-  brief: 'rgba(120,130,148,0.65)',
-  host: 'rgba(120,130,148,0.5)',
-  goal: 'rgba(229,181,60,0.62)',
-  spawn: 'rgba(179,136,255,0.9)',
-  // A hard prerequisite is context, not the subject: faded (and drawn before
-  // the intent chain) so its blue reads as scaffolding instead of covering the
-  // other lines. A blocked gate keeps its stronger red on purpose.
-  premise: 'rgba(108,182,255,0.72)',
-  // A premise whose source fact has not passed a review is a blocked gate, not
-  // a normal prerequisite. Red is otherwise the live-execution hue, so this is
-  // a dotted red: "hard gate, currently unsatisfied", not "running".
-  premiseBlocked: 'rgba(242,85,77,0.85)',
-  reference: REFERENCE_COLOR,
-  pin: PIN_COLOR,
-  supports: 'rgba(229,181,60,0.7)',
-  /** 发起边: a derived provenance line, not a ledger relation. Deliberately the
-   *  quietest stroke on the canvas (low alpha, 1px) and visually close to the
-   *  spawn family it sits beside, distinguished by the open arrow + dashes. */
-  origin: 'rgba(179,136,255,0.55)',
-} as const
-
-/** Boundary leaves keep a glyph per reason they are not on the map. */
-export const BOUNDARY_COLORS = {
-  not_loaded: CANVAS.ink3,
-  missing: 'rgba(242,85,77,0.72)',
-  rejected: 'rgba(179,136,255,0.72)',
-  withdrawn: 'rgba(229,181,60,0.72)',
-} as const
-
-export const PROJECT_COLOR = CANVAS.ink3
-export const GOAL_COLORS = { met: CANVAS.success, open: CANVAS.warning } as const
-
-// 发起者 is the graph's *second* channel: status colour stays the first one, so
-// these marks are shape-only and neutral — reading them never depends on hue.
-// The one outlier (unknown/legacy) draws nothing: an empty created_by is not a
-// fourth role, and a "?" on every historical row would be noise, not information.
-export const ORIGIN_MARKER_COLOR = 'rgba(231,234,240,0.9)'
-/** Native-subagent satellites: neutral by design (temporary helper, not work). */
-export const HELPER_MARKER_COLOR = 'rgba(231,234,240,0.8)'
-
 /** The shape drawn for one provenance class; null = no mark at all. */
 export type OriginMarker = 'diamond' | 'circle' | 'double-ring' | null
 
@@ -370,6 +304,83 @@ export function originMarker(origin: IntentOrigin | undefined): OriginMarker {
     default:
       return null // unknown / legacy: nothing is claimed
   }
+}
+
+// ---------------------------------------------------------------------------
+// 星团（资产总览层）。一个域名/网段不再是一个小圆点，而是一团星：发光核 +
+// 环绕星点（星数 ≈ 下挂资产数），围栏状态色从核里读出来。总览层只回答
+// 「这个资产有什么、什么状态」；点开一个星团，镜头才进入它的子树。
+// （星团的规模半径 clusterRadiusOf 与总览模型都住在 lib/asset-graph.ts——
+// 那里是数据口径的家；这里只负责把它画出来。）
+// ---------------------------------------------------------------------------
+
+const GOLDEN_ANGLE = 2.399963229728653
+
+/** Deterministic 0..1 from a node id + salt: a reload never reshuffles the sky. */
+function hashUnit(id: string, salt: number): number {
+  let h = 2166136261 ^ Math.imul(salt + 1, 0x9e3779b1)
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return (h >>> 0) / 4294967295
+}
+
+/** One cluster glyph: halo, orbit ring, core, and one star per child asset. */
+export function drawClusterGlyph(
+  ctx: CanvasRenderingContext2D,
+  n: GraphNode,
+  color: string,
+  alpha: number,
+  camK: number,
+  time: number,
+  entry: number,
+): void {
+  const r = Math.max(radiusOf(n) * entry, 12)
+  const lineW = 1 / Math.max(camK, 0.5)
+  // Halo: the cluster reads as "a place", not a point.
+  ctx.globalAlpha = alpha * 0.15
+  ctx.beginPath()
+  ctx.arc(n.x, n.y, r * 1.9, 0, TAU)
+  ctx.fillStyle = color
+  ctx.fill()
+  // Orbit ring.
+  ctx.globalAlpha = alpha * 0.55
+  ctx.beginPath()
+  ctx.arc(n.x, n.y, r * 0.82, 0, TAU)
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1.1 * lineW
+  ctx.stroke()
+  // Core: the fence standing lives here.
+  ctx.globalAlpha = alpha
+  ctx.beginPath()
+  ctx.arc(n.x, n.y, r * 0.34, 0, TAU)
+  ctx.fillStyle = color
+  ctx.fill()
+  ctx.strokeStyle = PAINT.badgeRing
+  ctx.lineWidth = lineW
+  ctx.stroke()
+  // Stars: one per downstream asset (capped), deterministically placed per id.
+  const stars = Math.min(n.degree, 14)
+  ctx.fillStyle = CANVAS.ink
+  for (let i = 0; i < stars; i++) {
+    const angle = GOLDEN_ANGLE * i + hashUnit(n.id, 7) * TAU
+    const jitter = hashUnit(n.id, i * 131 + 17)
+    const dist = r * (0.5 + jitter * 0.32)
+    const twinkle = time > 0 ? 0.85 + 0.15 * Math.sin(time / 520 + i * 1.7) : 1
+    ctx.globalAlpha = alpha * (0.5 + jitter * 0.4)
+    ctx.beginPath()
+    ctx.arc(n.x + Math.cos(angle) * dist, n.y + Math.sin(angle) * dist, (1 + jitter * 1.2) * twinkle, 0, TAU)
+    ctx.fill()
+  }
+  if (stars === 0) {
+    // No children yet: a single bright point inside the core.
+    ctx.globalAlpha = alpha * 0.9
+    ctx.beginPath()
+    ctx.arc(n.x, n.y, Math.max(1.6, 1.6 / camK), 0, TAU)
+    ctx.fill()
+  }
+  ctx.globalAlpha = alpha
 }
 
 export function nodeColor(n: GraphNode): string {
@@ -675,6 +686,15 @@ export const LOD_SHAPES_K = 0.22
 export const LOD_FACT_LABEL_K = 1.25
 /** Force-map step titles: same threshold the painter always used. */
 export const LOD_STEP_LABEL_K = 1.05
+/**
+ * Below this zoom, text drawn in world units renders at 3–4 screen px — the
+ * exact "图谱发糊" reading. Pill titles and always-on asset names drop out
+ * instead of shrinking into mush; the pointer/selection still names the node
+ * through the exempt label paths.
+ */
+export const LABEL_MIN_K = 0.3
+/** Pill titles keep their text slightly longer than the floating labels. */
+export const PILL_LABEL_MIN_K = 0.35
 
 export interface Lod {
   /** Draw full pills/paths; false = dots and short straight lines only. */
@@ -928,7 +948,7 @@ function dotPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
       tile.height = BACKGROUND_GAP
       const tileCtx = tile.getContext('2d')
       if (tileCtx) {
-        tileCtx.fillStyle = 'rgba(169,178,193,0.10)'
+        tileCtx.fillStyle = PAINT.bgDot
         tileCtx.fillRect(0, 0, 1, 1)
         pattern = ctx.createPattern(tile, 'repeat')
       }
@@ -962,7 +982,7 @@ function paintBackground(
     return
   }
   // No DOM (node tests never paint; this is for exotic 2d implementations).
-  ctx.fillStyle = 'rgba(169,178,193,0.10)'
+  ctx.fillStyle = PAINT.bgDot
   for (let x = ox; x < width; x += BACKGROUND_GAP) {
     for (let y = oy; y < height; y += BACKGROUND_GAP) {
       ctx.fillRect(x, y, 1, 1)
@@ -1142,6 +1162,9 @@ function edgesInDrawOrder(edges: readonly GraphEdge[]): GraphEdge[] {
 }
 
 export function paint(o: PaintOptions) {
+  // Palette first: after a theme flip the dirty flag makes this one call re-read
+  // the CSS tokens, so the frame never mixes old and new colours.
+  ensureCanvasTheme()
   const { ctx, width, height, dpr, cam, nodes, edges, byId } = o
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, width, height)
@@ -1208,7 +1231,7 @@ export function paint(o: PaintOptions) {
       ctx.fillRect(lane.left, top, lane.right - lane.left, bottom - top)
       if (i < lanes.length - 1) {
         ctx.globalAlpha = 0.5
-        ctx.strokeStyle = 'rgba(120,130,148,0.4)'
+        ctx.strokeStyle = PAINT.laneLine
         ctx.lineWidth = 1 / Math.max(cam.k, 0.5)
         ctx.setLineDash([2 / cam.k, 8 / cam.k])
         ctx.beginPath()
@@ -1275,15 +1298,15 @@ export function paint(o: PaintOptions) {
     if (tier === 'budget' && !takeLabel(false)) return
     boxes.insert(box)
     ctx.globalAlpha = alpha * 0.92
-    ctx.fillStyle = 'rgba(10,12,16,0.75)'
+    ctx.fillStyle = PAINT.factLabelBg
     if (flip) {
       ctx.fillRect(n.x - r - 4 - w - 6, n.y - 8, w + 6, 16)
-      ctx.fillStyle = 'rgba(231,234,240,0.92)'
+      ctx.fillStyle = PAINT.labelInk
       ctx.textAlign = 'right'
       ctx.fillText(text, n.x - r - 7, n.y + 0.5)
     } else {
       ctx.fillRect(n.x + r + 4, n.y - 8, w + 6, 16)
-      ctx.fillStyle = 'rgba(231,234,240,0.92)'
+      ctx.fillStyle = PAINT.labelInk
       ctx.fillText(text, n.x + r + 7, n.y + 0.5)
     }
   }
@@ -1395,7 +1418,7 @@ export function paint(o: PaintOptions) {
     if (intentEdge || kind === 'spawn' || kind === 'brief') {
       ctx.save()
       ctx.globalAlpha = alpha * 0.85
-      ctx.strokeStyle = 'rgba(5,7,10,0.85)'
+      ctx.strokeStyle = PAINT.chainUnder
       ctx.lineWidth = ctx.lineWidth + 2.6 / Math.max(cam.k, 0.5)
       ctx.setLineDash([])
       traceCurve(ctx, curve)
@@ -1642,7 +1665,7 @@ export function paint(o: PaintOptions) {
     if (!takeLabel(label.exempt)) continue
     boxes.insert(box)
     ctx.globalAlpha = label.alpha
-    ctx.fillStyle = 'rgba(17,21,28,0.92)'
+    ctx.fillStyle = PAINT.pillBg
     ctx.fillRect(lx - width / 2, ly - 9, width, 18)
     ctx.strokeStyle = label.color
     ctx.lineWidth = 0.8 / Math.max(cam.k, 0.5)
@@ -1693,8 +1716,8 @@ export function paint(o: PaintOptions) {
         ctx.strokeStyle = keyboard
           ? KEYBOARD_FOCUS_RING
           : isMatch
-            ? 'rgba(242,85,77,0.9)'
-            : 'rgba(231,234,240,0.7)'
+            ? PAINT.matchRingStrong
+            : PAINT.hoverRingStrong
         ctx.lineWidth = 1.4 / Math.max(cam.k, 0.5)
         ctx.stroke()
       }
@@ -1761,7 +1784,7 @@ export function paint(o: PaintOptions) {
       }
       ctx.beginPath()
       roundRect(ctx, x, y, w, h, r)
-      ctx.fillStyle = sealedGoal ? 'rgba(18,34,27,0.94)' : 'rgba(17,21,28,0.92)'
+      ctx.fillStyle = sealedGoal ? PAINT.pillBgSealed : PAINT.pillBg
       ctx.fill()
       ctx.lineWidth = (isSel ? 2.4 : 1.4) / cam.k
       ctx.strokeStyle = color
@@ -1805,7 +1828,10 @@ export function paint(o: PaintOptions) {
       ctx.textBaseline = 'middle'
       // The label is pre-wrapped by measureNodes; a node measured before the
       // wrap pass existed (tests, a stale model) still renders one ellipsised
-      // line instead of nothing.
+      // line instead of nothing. Below PILL_LABEL_MIN_K the title would render
+      // at 3–4 screen px — unreadable mush that only reads as blur, so the pill
+      // keeps its shape and drops the text (the pointer/selection still names
+      // it through the floating-label paths).
       const lines =
         n.labelLines && n.labelLines.length > 0
           ? n.labelLines
@@ -1815,16 +1841,18 @@ export function paint(o: PaintOptions) {
       const modelLineH = 15
       const blockH = lines.length * titleLineH + (hasModel ? modelLineH : 0)
       let ty = n.y - blockH / 2 + titleLineH / 2
-      ctx.font = `600 12px "Inter","PingFang SC","Microsoft YaHei",sans-serif`
-      ctx.fillStyle = color
-      for (const line of lines) {
-        ctx.fillText(line, n.x, ty)
-        ty += titleLineH
-      }
-      if (hasModel) {
-        ctx.font = `500 11px "JetBrains Mono","Cascadia Code",monospace`
-        ctx.fillStyle = 'rgba(169,178,193,0.7)'
-        ctx.fillText(fitText(ctx, n.model!, w - 16), n.x, ty)
+      if (cam.k >= PILL_LABEL_MIN_K || isSel || isHover || isMatch || keyboard) {
+        ctx.font = `600 12px "Inter","PingFang SC","Microsoft YaHei",sans-serif`
+        ctx.fillStyle = color
+        for (const line of lines) {
+          ctx.fillText(line, n.x, ty)
+          ty += titleLineH
+        }
+        if (hasModel) {
+          ctx.font = `500 11px "JetBrains Mono","Cascadia Code",monospace`
+          ctx.fillStyle = PAINT.modelSmall
+          ctx.fillText(fitText(ctx, n.model!, w - 16), n.x, ty)
+        }
       }
       // The seal badge sits on the top-right corner, outside the label box, so
       // a long goal statement never collides with it. A check is shape, not
@@ -1838,14 +1866,14 @@ export function paint(o: PaintOptions) {
         ctx.arc(bx, by, br, 0, TAU)
         ctx.fillStyle = color
         ctx.fill()
-        ctx.strokeStyle = 'rgba(10,12,16,0.92)'
+        ctx.strokeStyle = PAINT.badgeRing
         ctx.lineWidth = 1.4 / cam.k
         ctx.stroke()
         ctx.beginPath()
         ctx.moveTo(bx - br * 0.46, by + 0.3)
         ctx.lineTo(bx - br * 0.1, by + br * 0.42)
         ctx.lineTo(bx + br * 0.5, by - br * 0.36)
-        ctx.strokeStyle = '#0a0c10'
+        ctx.strokeStyle = CANVAS.background
         ctx.lineWidth = 1.8 / cam.k
         ctx.lineCap = 'round'
         ctx.lineJoin = 'round'
@@ -1860,7 +1888,7 @@ export function paint(o: PaintOptions) {
       ctx.rotate(Math.PI / 4)
       ctx.beginPath()
       ctx.rect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44)
-      ctx.fillStyle = 'rgba(17,21,28,0.95)'
+      ctx.fillStyle = PAINT.pillBgSolid
       ctx.fill()
       ctx.strokeStyle = color
       ctx.lineWidth = (isSel ? 2.2 : 1.5) / cam.k
@@ -1940,6 +1968,8 @@ export function paint(o: PaintOptions) {
       ctx.fillStyle = color
       ctx.fill()
       ctx.globalAlpha = alpha
+    } else if (o.clusterMode && (n.kind === 'domain' || n.kind === 'range')) {
+      drawClusterGlyph(ctx, n, color, alpha, cam.k, o.motion ? o.time : 0, entry)
     } else {
       const r = radiusOf(n) * entry
       // Halo for nodes that carry evidence or are verified. The graph
@@ -1960,7 +1990,7 @@ export function paint(o: PaintOptions) {
       ctx.fillStyle = color
       ctx.fill()
       ctx.lineWidth = (isSel ? 2 : 1) / cam.k
-      ctx.strokeStyle = isSel ? CANVAS.ink : 'rgba(10,12,16,0.6)'
+      ctx.strokeStyle = isSel ? CANVAS.ink : PAINT.factStroke
       ctx.stroke()
       // needs_review: the claim asserted a version newer than the last review.
       // A dashed outer ring says "read this before trusting it" without touching
@@ -1999,10 +2029,10 @@ export function paint(o: PaintOptions) {
         const by = n.y - hh - 1
         ctx.beginPath()
         ctx.arc(bx, by, 6, 0, TAU)
-        ctx.fillStyle = 'rgba(108,182,255,0.92)'
+        ctx.fillStyle = PAINT.attemptFill
         ctx.fill()
         ctx.lineWidth = 1 / Math.max(cam.k, 0.5)
-        ctx.strokeStyle = 'rgba(10,12,16,0.9)'
+        ctx.strokeStyle = PAINT.badgeRing
         ctx.stroke()
         ctx.fillStyle = CANVAS.background
         ctx.font = `700 10px "Inter","PingFang SC","Microsoft YaHei",sans-serif`
@@ -2116,10 +2146,11 @@ export function paint(o: PaintOptions) {
     const onChain =
       n.type === 'fact' && o.focus !== null && o.focus !== undefined && o.focus.has(n.id) && o.focus.size <= FOCUS_LABEL_MAX
     // A named asset identity (domain / range / host) carries its name at any
-    // zoom: the asset map is small, and a domain dot without its name is the
-    // exact "信息量太少" reading this map exists to fix. url/service keep the
-    // zoom rule — there can be many.
-    const namedAsset = assetNamedKind(n.kind)
+    // readable zoom: the asset map is small, and a domain dot without its name
+    // is the exact "信息量太少" reading this map exists to fix. url/service keep
+    // the zoom rule — there can be many. Below LABEL_MIN_K even the named kinds
+    // drop their labels: 11px × 0.2 zoom is not a label, it is blur.
+    const namedAsset = cam.k >= LABEL_MIN_K ? assetNamedKind(n.kind) : undefined
     if (
       (n.type === 'fact' || n.type === 'boundary') &&
       (isSel || isHover || isMatch || level.factLabels || onChain || namedAsset)
@@ -2162,7 +2193,7 @@ export function paint(o: PaintOptions) {
     ctx.fillStyle = CANVAS.warning
     ctx.fill()
     ctx.lineWidth = 1 / Math.max(cam.k, 0.5)
-    ctx.strokeStyle = 'rgba(10,12,16,0.9)'
+    ctx.strokeStyle = PAINT.badgeRing
     ctx.stroke()
     ctx.fillStyle = CANVAS.background
     ctx.font = `700 10px "Inter","PingFang SC","Microsoft YaHei",sans-serif`
@@ -2188,7 +2219,7 @@ export function paint(o: PaintOptions) {
       if (band.x2 < vp.x0 || band.x1 > vp.x1) continue
       const sx = cam.x + ((band.x1 + band.x2) / 2) * cam.k
       if (sx < left || sx > right) continue
-      ctx.fillStyle = 'rgba(169,178,193,0.6)'
+      ctx.fillStyle = PAINT.depthLabel
       ctx.fillText(depthLabel(band.depth), sx, 8)
     }
   }
@@ -2234,7 +2265,7 @@ function drawOriginMark(
     // 空心圆: executor (peer-launch)
     ctx.beginPath()
     ctx.arc(x, y, r, 0, TAU)
-    ctx.fillStyle = 'rgba(10,12,16,0.9)'
+    ctx.fillStyle = PAINT.badgeRing
     ctx.fill()
     ctx.beginPath()
     ctx.arc(x, y, r, 0, TAU)
@@ -2243,7 +2274,7 @@ function drawOriginMark(
     // 双环: operator
     ctx.beginPath()
     ctx.arc(x, y, r, 0, TAU)
-    ctx.fillStyle = 'rgba(10,12,16,0.9)'
+    ctx.fillStyle = PAINT.badgeRing
     ctx.fill()
     ctx.beginPath()
     ctx.arc(x, y, r * 0.52, 0, TAU)
@@ -2323,7 +2354,7 @@ function drawComet(
     const p = at(t)
     ctx.beginPath()
     ctx.arc(p.x, p.y, r * (0.3 + (4 - i) * 0.12), 0, TAU)
-    ctx.fillStyle = 'rgba(231,234,240,0.92)'
+    ctx.fillStyle = PAINT.comet
     ctx.globalAlpha = i === 0 ? 0.95 : 0.18 + (4 - i) * 0.1
     ctx.fill()
   }
