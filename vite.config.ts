@@ -39,7 +39,7 @@ export default defineConfig({
     dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
   },
   build: {
-    outDir: '../web/dist',
+    outDir: 'dist',
     emptyOutDir: true,
     emptyOutDir: true,
     assetsDir: 'assets',
