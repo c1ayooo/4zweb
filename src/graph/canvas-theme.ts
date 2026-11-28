@@ -16,28 +16,28 @@
 // there and the tables keep the dark defaults below.
 
 export const CANVAS = {
-  background: '#0a0c10',
-  surface: '#11151c',
-  hairline: '#1b2129',
-  ink: '#e7eaf0',
-  ink2: '#a9b2c1',
-  ink3: '#788294',
-  primary: '#f2554d',
-  success: '#3dd68c',
-  warning: '#e5b53c',
-  caution: '#f0883e',
-  info: '#6cb6ff',
-  review: '#2dd4bf',
-  ai: '#b388ff',
-  stopped: '#de93b2',
+  background: '#121418',
+  surface: '#1b1e24',
+  hairline: '#23272e',
+  ink: '#e6e8ec',
+  ink2: '#a7b0bf',
+  ink3: '#8a94a6',
+  primary: '#f28a7d',
+  success: '#5ecf9c',
+  warning: '#e8c765',
+  caution: '#efb27b',
+  info: '#8fb3e8',
+  review: '#6fd6be',
+  ai: '#b39ef0',
+  stopped: '#e0a3bc',
   // The asset graph's own kinds (spec #1 工单7/#8). A fence standing, when a
   // node has one, replaces the kind colour: on an asset map the red lines are
   // read before the taxonomy. Each kind keeps a hue of its own (the render
   // contract test forbids two fact kinds sharing one).
-  domain: '#5bc0eb',
-  range: '#d98a3d',
-  evidence: '#9aa7bd',
-  intent: '#c9a7ff',
+  domain: '#82c7e8',
+  range: '#e0a96b',
+  evidence: '#a5b1c5',
+  intent: '#bfa6f2',
 }
 
 export const FACT_COLORS: Record<string, string> = {
@@ -79,36 +79,36 @@ export const INTENT_COLORS: Record<string, string> = {
 // Green is the "reading choice" family: a reference is a dashed green line, a
 // pin is the same hue as a solid double line, so the operator never has to guess
 // whether a relation is a gate (blue premise) or context they asked to see.
-export let PIN_COLOR = 'rgba(61,214,140,0.95)'
-export let REFERENCE_COLOR = 'rgba(61,214,140,0.82)'
+export let PIN_COLOR = 'rgba(94,207,156,0.95)'
+export let REFERENCE_COLOR = 'rgba(94,207,156,0.82)'
 
-export let KEYBOARD_FOCUS_RING = 'rgba(108,182,255,0.95)'
-export let REVIEW_RING = 'rgba(229,181,60,0.9)'
-export let MATCH_RING = 'rgba(242,85,77,0.7)'
-export let HOVER_RING = 'rgba(231,234,240,0.42)'
-export let SELECTION_RING = 'rgba(236,240,248,0.95)'
+export let KEYBOARD_FOCUS_RING = 'rgba(143,179,232,0.95)'
+export let REVIEW_RING = 'rgba(232,199,101,0.9)'
+export let MATCH_RING = 'rgba(242,138,125,0.7)'
+export let HOVER_RING = 'rgba(230,232,236,0.42)'
+export let SELECTION_RING = 'rgba(230,232,236,0.95)'
 
 /** The relation colours the legend has to explain, in one place. */
 export const EDGE_COLORS: Record<string, string> = {
-  produced: 'rgba(242,85,77,0.45)',
-  brief: 'rgba(120,130,148,0.65)',
-  host: 'rgba(120,130,148,0.5)',
-  goal: 'rgba(229,181,60,0.62)',
-  spawn: 'rgba(179,136,255,0.9)',
-  premise: 'rgba(108,182,255,0.72)',
-  premiseBlocked: 'rgba(242,85,77,0.85)',
+  produced: 'rgba(242,138,125,0.45)',
+  brief: 'rgba(138,148,166,0.65)',
+  host: 'rgba(138,148,166,0.5)',
+  goal: 'rgba(232,199,101,0.62)',
+  spawn: 'rgba(179,158,240,0.9)',
+  premise: 'rgba(143,179,232,0.72)',
+  premiseBlocked: 'rgba(242,138,125,0.85)',
   reference: REFERENCE_COLOR,
   pin: PIN_COLOR,
-  supports: 'rgba(229,181,60,0.7)',
-  origin: 'rgba(179,136,255,0.55)',
+  supports: 'rgba(232,199,101,0.7)',
+  origin: 'rgba(179,158,240,0.55)',
 }
 
 /** Boundary leaves keep a glyph per reason they are not on the map. */
 export const BOUNDARY_COLORS: Record<string, string> = {
   not_loaded: CANVAS.ink3,
-  missing: 'rgba(242,85,77,0.72)',
-  rejected: 'rgba(179,136,255,0.72)',
-  withdrawn: 'rgba(229,181,60,0.72)',
+  missing: 'rgba(242,138,125,0.72)',
+  rejected: 'rgba(179,158,240,0.72)',
+  withdrawn: 'rgba(232,199,101,0.72)',
 }
 
 export let PROJECT_COLOR = CANVAS.ink3
@@ -116,9 +116,9 @@ export const GOAL_COLORS = { met: CANVAS.success, open: CANVAS.warning }
 
 // 发起者 is the graph's *second* channel: status colour stays the first one, so
 // these marks are shape-only and neutral — reading them never depends on hue.
-export let ORIGIN_MARKER_COLOR = 'rgba(231,234,240,0.9)'
+export let ORIGIN_MARKER_COLOR = 'rgba(230,232,236,0.9)'
 /** Native-subagent satellites: neutral by design (temporary helper, not work). */
-export let HELPER_MARKER_COLOR = 'rgba(231,234,240,0.8)'
+export let HELPER_MARKER_COLOR = 'rgba(230,232,236,0.8)'
 
 /**
  * Composite strokes and fills paint() writes literally (label pills, badge
@@ -127,38 +127,38 @@ export let HELPER_MARKER_COLOR = 'rgba(231,234,240,0.8)'
  */
 export const PAINT = {
   /** Background dot grid. */
-  bgDot: 'rgba(169,178,193,0.10)',
+  bgDot: 'rgba(167,176,191,0.10)',
   /** Layered depth-band divider. */
-  laneLine: 'rgba(120,130,148,0.4)',
+  laneLine: 'rgba(138,148,166,0.4)',
   /** Floating fact-label pill. */
-  factLabelBg: 'rgba(10,12,16,0.75)',
-  labelInk: 'rgba(231,234,240,0.92)',
+  factLabelBg: 'rgba(18,20,24,0.75)',
+  labelInk: 'rgba(230,232,236,0.92)',
   /** Floater/step pill bodies. */
-  pillBg: 'rgba(17,21,28,0.92)',
-  pillBgSolid: 'rgba(17,21,28,0.95)',
-  pillBgSealed: 'rgba(18,34,27,0.94)',
+  pillBg: 'rgba(27,30,36,0.92)',
+  pillBgSolid: 'rgba(27,30,36,0.95)',
+  pillBgSealed: 'rgba(47,83,72,0.94)',
   /** Model-name small print inside a pill. */
-  modelSmall: 'rgba(169,178,193,0.7)',
+  modelSmall: 'rgba(167,176,191,0.7)',
   /** Badge outer ring (the "cut-out" stroke against the canvas). */
-  badgeRing: 'rgba(10,12,16,0.9)',
+  badgeRing: 'rgba(18,20,24,0.9)',
   /** Unselected fact outline. */
-  factStroke: 'rgba(10,12,16,0.6)',
+  factStroke: 'rgba(18,20,24,0.6)',
   /** Dark separator under emphasised chain edges. */
-  chainUnder: 'rgba(5,7,10,0.85)',
+  chainUnder: 'rgba(7,9,12,0.85)',
   /** Attempt-badge fill (hard-gate blue family). */
-  attemptFill: 'rgba(108,182,255,0.92)',
+  attemptFill: 'rgba(143,179,232,0.92)',
   /** Depth-band caption ink. */
-  depthLabel: 'rgba(169,178,193,0.6)',
+  depthLabel: 'rgba(167,176,191,0.6)',
   /** Running comet trail. */
-  comet: 'rgba(231,234,240,0.92)',
+  comet: 'rgba(230,232,236,0.92)',
   /** Strong hover / match rings (non-keyboard paths). */
-  matchRingStrong: 'rgba(242,85,77,0.9)',
-  hoverRingStrong: 'rgba(231,234,240,0.7)',
+  matchRingStrong: 'rgba(242,138,125,0.9)',
+  hoverRingStrong: 'rgba(230,232,236,0.7)',
   /** Minimap viewport chrome. */
-  viewportDim: 'rgba(5,7,10,0.42)',
-  viewportFrame: 'rgba(231,234,240,0.95)',
-  viewportHighlight: 'rgba(231,234,240,0.05)',
-  viewportFrameUnder: 'rgba(5,7,10,0.8)',
+  viewportDim: 'rgba(8,10,13,0.42)',
+  viewportFrame: 'rgba(230,232,236,0.95)',
+  viewportHighlight: 'rgba(230,232,236,0.05)',
+  viewportFrameUnder: 'rgba(8,10,13,0.8)',
 }
 
 /** Parse `#rgb`/`#rrggbb` into an `rgba()` string at `alpha`. */

@@ -41,7 +41,6 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    emptyOutDir: true,
     assetsDir: 'assets',
     sourcemap: false,
     // A local Go process serves this page, never an old browser.

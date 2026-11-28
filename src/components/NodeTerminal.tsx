@@ -45,10 +45,10 @@ export function NodeTerminal({
         parseInt(hex.slice(4, 6), 16),
       ]
     }
-    const rgb = hexToRgb(token('--primary', '#f2554d'))
+    const rgb = hexToRgb(token('--primary', '#f28a7d'))
     const selectionBackground = rgb
       ? `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.30)`
-      : 'rgba(242,85,77,0.30)'
+      : 'rgba(242,138,125,0.30)'
     // A blinking caret is a persistent animation: honour the motion preference
     // at construction time (xterm has no CSS-only way to stop it).
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -58,9 +58,9 @@ export function NodeTerminal({
       fontSize: 12,
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
       theme: {
-        background: token('--background', '#0a0c10'),
-        foreground: token('--foreground', '#e7eaf0'),
-        cursor: token('--ink-1', '#e7eaf0'),
+        background: token('--background', '#121418'),
+        foreground: token('--foreground', '#e6e8ec'),
+        cursor: token('--ink-1', '#e6e8ec'),
         selectionBackground,
       },
     })

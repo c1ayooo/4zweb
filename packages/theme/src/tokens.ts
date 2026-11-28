@@ -42,39 +42,44 @@ export interface ThemeTokens {
 const FONT_SANS = "'Inter', 'Noto Sans SC', 'PingFang SC', system-ui, -apple-system, sans-serif"
 const FONT_MONO = "'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace"
 
+// Dark theme is designed as a dark surface, not an inverted light one:
+// near-black grey canvas (#121418), soft grey-white ink (#e6e8ec ≈15:1),
+// a luminance ladder for elevation (#121418 → #1b1e24 → #252931) separated by
+// 1px hairlines, and softened accent tints that clear WCAG AA (4.5:1) on the
+// surfaces they land on.
 const darkTokens: ThemeTokens = {
-  bgRoot: '#0c0f14',
-  bgSurface: '#111520',
-  bgCard: '#161b28',
-  bgCardHover: '#1c2236',
-  bgCardSelected: '#192030',
-  bgInput: '#0e1118',
-  bgOverlay: 'rgba(6,8,14,0.65)',
-  bgElevated: '#131824',
+  bgRoot: '#121418',
+  bgSurface: '#1b1e24',
+  bgCard: '#1b1e24',
+  bgCardHover: '#23272f',
+  bgCardSelected: '#252931',
+  bgInput: '#171a20',
+  bgOverlay: 'rgba(6,8,12,0.6)',
+  bgElevated: '#252931',
 
-  border: 'rgba(255,255,255,0.08)',
-  borderActive: '#5b8def',
-  borderSubtle: 'rgba(255,255,255,0.04)',
+  border: 'rgba(255,255,255,0.10)',
+  borderActive: '#f28a7d',
+  borderSubtle: 'rgba(255,255,255,0.06)',
 
-  text: '#e8ecf2',
-  textMuted: '#8a95a8',
-  textDim: '#5c6778',
+  text: '#e6e8ec',
+  textMuted: '#9aa3b2',
+  textDim: '#8a94a6',
 
-  accent: '#5b8def',
-  accentHover: '#7da3f5',
-  accentSubtle: 'rgba(91,141,239,0.12)',
+  accent: '#8fb3e8',
+  accentHover: '#a9c5f0',
+  accentSubtle: 'rgba(143,179,232,0.14)',
 
-  green: '#5cc9a7',
-  yellow: '#e8c547',
-  red: '#e85d75',
-  orange: '#e89b3e',
-  purple: '#9b7bf5',
+  green: '#5ecf9c',
+  yellow: '#e8c765',
+  red: '#f28a7d',
+  orange: '#efb27b',
+  purple: '#b39ef0',
 
   shadowPop: 'rgba(0,0,0,0.40)',
-  shadowCard: '0 1px 3px rgba(0,0,0,0.20)',
-  shadowElevated: '0 12px 40px rgba(0,0,0,0.32), 0 0 0 1px rgba(91,141,239,0.06)',
-  shadowGlow: '0 0 20px rgba(91,141,239,0.15)',
-  solidAccent: '#5b8def',
+  shadowCard: '0 1px 2px rgba(0,0,0,0.25)',
+  shadowElevated: '0 12px 40px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.07)',
+  shadowGlow: '0 0 20px rgba(143,179,232,0.15)',
+  solidAccent: '#e06a5b',
   fontSans: FONT_SANS,
   fontMono: FONT_MONO,
 }

@@ -43,13 +43,13 @@ test('the cyber-ui tokens keep their exact values in both themes', () => {
   assert.equal(token('--ink-1', 'light'), '#14161b')
   assert.equal(token('--border', 'light'), '#e6e9ee')
 
-  assert.equal(token('--background', 'dark'), '#0a0c10')
-  assert.equal(token('--surface-1', 'dark'), '#0d1015')
-  assert.equal(token('--card', 'dark'), '#11151c')
-  assert.equal(token('--primary', 'dark'), '#f2554d')
-  assert.equal(token('--primary-solid', 'dark'), '#c93430')
-  assert.equal(token('--ink-1', 'dark'), '#e7eaf0')
-  assert.equal(token('--review', 'dark'), '#2dd4bf')
+  assert.equal(token('--background', 'dark'), '#121418')
+  assert.equal(token('--surface-1', 'dark'), '#121418')
+  assert.equal(token('--card', 'dark'), '#1b1e24')
+  assert.equal(token('--primary', 'dark'), '#f28a7d')
+  assert.equal(token('--primary-solid', 'dark'), '#e06a5b')
+  assert.equal(token('--ink-1', 'dark'), '#e6e8ec')
+  assert.equal(token('--review', 'dark'), '#6fd6be')
 })
 
 test('the shell declares its colour scheme and never reintroduces viewport units', () => {
