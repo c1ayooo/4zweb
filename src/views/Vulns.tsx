@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Bug, Download, ExternalLink, Eye, Pause, Play, Search, ShieldCheck, ShieldOff, Waypoints } from 'lucide-react'
+import { Bug, Download, ExternalLink, Eye, Pause, Play, Search, ShieldCheck, ShieldOff, Trash2, Waypoints } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -19,6 +19,7 @@ import {
   SheetTitle,
   SkeletonList,
   StatusIndicator,
+  useConfirm,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
 import { MiniMarkdown } from '@/components/MiniMarkdown'
@@ -156,6 +157,56 @@ export function Vulns({
   const [batchNote, setBatchNote] = useState('')
   const [batchBusy, setBatchBusy] = useState(false)
   const [batchActive, setBatchActive] = useState(false)
+
+  // 孤儿清理：删除是不可逆动作，先确认再发请求；成功与失败都驻留为页内
+  // Callout（无 toast），列表随后整体重读，计数随响应更新。
+  const confirm = useConfirm()
+  const orphanedCount = list.data?.orphaned_count ?? 0
+  const [purgeBusy, setPurgeBusy] = useState(false)
+  const [purgeNote, setPurgeNote] = useState('')
+  const [purgeError, setPurgeError] = useState('')
+
+  async function purgeOrphans() {
+    if (purgeBusy) return
+    if (!(await confirm({
+      title: `清理已删项目的记录（${orphanedCount}）`,
+      description: '这些条目归属的项目已删除。删除不可恢复，条目的证据副本一并清除。',
+      confirmLabel: '清理',
+      destructive: true,
+    }))) return
+    setPurgeBusy(true)
+    setPurgeError('')
+    try {
+      const out = await api.purgeOrphanedVulns()
+      setPurgeNote(`已清理 ${out.purged} 条已删项目的记录。`)
+      list.reload()
+    } catch (e) {
+      setPurgeError(`清理失败：${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setPurgeBusy(false)
+    }
+  }
+
+  async function deleteOrphan(v: VulnEntry) {
+    if (purgeBusy) return
+    if (!(await confirm({
+      title: `删除「${oneLine(v.title, 40)}」`,
+      description: '这条记录归属的项目已删除。删除不可恢复，若这是该项目最后一条，其证据副本一并清除。',
+      confirmLabel: '删除',
+      destructive: true,
+    }))) return
+    setPurgeBusy(true)
+    setPurgeError('')
+    try {
+      await api.deleteVulnEntry(v.id)
+      setPurgeNote('已删除这条记录。')
+      list.reload()
+    } catch (e) {
+      setPurgeError(`删除失败：${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setPurgeBusy(false)
+    }
+  }
 
   // 复核的排队状态属于「当前选中的那个项目」：实例库切换项目筛选时，上一个项目的
   // 「已排入 N 条」提示与轮询不能跟着搬到下一个项目（批量接口是项目作用域的，
@@ -370,11 +421,11 @@ export function Vulns({
   const subtitle = locked
     ? `本项目已入库 ${matched} 条 · 与全局漏洞库同一份数据，状态跟随复核`
     : matched === total
-      ? `实例级：声明即入库，删项目保留条目与证据副本（共 ${total} 条）`
-      : `实例级：声明即入库，删项目保留条目与证据副本（全库 ${total} 条，当前筛选 ${matched} 条）`
+      ? `实例级：声明即入库；删项目时保留的条目标为「项目已删除」，可在此清理（共 ${total} 条）`
+      : `实例级：声明即入库；删项目时保留的条目标为「项目已删除」，可在此清理（全库 ${total} 条，当前筛选 ${matched} 条）`
 
   const canBatch = scope !== ''
-  const hasHeaderActions = locked || canBatch
+  const hasHeaderActions = locked || canBatch || orphanedCount > 0
 
   return (
     <Page
@@ -449,6 +500,18 @@ export function Vulns({
                 {batchBusy ? '排队中…' : '一键复核'}
               </Button>
             )}
+            {orphanedCount > 0 && (
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() => void purgeOrphans()}
+                disabled={purgeBusy}
+                title="删除全部已删项目的条目及其证据副本；确认后执行，不可恢复"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {purgeBusy ? '清理中…' : `清理已删项目的记录（${orphanedCount}）`}
+              </Button>
+            )}
             {locked && (
               <Button asChild size="sm" variant="outline">
                 <a href={`/g/?view=vulns&project=${encodeURIComponent(lockedProject)}`}>
@@ -474,6 +537,8 @@ export function Vulns({
         </Callout>
       )}
       {batchNote && <Callout tone="info" className="mb-3">{batchNote}</Callout>}
+      {purgeNote && <Callout tone="info" className="mb-3">{purgeNote}</Callout>}
+      {purgeError && <Callout tone="destructive" className="mb-3">{purgeError}</Callout>}
       {reviewNote && <Callout tone="info" className="mb-3">{reviewNote}</Callout>}
       {verifyError && <Callout tone="destructive" className="mb-3">{verifyError}</Callout>}
 
@@ -593,8 +658,8 @@ export function Vulns({
               locked
                 ? '执行者声明的 vuln 事实会在声明时镜像进全局漏洞库；这里的列表只是它的本项目切片，复核/驳回会更新状态。'
                 : project
-                  ? '换一个项目或清空筛选；删项目的条目仍在库里，只是标成 orphaned。'
-                  : '执行者声明的 vuln 事实会镜像到这里；删项目不清空，只标 orphaned。'
+                  ? '换一个项目或清空筛选；已删项目的条目仍在库里，标为「项目已删除」，可在此清理。'
+                  : '执行者声明的 vuln 事实会镜像到这里；删项目时选择保留的条目也在库里，标为「项目已删除」。'
             }
           />
         )}
@@ -660,7 +725,7 @@ export function Vulns({
                       {v.review?.verdict === 'needs_evidence' && <ReviewChip review={v.review} />}
                       {v.orphaned && (
                         <Badge size="sm" variant="warning">
-                          orphaned
+                          项目已删除
                         </Badge>
                       )}
                       {!locked && v.project && (
@@ -750,6 +815,23 @@ export function Vulns({
                           <span className="text-[11px] leading-4 text-ink-3">复核已关闭</span>
                         )}
                       </>
+                    )}
+                    {v.orphaned && (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        className="text-destructive"
+                        disabled={purgeBusy}
+                        // 行本身可点开详情，行内动作不能顺带触发它。
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          void deleteOrphan(v)
+                        }}
+                        title="删除这条已删项目的记录（不可恢复）"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        删除
+                      </Button>
                     )}
                   </div>
                 </li>
@@ -866,7 +948,7 @@ function VulnSheet({
                 {vuln.review?.verdict === 'needs_evidence' && <ReviewChip review={vuln.review} />}
                 {vuln.orphaned && (
                   <Badge size="sm" variant="warning">
-                    orphaned
+                    项目已删除
                   </Badge>
                 )}
                 {vuln.project && (

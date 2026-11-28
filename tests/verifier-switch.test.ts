@@ -12,7 +12,7 @@ import { createTestServer } from './helpers/vite.ts'
 
 let server: Awaited<ReturnType<typeof createTestServer>>
 let renderer: ReactTestRenderer | undefined
-let Vulns: any, api: any, ApiError: any
+let Vulns: any, api: any, ApiError: any, ConfirmProvider: any
 const timers = new Map<number, () => void>()
 let timerID = 0
 const oldWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
@@ -22,6 +22,7 @@ const oldFormElement = Object.getOwnPropertyDescriptor(globalThis, 'HTMLFormElem
 before(async () => {
   server = await createTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
   Vulns = (await server.ssrLoadModule('/src/views/Vulns.tsx')).Vulns
+  ConfirmProvider = (await server.ssrLoadModule('/packages/ui/src/index.ts')).ConfirmProvider
   const client = await server.ssrLoadModule('/src/lib/api.ts')
   api = client.api
   ApiError = client.ApiError
@@ -82,7 +83,9 @@ async function mount(status: Record<string, unknown>, vulns: unknown[] = []) {
   api.vulns = async () => ({ vulns, total: vulns.length, matched: vulns.length })
   api.verifierStatus = async () => status
   await act(async () => {
-    renderer = create(React.createElement(Vulns, { lockedProject: 'alpha' }))
+    // Vulns 现在的清理入口用 useConfirm；无 DOM 环境渲染 Radix 确认框
+    // 不可行，但 Provider 包装是纯 context，不打开对话框。
+    renderer = create(React.createElement(ConfirmProvider, null, React.createElement(Vulns, { lockedProject: 'alpha' })))
   })
 }
 

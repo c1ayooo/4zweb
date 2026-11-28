@@ -561,8 +561,14 @@ export const api = {
       q: params.q,
       limit: params.limit || undefined,
     })
-    return get<{ vulns: VulnEntry[]; total: number; matched?: number }>(`/api/vulns${suffix}`)
+    return get<{ vulns: VulnEntry[]; total: number; matched?: number; orphaned_count?: number }>(`/api/vulns${suffix}`)
   },
+  // Library cleanup: the entries whose owning project is gone. The server
+  // refuses to delete a live project's entry (the ledger mirror would rewrite
+  // it), so these two are the only delete paths the page offers.
+  purgeOrphanedVulns: () => del<{ purged: number; orphaned_count: number }>('/api/vulns/orphaned'),
+  deleteVulnEntry: (id: string) =>
+    del<{ deleted: string; orphaned_count: number }>(`/api/vulns/${encodeURIComponent(id)}`),
   vulnEvidenceURL: (path: string) => `/api/vulns/evidence/${path.split('/').map(encodeURIComponent).join('/')}`,
   // Saving a library evidence copy is an explicit second request: the plain URL
   // answers inline (preview), this one asks the server for an attachment.
