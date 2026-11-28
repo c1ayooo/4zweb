@@ -46,6 +46,7 @@ import type {
   ImportPreview,
   GlobalFence,
   FenceHitsResponse,
+  LlmRouteView, LlmRouteWrite, LlmRouteSaveResult,
   IOAObservations,
   Intent,
   Instruction,
@@ -437,6 +438,12 @@ export const api = {
   fenceHits: (filters: { source?: string; kind?: string; action?: string; limit?: number } = {}) =>
     get<FenceHitsResponse>(`/api/fence/hits${queryString(filters)}`),
   saveSettings: (body: Partial<SettingsView>) => put<SettingsView>('/api/settings', body),
+  // LLM 账号链（多账号路由）：读面只有 hint；写体 secret 只写，已知号留空 =
+  // 保留已存值。PUT 的响应说 saved/queued，从不说节点已接受（确认在管理器里）。
+  llmRoute: () => get<LlmRouteView>('/api/llm-route'),
+  saveLlmRoute: (body: LlmRouteWrite) => put<LlmRouteSaveResult>('/api/llm-route', body),
+  resetLlmRoute: (body: { key_id?: string; connection_id?: string } = {}) =>
+    post<{ reset: boolean }>('/api/llm-route/reset', body),
   // The instance-level gate shared by verifier and report runs. It is not a
   // project setting: one value bounds every project's auxiliary calls.
   runtimeSettings: () => get<RuntimeSettings>('/api/runtime-settings'),

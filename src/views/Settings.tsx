@@ -3,6 +3,7 @@ import { Cable, Check, Eye, EyeOff, FolderCog, KeyRound, TriangleAlert } from 'l
 import { Badge, Button, Callout, EmptyState, Input, Skeleton, Spinner, Switch, Textarea } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
 import { GuardrailPolicyCard } from '@/components/GuardrailPolicyCard'
+import { RouteChainCard } from '@/components/RouteChainCard'
 import { ProjectSettingsCard } from '@/components/ProjectSettingsCard'
 import { ScopeRulesCard } from '@/components/ScopeRulesCard'
 import { ProxyCard } from '@/components/ProxyCard'
@@ -99,7 +100,11 @@ export function SettingsPage() {
    <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-8">
     <SettingsSection title="模型与扩展" description="模型网关连接，以及 scan 节点的 MCP 服务器与搜索扩展。">
      <div className="grid items-start gap-4 @min-[70rem]:grid-cols-2">
-      <ModelConnection settings={settings} />
+      {settings.data?.route_managed ? (
+        <RouteChainCard settings={settings} />
+      ) : (
+        <ModelConnection settings={settings} />
+      )}
       <ExtensionsPanel settings={settings} />
      </div>
     </SettingsSection>
@@ -338,7 +343,7 @@ function ModelConnection({settings}:{settings:AsyncState<SettingsView>}) {
  return <Panel title="模型网关" extra={
   settings.data && <Badge variant={settings.data.configured ? 'success' : 'muted'} size="sm">{settings.data.configured ? '已配置' : '未配置'}</Badge>
  } bodyClassName="@container space-y-4">
-  <p className="text-body text-ink-2">指挥官、执行者和复核共用此连接。模型路由、回退与密钥轮换由网关管理。</p>
+  <p className="text-body text-ink-2">指挥官、执行者和复核共用此连接。</p>
   {settings.error && <Callout tone="destructive">读取失败：{settings.error}</Callout>}
   {/* The form exists for Enter-to-save and for the field grouping; noValidate
       keeps the custom error text (with field ids and focus routing) in charge. */}

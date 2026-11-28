@@ -2168,6 +2168,7 @@ export interface SettingsGuardrailDecisionWrite {
 export interface SettingsView {
   base_url: string
   api_key?: string
+  route_managed?: boolean
   api_key_set: boolean
   model: string
   provider?: string
@@ -3006,4 +3007,75 @@ export interface ShellOpResult {
   }
   shell: ShellView
   error?: string
+}
+
+// LLM 账号链（多账号路由）。与 cmd/zrcin/llm_route_api.go 的投影一一对应；
+// secret 永不出现在读面上，只有 hint（后 4 位）。
+export interface LlmRouteKey {
+  id: string
+  connection_id: string
+  label: string
+  hint: string
+  disabled?: boolean
+}
+
+export interface LlmRouteConnection {
+  id: string
+  label: string
+  base_url: string
+  provider?: string
+  model: string
+  context_window?: number
+  max_tokens?: number
+  disabled?: boolean
+}
+
+export interface LlmRouteRunState {
+  applied_key?: string
+  dormant?: string
+  pending_key?: string
+  last_error?: string
+  last_switch?: string
+  precondition?: string
+  node_errors?: Record<string, string>
+  tracker?: Record<string, { trips: number; cooldown_until?: string; last_error?: string }>
+}
+
+export interface LlmRouteCurrent {
+  key_id?: string
+  label?: string
+  base_url?: string
+  model?: string
+  provider?: string
+  configured: boolean
+}
+
+export interface LlmRouteView {
+  connections: LlmRouteConnection[]
+  keys: LlmRouteKey[]
+  pinned?: string
+  run: LlmRouteRunState
+  managed: boolean
+  current: LlmRouteCurrent
+}
+
+/** 写体：secret 只写。已知号留空 = 保留已存值；新号必须带。 */
+export interface LlmRouteWrite {
+  connections: LlmRouteConnection[]
+  keys: Array<{
+    id: string
+    connection_id: string
+    label: string
+    api_key?: string
+    disabled?: boolean
+  }>
+  pinned?: string
+}
+
+export interface LlmRouteSaveResult {
+  saved: boolean
+  managed: boolean
+  queued?: boolean
+  run?: LlmRouteRunState
+  current?: LlmRouteCurrent
 }
