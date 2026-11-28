@@ -1,9 +1,11 @@
 // 登录转场的触发与节流契约（lib/welcome.ts）。
 //
 // 转场是 UI 规范 §11.3 的唯一动效例外，所以它的门必须钉死：
-//   - 触发信号只有两条：跳登录前的显式标记、/login 来路；
-//   - consume 整个页面生命周期只放行一次 —— 标记读后清除，来路用闩锁兜底，
-//     StrictMode 双渲染、二次导航都不能重播；
+//   - 表单登录成功的 ?welcome=1 回跳是首要信号（外壳 no-referrer 时
+//     document.referrer 恒空，这个回归曾让转场永远不播）；
+//   - 触发信号只有三条：URL 参数、跳登录前的显式标记、/login 来路；
+//   - consume 整个页面生命周期只放行一次 —— 参数与标记读后清除，来路用闩锁
+//     兜底，StrictMode 双渲染、二次导航都不能重播；
 //   - 单会话只播一次：播完（或跳过）写 played，刷新不回来；
 //   - 存储不可用时保守降级：consume 不触发，played 视为已播（宁可不播）。
 //
@@ -53,6 +55,27 @@ function setReferrer(url: string): () => void {
     ;(globalThis as Record<string, unknown>).document = original
   }
 }
+
+test('the post-login ?welcome=1 redirect triggers once and cleans the URL', async () => {
+  const welcome = await freshWelcome()
+  installSessionStorage()
+  const originalWindow = globalThis.window
+  const cleaned: string[] = []
+  ;(globalThis as Record<string, unknown>).window = {
+    location: { search: '?welcome=1&view=projects', pathname: '/g/', hash: '#top' },
+    history: { replaceState: (_state: unknown, _title: string, url: string) => void cleaned.push(url) },
+  }
+  try {
+    // 复现：外壳设 Referrer-Policy: no-referrer，来路为空；只有 URL 参数能
+    // 说明「刚刚登录成功」。参数必须被清掉，否则刷新会再次触发。
+    assert.equal(welcome.consumeWelcomeReturn(), true, 'the redirect param plays')
+    assert.deepEqual(cleaned, ['/g/?view=projects#top'], 'other query params and the hash survive')
+    assert.equal(welcome.consumeWelcomeReturn(), false, 'a second read cannot replay')
+  } finally {
+    ;(globalThis as Record<string, unknown>).window = originalWindow
+    removeSessionStorage()
+  }
+})
 
 test('a marked login return consumes exactly once', async () => {
   const welcome = await freshWelcome()

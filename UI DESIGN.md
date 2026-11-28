@@ -294,7 +294,7 @@
 
 ### 11.3 动效
 - **[已确认]** 允许的动效全集：按钮/交互 120ms 颜色过渡 + 按压 `scale 0.985`（1px settle）；不确定进度条 `zrcin-progress-indeterminate`；骨架 `animate-pulse`；StatusIndicator running/pulse 点；图区 canvas 动效（运动即信息）；登录后首次进入的视差转场。**其余入场/装饰动效禁止。** 证据：`src/app.css:377-390,587-646`、`src/components/WelcomeTransition.tsx`。
-- **[已确认]** 登录转场是全应用唯一允许的一次性入场动效：触发信号 = 跳 `/login` 前写入的会话标记或 `/login` 来路（`src/lib/welcome.ts`），单浏览器会话仅播一次，任意按键/点击/滚轮立即跳过；三幕 2.4s（品牌确认 600ms → 视差下潜 1300ms → 与 rail Brand 元素 FLIP 交棒 500ms），终点帧与页面首帧同构。动效全部走 Web Animations API，**不向 app.css 添加关键帧**（`fa3-app-css` 把 `animation:` 钉死为唯一的 `zrcin-progress`）；reduced-motion 或无 WAA 时退化为品牌淡入后直切。
+- **[已确认]** 登录转场是全应用唯一允许的一次性入场动效：首要触发信号是外壳在表单登录成功回跳时附的一次性 `?welcome=1`（`src/lib/welcome.ts` 读后用 `replaceState` 清除；外壳设 `Referrer-Policy: no-referrer`，referrer 不可靠），另有 401 跳登录前的会话标记与 `/login` 来路兜底；单浏览器会话仅播一次，任意按键/点击/滚轮立即跳过；三幕 2.4s（品牌确认 600ms → 视差下潜 1300ms → 与 rail Brand 元素 FLIP 交棒 500ms），终点帧与页面首帧同构。动效全部走 Web Animations API，**不向 app.css 添加关键帧**（`fa3-app-css` 把 `animation:` 钉死为唯一的 `zrcin-progress`）；reduced-motion 或无 WAA 时退化为品牌淡入后直切。
 - **[已确认]** reduced-motion 策略：保留颜色反馈、去掉位移类过渡；持久循环动画 `animation-iteration-count: 1` 兜底；不做全局 0.01ms 时长覆盖。证据：`src/app.css:616-647`。
 
 ### 11.4 无障碍
