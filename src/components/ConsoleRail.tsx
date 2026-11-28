@@ -71,7 +71,6 @@ export function ConsoleRail({ title, active, context, children, footer }: {
 }) {
   const [open, setOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readRailCollapsed)
-  const { isDark } = useTheme()
   useEffect(() => { setOpen(false) }, [active])
   useEffect(() => {
     // Guarded: tests and restricted embeds can render the shell without
@@ -108,9 +107,11 @@ export function ConsoleRail({ title, active, context, children, footer }: {
   // The drawer renders the expanded contents but never the collapse toggle: it
   // has no narrow state to toggle into.
   const expandedContents = (withToggle: boolean) => <>
-    <div className="zrcin-rail-brand flex shrink-0 items-center gap-1 px-5 pb-4 pt-6">
+    <div className="zrcin-rail-brand flex shrink-0 items-center gap-2 px-5 pb-4 pt-6">
       <Brand />
-      {withToggle && collapseToggle}
+      {/* The toggle rides the row end: the full wordmark and the control keep
+          the row's width between them instead of a token gap. */}
+      {withToggle && <div className="ml-auto">{collapseToggle}</div>}
     </div>
     <div className="mx-3 mb-2 border-t border-hairline px-2.5 pt-3 text-caption font-medium text-ink-3">{title}</div>
     {context && <div className="mx-3 mb-3 shrink-0">{context}</div>}
@@ -119,17 +120,13 @@ export function ConsoleRail({ title, active, context, children, footer }: {
     <div className="m-3 mt-auto shrink-0 border-t border-hairline pt-3">{footer}</div>
   </>
 
-  // Compact rail: the wordmark gives way to the square mark, and the arbitrary
+  // Compact rail: the same wordmark scales down to the strip width (no icon
+  // swap, so the brand reads identically in both states), and the arbitrary
   // context/footer blocks are dropped rather than squeezed — the toggle and the
   // labelled nav icons keep the rail usable at 64px.
   const compactContents = <>
-    <div className="zrcin-rail-brand flex shrink-0 flex-col items-center gap-2 px-2 pb-3 pt-6">
-      <img
-        src={isDark ? '/static/logo/mark-white.svg' : '/static/logo/mark-black.svg'}
-        alt="4zrcin"
-        draggable={false}
-        className="h-8 w-8 shrink-0 select-none"
-      />
+    <div className="zrcin-rail-brand flex shrink-0 flex-col items-center gap-2.5 px-2 pb-3 pt-6">
+      <Brand compact />
       {collapseToggle}
     </div>
     {children}
