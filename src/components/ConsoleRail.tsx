@@ -1,16 +1,37 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Menu } from 'lucide-react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Button, Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger, ThemeToggle } from '@cyber/ui'
-import { useTheme } from '@cyber/theme'
+import { cn, useTheme } from '@cyber/theme'
+import { readRailCollapsed, writeRailCollapsed } from '@/lib/rail-state'
 import { Brand } from './Brand'
 
-/** 亮/暗主题开关：rail 底部一行，与导航同栏；窄屏抽屉里同样可用。 */
-function ThemeRailToggle() {
+/**
+ * Whether the desktop rail is in its icon-only compact mode. The rail owns the
+ * state and publishes it so the pieces it renders (SideNav rows, nav group
+ * titles, the project picker) can restyle themselves without the shell views
+ * threading a prop through.
+ */
+const RailCompactContext = createContext(false)
+
+/** True inside the icon-only rail; nav rows collapse to their icon there. */
+export function useRailCompact(): boolean {
+  return useContext(RailCompactContext)
+}
+
+/** Appearance switch for the rail's bottom row: labelled when expanded, icon
+ *  only and centred when the rail is collapsed. */
+function ThemeRailToggle({ compact }: { compact?: boolean }) {
   const { isDark, toggle } = useTheme()
+  const toggleNode = (
+    <ThemeToggle isDark={isDark} onToggle={toggle} size="sm" toLightLabel="切换到亮色主题" toDarkLabel="切换到暗色主题" />
+  )
+  if (compact) {
+    return <div className="mt-2 flex shrink-0 justify-center pb-1">{toggleNode}</div>
+  }
   return (
     <div className="mx-3 mt-2 flex shrink-0 items-center justify-between px-2.5">
       <span className="text-caption font-medium text-ink-3">外观</span>
-      <ThemeToggle isDark={isDark} onToggle={toggle} size="sm" toLightLabel="切换到亮色主题" toDarkLabel="切换到暗色主题" />
+      {toggleNode}
     </div>
   )
 }
@@ -26,7 +47,15 @@ function SkipLink() {
 }
 
 /** Both workspaces share the same rail; on small screens it becomes a modal
- * drawer so the operator can still use the page at its full width.
+ *  drawer so the operator can still use the page at its full width.
+ *
+ *  On desktop the rail can collapse to a 64px icon strip (紧凑模式). The width
+ *  animates, the choice persists in localStorage, and the drawer is unaffected —
+ *  a small screen has no width to save, so the collapse toggle only exists on
+ *  the aside. Compact mode trades the wordmark, the section title, the project
+ *  picker and the footer for one more column of page width; every remaining
+ *  control keeps an accessible name, and SideNav rows expose their label
+ *  through a tooltip on hover and focus.
  *
  * The drawer is a Radix dialog, which already supplies the platform modal
  * semantics (focus containment, inert background, Esc/dismiss, focus return to
@@ -41,6 +70,8 @@ export function ConsoleRail({ title, active, context, children, footer }: {
   footer: ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(readRailCollapsed)
+  const { isDark } = useTheme()
   useEffect(() => { setOpen(false) }, [active])
   useEffect(() => {
     // Guarded: tests and restricted embeds can render the shell without
@@ -52,9 +83,34 @@ export function ConsoleRail({ title, active, context, children, footer }: {
     wide.addEventListener('change', resize)
     return () => wide.removeEventListener('change', resize)
   }, [])
-  const contents = <>
-    <div className="zrcin-rail-brand shrink-0 px-5 pb-4 pt-6">
+  function toggleCollapsed() {
+    const next = !collapsed
+    setCollapsed(next)
+    writeRailCollapsed(next)
+  }
+
+  const collapseToggle = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={collapsed ? '展开导航栏' : '收起导航栏'}
+      aria-expanded={!collapsed}
+      aria-controls="zrcin-rail"
+      title={collapsed ? '展开导航栏' : '收起导航栏'}
+      className="h-7 w-7 shrink-0 text-ink-3 hover:text-ink"
+      onClick={toggleCollapsed}
+    >
+      {collapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden="true" /> : <PanelLeftClose className="h-4 w-4" aria-hidden="true" />}
+    </Button>
+  )
+
+  // The drawer renders the expanded contents but never the collapse toggle: it
+  // has no narrow state to toggle into.
+  const expandedContents = (withToggle: boolean) => <>
+    <div className="zrcin-rail-brand flex shrink-0 items-center gap-1 px-5 pb-4 pt-6">
       <Brand />
+      {withToggle && collapseToggle}
     </div>
     <div className="mx-3 mb-2 border-t border-hairline px-2.5 pt-3 text-caption font-medium text-ink-3">{title}</div>
     {context && <div className="mx-3 mb-3 shrink-0">{context}</div>}
@@ -62,6 +118,44 @@ export function ConsoleRail({ title, active, context, children, footer }: {
     <ThemeRailToggle />
     <div className="m-3 mt-auto shrink-0 border-t border-hairline pt-3">{footer}</div>
   </>
+
+  // Compact rail: the wordmark gives way to the square mark, and the arbitrary
+  // context/footer blocks are dropped rather than squeezed — the toggle and the
+  // labelled nav icons keep the rail usable at 64px.
+  const compactContents = <>
+    <div className="zrcin-rail-brand flex shrink-0 flex-col items-center gap-2 px-2 pb-3 pt-6">
+      <img
+        src={isDark ? '/static/logo/mark-white.svg' : '/static/logo/mark-black.svg'}
+        alt="4zrcin"
+        draggable={false}
+        className="h-8 w-8 shrink-0 select-none"
+      />
+      {collapseToggle}
+    </div>
+    {children}
+    <ThemeRailToggle compact />
+  </>
+
+  const rail = (
+    <RailCompactContext.Provider value={collapsed}>
+      <aside
+        id="zrcin-rail"
+        aria-label={`${title}导航`}
+        data-collapsed={collapsed || undefined}
+        className={cn(
+          'zrcin-rail hidden shrink-0 flex-col overflow-hidden border-r border-hairline lg:flex',
+          // Width is the one animated property: content re-centres inside a
+          // moving edge, so the collapse reads as a fold, not a swap.
+          'transition-[width] duration-200 ease-in-out',
+          collapsed ? 'w-16' : 'w-[216px] xl:w-[228px]',
+        )}
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      >
+        {collapsed ? compactContents : expandedContents(true)}
+      </aside>
+    </RailCompactContext.Provider>
+  )
+
   return <>
     <SkipLink />
     <header className="zrcin-rail flex h-[52px] shrink-0 items-center justify-between border-b border-hairline px-3.5 lg:hidden">
@@ -73,10 +167,10 @@ export function ConsoleRail({ title, active, context, children, footer }: {
         }}>
           <SheetTitle className="sr-only">{title}导航</SheetTitle>
           <SheetDescription className="sr-only">选择页面；按 Escape 或关闭按钮返回工作区。</SheetDescription>
-          {contents}
+          {expandedContents(false)}
         </SheetContent>
       </Sheet>
     </header>
-    <aside aria-label={`${title}导航`} className="zrcin-rail hidden w-[216px] shrink-0 flex-col border-r border-hairline lg:flex xl:w-[228px]" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>{contents}</aside>
+    {rail}
   </>
 }

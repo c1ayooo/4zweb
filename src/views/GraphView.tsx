@@ -17,7 +17,7 @@
 // back (T2's contract), which only the always-mounted shell can do. GraphPanel
 // receives it as a prop and owns every graph-local poll (runs / changes).
 
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   BookMarked,
@@ -54,8 +54,9 @@ import {
   SelectValue,
   useConfirm,
 } from '@cyber/ui'
+import { cn } from '@cyber/theme'
 import { BoardCounters } from '@/components/BoardCounters'
-import { ConsoleRail } from '@/components/ConsoleRail'
+import { ConsoleRail, useRailCompact } from '@/components/ConsoleRail'
 import { FreshnessPill } from '@/components/FreshnessPill'
 import { AppendGoalDialog } from '@/components/AppendGoalDialog'
 import { CreateIntentDialog } from '@/components/CreateIntentDialog'
@@ -132,11 +133,11 @@ const PolicyPanel = lazy(PANEL_LOADERS.policy)
 const Approvals = lazy(PANEL_LOADERS.approvals)
 
 // ---------------------------------------------------------------------------
-// Navigation model (docs/34 §1.1). 12 rail items in 3 groups; five of them are
-// merged pages whose tabs live in `?tab=`.
+// Navigation model (docs/34 §1.1). 16 rail items in 3 groups; several of them
+// are merged pages whose tabs live in `?tab=`.
 // ---------------------------------------------------------------------------
 const NAV = [
-  { id: 'overview', label: '概览', icon: LayoutDashboard },
+  { id: 'overview', label: '态势', icon: LayoutDashboard },
   { id: 'graph', label: '图谱', icon: Waypoints },
   { id: 'state', label: '状态', icon: Gauge },
   { id: 'docs', label: '项目文档', icon: ScrollText },
@@ -164,6 +165,50 @@ const NAV_GROUPS: { label: string; items: readonly ViewID[] }[] = [
 
 const GROUP_IDS = ['runs', 'runtime', 'commander', 'evidence', 'state'] as const
 type GroupID = (typeof GROUP_IDS)[number]
+
+/**
+ * The project rail's nav. Rendered as the rail's child, it sits inside the
+ * rail's compact context: in the icon strip the group titles disappear (they
+ * would be 2-character stubs above centred icons) and a hairline separator
+ * keeps the grouping legible, with the row order unchanged so the compact rail
+ * stays a valid map of the same navigation.
+ */
+function ProjectNav({ view, badge, onSelect }: {
+  view: string
+  badge?: { text?: number | string; title?: string }
+  onSelect: (next: string) => void
+}) {
+  const compact = useRailCompact()
+  return (
+    <nav aria-label="项目导航" className={cn('min-h-0 flex-1 overflow-y-auto px-3 pb-4', compact ? 'space-y-1.5' : 'space-y-5')}>
+      {NAV_GROUPS.map((group, index) => (
+        <Fragment key={group.label}>
+          {compact && index > 0 && <div aria-hidden="true" className="mx-2 border-t border-hairline" />}
+          <div>
+            {!compact && <div className="zrcin-eyebrow mb-2 px-3">{group.label}</div>}
+            <div className="space-y-0.5">
+              {group.items.map((id) => {
+                const item = NAV.find((entry) => entry.id === id)!
+                return (
+                  <SideNav
+                    key={item.id}
+                    active={view === item.id}
+                    icon={item.icon}
+                    label={item.label}
+                    badge={item.id === 'overview' ? badge?.text : undefined}
+                    badgeTitle={item.id === 'overview' ? badge?.title : undefined}
+                    onClick={() => onSelect(item.id)}
+                    onIntent={() => prefetchRegistry.prefetch(item.id)}
+                  />
+                )
+              })}
+            </div>
+          </div>
+        </Fragment>
+      ))}
+    </nav>
+  )
+}
 
 // The tab unions come from the containers T2 owns: importing them (type-only,
 // erased at build time) makes a renamed tab a compile error here instead of a
@@ -651,6 +696,7 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
             ? `指挥官会停止决策，当前 ${running} 个正在跑的 run 会被取消（已写出的证据保留）。继续后指挥官会重新派发待办意图。`
             : '指挥官会停止决策，直到你点「继续项目」。',
         confirmLabel: '暂停项目',
+        destructive: true,
       })
       if (!ok) return
     }
@@ -945,30 +991,7 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
           </div>
         }
       >
-        <nav aria-label="项目导航" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-4">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label}>
-              <div className="zrcin-eyebrow mb-2 px-3">{group.label}</div>
-              <div className="space-y-0.5">
-                {group.items.map((id) => {
-                  const item = NAV.find((entry) => entry.id === id)!
-                  return (
-                    <SideNav
-                      key={item.id}
-                      active={view === item.id}
-                      icon={item.icon}
-                      label={item.label}
-                      badge={item.id === 'overview' ? badge?.text : undefined}
-                      badgeTitle={item.id === 'overview' ? badge?.title : undefined}
-                      onClick={() => selectView(item.id)}
-                      onIntent={() => prefetchRegistry.prefetch(item.id)}
-                    />
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
+        <ProjectNav view={view} badge={badge?.text !== undefined || badge?.title !== undefined ? badge : undefined} onSelect={selectView} />
       </ConsoleRail>
 
       {/* ---- main ---- */}

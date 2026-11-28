@@ -33,8 +33,8 @@ const GLOBAL_NAV = [
   { id: 'vulns', label: '漏洞库', icon: ShieldAlert },
   { id: 'rules', label: '规则库', icon: SquareTerminal },
   { id: 'notifications', label: '通知中心', icon: Bell },
-  { id: 'settings', label: '设置', icon: SettingsIcon },
   { id: 'fence', label: '围栏', icon: Shield },
+  { id: 'settings', label: '设置', icon: SettingsIcon },
 ] as const
 
 type GlobalView = (typeof GLOBAL_NAV)[number]['id']
@@ -49,8 +49,8 @@ const PAGE_LOADERS = {
   vulns: () => import('@/views/Vulns').then((m) => ({ default: m.Vulns })),
   rules: () => import('@/views/Rules').then((m) => ({ default: m.Rules })),
   notifications: () => import('@/views/Notifications').then((m) => ({ default: m.Notifications })),
-  settings: () => import('@/views/Settings').then((m) => ({ default: m.SettingsPage })),
   fence: () => import('@/views/Fence').then((m) => ({ default: m.Fence })),
+  settings: () => import('@/views/Settings').then((m) => ({ default: m.SettingsPage })),
 } satisfies Record<GlobalView, () => Promise<{ default: ComponentType<any> }>>
 
 // Module scope on purpose: the registry must survive re-renders so a second

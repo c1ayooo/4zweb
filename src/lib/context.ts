@@ -15,6 +15,7 @@
 // carry-through so callers can render 409/403 without parsing prose.
 import { ApiError, abortSignalFor, projectID } from './api.ts'
 import type { RequestOptions } from './api.ts'
+import { markWelcomeReturn } from './welcome.ts'
 import type { Intent, IntentContextRequest } from './types.ts'
 
 /** The selection an editor opened: exactly the fields the PUT replaces. */
@@ -158,6 +159,8 @@ export async function putIntentContext(
       const next = new URLSearchParams({
         next: window.location.pathname + window.location.search + window.location.hash,
       })
+      // 与 api.ts 的 redirectToLogin 同一返回路径：登录成功回来播一次转场。
+      markWelcomeReturn()
       window.location.assign(`/login?${next}`)
       throw new ApiError(401, '需要登录')
     }

@@ -27,7 +27,11 @@ export interface ProjectChrome {
 
 export const ProjectChromeContext = createContext<ProjectChrome | null>(null)
 
-export const pageGutter = 'px-3.5 sm:px-6 lg:px-8 min-[2200px]:px-10'
+export const pageGutter = 'px-3.5 sm:px-6 lg:px-8 3xl:px-10'
+
+/** Vertical padding of a scrolling page body; pages that set scroll={false}
+ *  must compose this with pageGutter on their own scroll container. */
+export const pageBodyPad = 'py-4 sm:py-5 3xl:py-6'
 
 interface PageProps {
   title: string
@@ -87,7 +91,7 @@ export function Page({ title, status, subtitle, meta, actions, children, scroll 
                 a whole line on a slash that carries no information. */}
             <span className="inline-flex shrink-0 items-center gap-x-2.5">
               <span aria-hidden="true" className="text-ink-3/45">/</span>
-              <h1 id={headingID} className="min-w-0 break-words text-h2 font-semibold tracking-tight text-ink min-[2200px]:text-h1">{title}</h1>
+              <h1 id={headingID} className="min-w-0 break-words text-h2 font-semibold tracking-tight text-ink 3xl:text-h1">{title}</h1>
             </span>
             {status}
           </div>
@@ -132,7 +136,7 @@ export function Page({ title, status, subtitle, meta, actions, children, scroll 
         data-testid={scroll ? 'page-scroll' : undefined}
         className={cn(
           'min-h-0 min-w-0 flex-1',
-          scroll ? cn('overflow-y-auto py-4 sm:py-5 min-[2200px]:py-6', pageGutter) : 'overflow-hidden',
+          scroll ? cn('overflow-y-auto', pageBodyPad, pageGutter) : 'overflow-hidden',
           className,
         )}
       >

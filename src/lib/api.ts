@@ -4,6 +4,7 @@
 
 import { decodeLocationPart, locationPath } from './navigation.ts'
 import { focusSearchParams } from './focus.ts'
+import { markWelcomeReturn } from './welcome.ts'
 import type { FocusPage, FocusRequest } from './focus.ts'
 
 import type {
@@ -292,6 +293,8 @@ function pbase(): string {
 }
 
 export function redirectToLogin(): void {
+  // 登录成功回来后播一次登录转场（lib/welcome.ts，单会话一次）。
+  markWelcomeReturn()
   const params = new URLSearchParams({ next: locationPath() })
   window.location.assign(`/login?${params}`)
 }

@@ -1,10 +1,13 @@
 import { OperatorAlerts } from '@/components/OperatorAlerts'
+import { WelcomeTransition } from '@/components/WelcomeTransition'
 import { lazy, Suspense, useEffect } from 'react'
 import { Skeleton, SkeletonList } from '@cyber/ui'
 import { api, gotoProject, projectID } from '@/lib/api'
+import { readRailCollapsed } from '@/lib/rail-state'
 import { equalIgnoring } from '@/lib/equal'
 import { useLoad, usePoll } from '@/lib/hooks'
 import { pageTitle } from '@/lib/page-title'
+import { pageGutter } from '@/components/Page'
 import type { BoardResponse } from '@/lib/types'
 
 // The two shells are split: opening the instance page must not download the
@@ -19,24 +22,37 @@ const BOOT_TITLE = document.title
 
 /**
  * First paint while a shell chunk downloads: the frame the console is about to
- * have (236px rail, top bar, content), so nothing jumps when it swaps in. The
- * rhythm matches <Page> exactly — eyebrow, title, subtitle, actions.
+ * have (216/228px rail, 52px top bar, content), mirroring <ConsoleRail> and
+ * reusing <Page>'s pageGutter so nothing jumps when it swaps in. The rhythm
+ * matches <Page> exactly — eyebrow, title, subtitle, actions.
  */
 function Boot() {
+  // The rail's persisted width decides the frame's rail width: a collapsed
+  // operator must not watch the strip widen and fold back on every load.
+  const railCollapsed = readRailCollapsed()
   return (
     <div className="flex h-full w-full flex-col overflow-hidden lg:flex-row" aria-busy="true" aria-label="正在加载控制台">
       <span className="sr-only" role="status">正在加载控制台…</span>
-      <div className="flex h-14 shrink-0 items-center border-b border-hairline bg-surface-1 px-4 lg:hidden"><Skeleton className="h-6 w-24" /></div>
-      <aside className="zrcin-rail hidden w-[236px] shrink-0 flex-col border-r border-hairline lg:flex">
-        <div className="flex h-14 shrink-0 items-center border-b border-hairline px-5">
-          <Skeleton className="h-6 w-28" />
-        </div>
-        <div className="min-h-0 flex-1 overflow-hidden p-3">
-          <SkeletonList count={6} />
-        </div>
-      </aside>
+      <div className="zrcin-rail flex h-[52px] shrink-0 items-center border-b border-hairline px-3.5 lg:hidden"><Skeleton className="h-6 w-24" /></div>
+      {railCollapsed ? (
+        <aside className="zrcin-rail hidden w-16 shrink-0 flex-col items-center gap-2 border-r border-hairline px-2 pt-6 lg:flex">
+          <Skeleton className="h-8 w-8" />
+          <div className="flex w-full flex-col items-center gap-2 pt-3">
+            {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-6 w-6" />)}
+          </div>
+        </aside>
+      ) : (
+        <aside className="zrcin-rail hidden w-[216px] shrink-0 flex-col border-r border-hairline lg:flex xl:w-[228px]">
+          <div className="flex shrink-0 items-center px-5 pb-4 pt-6">
+            <Skeleton className="h-6 w-28" />
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden p-3">
+            <SkeletonList count={6} />
+          </div>
+        </aside>
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="zrcin-page-header flex shrink-0 items-start gap-3 border-b border-hairline px-5 py-4 sm:px-6 lg:px-8">
+        <div className={`zrcin-page-header flex shrink-0 items-start gap-3 border-b border-hairline py-3.5 ${pageGutter}`}>
           <div className="space-y-2">
             <Skeleton className="h-2.5 w-24" />
             <Skeleton className="h-5 w-32" />
@@ -44,7 +60,7 @@ function Boot() {
           </div>
           <Skeleton className="ml-auto h-8 w-24 shrink-0" />
         </div>
-        <div className="min-h-0 flex-1 overflow-hidden px-5 py-5 sm:px-6 lg:px-8">
+        <div className={`min-h-0 flex-1 overflow-hidden py-4 sm:py-5 ${pageGutter}`}>
           <div className="space-y-4">
             <Skeleton className="h-24 rounded-xl" />
             <SkeletonList count={5} />
@@ -59,7 +75,12 @@ export default function App() {
   // The URL is the route: /p/<id>/ is one engagement, /g/ is the instance.
   const pid = projectID()
   return (
-    <Suspense fallback={<Boot />}>{pid ? <ProjectApp pid={pid} /> : <GlobalShell />}</Suspense>
+    <>
+      {/* 登录成功后的首次进入：唯一允许的一次性动效（UI 规范 §11.3 例外条款）。
+          遮罩盖在 shell 之上，shell 照常挂载，交棒与跳过都落到已就绪的页面。 */}
+      <WelcomeTransition />
+      <Suspense fallback={<Boot />}>{pid ? <ProjectApp pid={pid} /> : <GlobalShell />}</Suspense>
+    </>
   )
 }
 

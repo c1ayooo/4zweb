@@ -192,6 +192,9 @@
 }
 
 @theme inline {
+  /* 2200px: the console's one named ultra-wide breakpoint (control
+     heights, page gutters, heading step). Replaces min-[2200px]. */
+  --breakpoint-3xl: 2200px;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
@@ -396,7 +399,10 @@
   }
 
   .zrcin-rail-brand {
-    background: radial-gradient(ellipse at top left, color-mix(in oklab, var(--primary) 11%, transparent), transparent 74%);
+    /* 品牌条属于 rail chrome，不是判定结果：只允许中性 surface 亮度阶梯，
+       不引入 --primary 色相。旧的主色径向渐变在亮色主题下会在左上角留下
+       一块粉色晕染，与整体纸白/灰色系不一致。 */
+    background: linear-gradient(180deg, color-mix(in oklab, var(--surface-2) 55%, var(--surface-1)), var(--surface-1));
   }
 
   .zrcin-nav-item[aria-current="page"] {
@@ -512,6 +518,12 @@
   .zrcin-mono {
     font-family: var(--font-mono);
     font-variant-ligatures: none;
+  }
+
+  /* 品牌切角标记：Logo mark 的 45° 斜切转折语言在最小尺寸上的延伸（态势条
+     状态点、指标格标记）。只做形状，颜色跟随后面的 bg-* 工具类，两主题自动成立。 */
+  .zrcin-notch {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%);
   }
 
   /* Numerals in metrics must align column to column. */

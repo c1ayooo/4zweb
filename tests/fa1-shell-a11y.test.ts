@@ -12,6 +12,7 @@ let server: Awaited<ReturnType<typeof createTestServer>>
 let renderer: ReactTestRenderer | undefined
 let Page: any, ConsoleRail: any, SideNav: any, TabBar: any
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+const railStorage = new Map<string, string>()
 
 before(async () => {
   server = await createTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
@@ -27,12 +28,19 @@ before(async () => {
       removeEventListener() {},
       setInterval,
       clearInterval,
+      // The rail collapse preference persists in localStorage; a stub with the
+      // same shape lets the persistence test run without a DOM.
+      localStorage: {
+        getItem: (key: string) => railStorage.get(key) ?? null,
+        setItem: (key: string, value: string) => railStorage.set(key, value),
+      },
     },
   })
 })
 
 afterEach(async () => {
   await act(async () => { renderer?.unmount(); renderer = undefined })
+  railStorage.clear()
 })
 
 after(async () => {
@@ -110,6 +118,67 @@ test('reaching for a rail row warms its chunk without activating it', async () =
   assert.deepEqual(clicks, [], 'warming never activates the row')
   await act(async () => { button.props.onClick() })
   assert.deepEqual(clicks, ['evidence'])
+})
+
+test('the rail folds to an icon strip and compact rows keep their accessible name', async () => {
+  const Icon = () => React.createElement('svg')
+  await act(async () => {
+    renderer = create(React.createElement(ConsoleRail, {
+      title: '全局控制台',
+      active: 'fleet',
+      footer: React.createElement('div', null, 'footer'),
+    }, React.createElement('nav', { 'aria-label': '全局导航' },
+      React.createElement(SideNav, { active: true, icon: Icon, label: '态势', onClick() {}, badge: 3, badgeTitle: '未读消息' }),
+    )))
+  })
+  const aside = () => renderer!.root.findByType('aside')
+  const collapseToggle = () => renderer!.root.findAllByType('button').find((node) => node.props['aria-label'] === '收起导航栏')!
+  const navRow = () => renderer!.root.findAllByType('button').find((node) => node.props['aria-current'] === 'page')!
+
+  // Expanded: the visible label is the name, the toggle names its target.
+  assert.equal(aside().props['data-collapsed'], undefined)
+  assert.equal(collapseToggle().props['aria-expanded'], true)
+  assert.equal(collapseToggle().props['aria-controls'], 'zrcin-rail')
+  assert.equal(navRow().props['aria-label'], undefined)
+  assert.ok(navRow().findAll((node) => node.type === 'span' && node.props.children === '态势').length > 0, 'the label is visible text when expanded')
+
+  await act(async () => { collapseToggle().props.onClick() })
+
+  // Collapsed: the label moves to aria-label (the tooltip reads it out on
+  // hover and focus), the count becomes a corner dot, and the toggle flips.
+  assert.equal(aside().props['data-collapsed'], true)
+  assert.equal(navRow().props['aria-label'], '态势')
+  assert.equal(navRow().findAll((node) => node.type === 'span' && node.props.children === '态势').length, 0, 'no visible label survives the fold')
+  assert.ok(navRow().findAll((node) => node.type === 'span' && String(node.props.className).includes('bg-warning')).length > 0, 'the badge keeps its attention signal as a dot')
+  const expandToggle = renderer!.root.findAllByType('button').find((node) => node.props['aria-label'] === '展开导航栏')!
+  assert.equal(expandToggle.props['aria-expanded'], false)
+})
+
+test('the collapsed rail is remembered across remounts', async () => {
+  const Icon = () => React.createElement('svg')
+  await act(async () => {
+    renderer = create(React.createElement(ConsoleRail, {
+      title: '全局控制台',
+      active: 'fleet',
+      footer: React.createElement('div', null, 'footer'),
+    }, React.createElement('nav', { 'aria-label': '全局导航' },
+      React.createElement(SideNav, { active: true, icon: Icon, label: '态势', onClick() {} }),
+    )))
+  })
+  const collapseToggle = () => renderer!.root.findAllByType('button').find((node) => node.props['aria-label'] === '收起导航栏')!
+  await act(async () => { collapseToggle().props.onClick() })
+  assert.equal(railStorage.get('zrcin:rail-collapsed'), '1')
+
+  await act(async () => { renderer?.unmount(); renderer = undefined })
+  await act(async () => {
+    renderer = create(React.createElement(ConsoleRail, {
+      title: '全局控制台',
+      active: 'fleet',
+      footer: React.createElement('div', null, 'footer'),
+    }, React.createElement('nav', { 'aria-label': '全局导航' })))
+  })
+  assert.equal(renderer!.root.findByType('aside').props['data-collapsed'], true, 'a reload opens the icon strip the operator chose')
+  assert.ok(renderer!.root.findAllByType('button').some((node) => node.props['aria-label'] === '展开导航栏'))
 })
 
 test('the tab strip keeps one tab stop and moves it with the arrow keys', async () => {  const selected: string[] = []
