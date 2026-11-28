@@ -35,11 +35,44 @@ const SETTINGS_TABS = [
 
 type SettingsTab = (typeof SETTINGS_TABS)[number]['id']
 
+/** The active tab lives in `?tab=` like every other merged view, so a refresh
+ *  or a shared link lands on the same tab. replaceState (not push) keeps one
+ *  history entry per page visit; popstate / zrcin:navigate re-sync on Back. */
+function settingsTabFromURL(): SettingsTab {
+  try {
+    const v = new URLSearchParams(window.location.search).get('tab')
+    if (v && SETTINGS_TABS.some((item) => item.id === v)) return v as SettingsTab
+  } catch { /* noop */ }
+  return 'model'
+}
+
+function useSettingsTab(): [SettingsTab, (tab: SettingsTab) => void] {
+  const [tab, setTab] = useState<SettingsTab>(settingsTabFromURL)
+  useEffect(() => {
+    const sync = () => setTab(settingsTabFromURL())
+    window.addEventListener('popstate', sync)
+    window.addEventListener('zrcin:navigate', sync)
+    return () => {
+      window.removeEventListener('popstate', sync)
+      window.removeEventListener('zrcin:navigate', sync)
+    }
+  }, [])
+  const onTab = useCallback((next: SettingsTab) => {
+    setTab(next)
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.set('tab', next)
+      window.history.replaceState(window.history.state, '', url)
+    } catch { /* noop */ }
+  }, [])
+  return [tab, onTab]
+}
+
 export function SettingsPage() {
  const settings = useLoad(api.settings, [])
  const index = useLoad(api.projectIndex, [])
  const runtime = useLoad(api.runtimeSettings, [])
- const [tab, setTab] = useState<SettingsTab>('model')
+ const [tab, setTab] = useSettingsTab()
  const [dirtyProjects, setDirtyProjects] = useState<Set<string>>(new Set())
  const onDirty = useCallback((id: string, dirty: boolean) => {
   setDirtyProjects(current => {
@@ -61,31 +94,37 @@ export function SettingsPage() {
   return () => window.removeEventListener('beforeunload', prevent)
  }, [hasProjectDrafts])
  return <Page title="设置" subtitle="管理模型网关、扩展工具和各项目的运行参数。">
-  <div className="zrcin-settings @container mx-auto w-full max-w-[104rem] space-y-6">
+  <div className="zrcin-settings @container mx-auto w-full max-w-[1680px] space-y-5">
    <SettingsTabs tab={tab} onTab={setTab} />
-   <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-7">
-    <section aria-label="模型与扩展" className="space-y-3">
-     <h2 className="text-h4 font-semibold text-ink">模型与扩展</h2>
-     <div className="grid items-start gap-4 @min-[70rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+   <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-8">
+    <SettingsSection title="模型与扩展" description="模型网关连接，以及 scan 节点的 MCP 服务器与搜索扩展。">
+     <div className="grid items-start gap-4 @min-[70rem]:grid-cols-2">
       <ModelConnection settings={settings} />
       <ExtensionsPanel settings={settings} />
      </div>
-    </section>
-    <section aria-label="运行默认值" className="space-y-3">
-     <h2 className="text-h4 font-semibold text-ink">运行默认值</h2>
+    </SettingsSection>
+    <SettingsSection title="复核与护栏" description="新项目的复核默认值、复核与报告的并发上限，以及护栏判定策略。">
      <div className="grid items-start gap-4 @min-[58rem]:grid-cols-2">
       <ReviewDefaultPanel runtime={runtime} />
       <RuntimeConcurrencyPanel runtime={runtime} />
-      <TrafficRetentionPanel settings={settings} />
-      {settings.data?.guardrail && <GuardrailPolicyCard guardrail={settings.data.guardrail} jev={settings.data.jev} settings={settings} />}
-      {settings.data?.traffic_capture && <TrafficCaptureCard capture={settings.data.traffic_capture} settings={settings} />}
+      {settings.data?.guardrail && (
+       <div className="@min-[58rem]:col-span-2">
+        <GuardrailPolicyCard guardrail={settings.data.guardrail} jev={settings.data.jev} settings={settings} />
+       </div>
+      )}
      </div>
-    </section>
+    </SettingsSection>
+    <SettingsSection title="流量捕获" description="scan 节点的捕获模式、HTTPS 解密与正文保留上限。">
+     <div className="grid items-start gap-4 @min-[58rem]:grid-cols-2">
+      {settings.data?.traffic_capture && <TrafficCaptureCard capture={settings.data.traffic_capture} settings={settings} />}
+      <TrafficRetentionPanel settings={settings} />
+     </div>
+    </SettingsSection>
    </div>
-   <div role="tabpanel" id="settings-panel-account" aria-labelledby="settings-tab-account" hidden={tab !== 'account'} className="space-y-4">
+   <div role="tabpanel" id="settings-panel-account" aria-labelledby="settings-tab-account" hidden={tab !== 'account'} className="space-y-8">
     <AccountPanel />
    </div>
-   <div role="tabpanel" id="settings-panel-projects" aria-labelledby="settings-tab-projects" hidden={tab !== 'projects'} className="space-y-4">
+   <div role="tabpanel" id="settings-panel-projects" aria-labelledby="settings-tab-projects" hidden={tab !== 'projects'} className="space-y-8">
     {index.error && <Callout tone="destructive">{index.error}</Callout>}
     {index.loading && !index.data && <Skeleton className="h-36 w-full rounded-xl" />}
     {index.data && index.data.projects.length === 0 && <EmptyState title="暂无项目" description="创建项目后，可在这里调整它的运行参数。" />}
@@ -103,6 +142,28 @@ export function SettingsPage() {
    </div>
   </div>
  </Page>
+}
+
+/**
+ * A titled settings group: the one heading + one-line description that names
+ * what the cards inside decide, then the cards. Every tabpanel uses the same
+ * rhythm — `space-y-8` between groups, `space-y-3` inside one, `gap-4` grids —
+ * so a new group is a copy of this shape, not a new layout.
+ */
+function SettingsSection({ title, description, children }: {
+  title: string
+  description?: string
+  children: ReactNode
+}) {
+  return (
+   <section aria-label={title} className="space-y-3">
+    <div className="space-y-1">
+     <h2 className="text-h4 font-semibold text-ink">{title}</h2>
+     {description && <p className="text-caption text-ink-3">{description}</p>}
+    </div>
+    {children}
+   </section>
+  )
 }
 
 /**
@@ -278,7 +339,7 @@ function ModelConnection({settings}:{settings:AsyncState<SettingsView>}) {
   settings.data && <Badge variant={settings.data.configured ? 'success' : 'muted'} size="sm">{settings.data.configured ? '已配置' : '未配置'}</Badge>
  } bodyClassName="@container space-y-4">
   <p className="text-body text-ink-2">指挥官、执行者和复核共用此连接。模型路由、回退与密钥轮换由网关管理。</p>
-  {settings.error && <Callout tone="destructive">{settings.error}</Callout>}
+  {settings.error && <Callout tone="destructive">读取失败：{settings.error}</Callout>}
   {/* The form exists for Enter-to-save and for the field grouping; noValidate
       keeps the custom error text (with field ids and focus routing) in charge. */}
   <form noValidate onSubmit={(event) => { event.preventDefault(); void save() }} className="space-y-4">

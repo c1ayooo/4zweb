@@ -163,6 +163,33 @@ test('the settings tablist has one tab stop and arrow keys move it with the pane
   assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [true, false, false])
 })
 
+test('the model tab groups cards into titled sections in a fixed order', async () => {
+  // The optional cards render only when the server projects them, so the
+  // grouping test supplies both and checks where they landed.
+  await mountSettings({
+    guardrail: { configured: true, provider: 'none', mode: 'auto', on_error: 'review', shadow: false, scope: [], llm: { configured: false } },
+    jev: { configured: false },
+    traffic_capture: { configured: true, capture_mode: 'relay', decrypt_https: false },
+  })
+  const flat = renderer!.root.findAll(() => true)
+  const indexWhere = (predicate: (node: any) => boolean) => flat.findIndex(predicate)
+  const heading = (text: string) => (node: any) => node.type === 'h2' && node.props.children === text
+  const card = (testID: string) => (node: any) => node.props && node.props['data-testid'] === testID
+
+  const headings = renderer!.root.findAll((node) => node.type === 'h2').map((node) => node.props.children)
+  assert.deepEqual(headings, ['模型与扩展', '复核与护栏', '流量捕获'], 'exactly the three functional groups, in order')
+
+  // 复核与护栏 owns review scheduling + the guardrail judge; 流量捕获 owns the
+  // capture cards. A card placed in the wrong group fails both bounds.
+  const guardrailCard = indexWhere(card('guardrail-policy'))
+  const captureCard = indexWhere(card('traffic-capture'))
+  const retentionCard = indexWhere(card('traffic-retention'))
+  const reviewGroup = indexWhere(heading('复核与护栏'))
+  const trafficGroup = indexWhere(heading('流量捕获'))
+  assert.ok(guardrailCard > reviewGroup && guardrailCard < trafficGroup, 'the guardrail card sits inside 复核与护栏')
+  assert.ok(captureCard > trafficGroup && retentionCard > trafficGroup, 'both capture cards sit inside 流量捕获')
+})
+
 test('connection fields carry the right autofill and input hints, and the key can be revealed', async () => {
   await mountSettings()
   const baseURL = renderer!.root.findByProps({ 'aria-label': '接口地址' })
