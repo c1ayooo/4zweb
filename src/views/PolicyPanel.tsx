@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Badge, Callout, Skeleton } from '@cyber/ui'
+import { Badge, Callout, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import { AuditTrail } from '@/components/AuditTrail'
+import { CommandRulesCard } from '@/components/CommandRulesCard'
 import { ScopeRulesCard } from '@/components/ScopeRulesCard'
 import type { ProjectInfo, ProjectPolicyView } from '@/lib/types'
 
@@ -73,11 +74,27 @@ export function PolicyPanel({ project, onDirty }: {
             <Badge variant={fence.tone}>{fence.label}</Badge>
             <span className="text-[12px] text-ink-3">{fence.hint}</span>
           </div>
-          <ScopeRulesCard
-            project={project}
-            onSaved={reload}
-            onDirty={onDirty ?? (() => {})}
-          />
+          <Tabs defaultValue="traffic">
+            <TabsList aria-label="围栏页签">
+              <TabsTrigger value="traffic">拦截流量</TabsTrigger>
+              <TabsTrigger value="command">拦截命令与对象</TabsTrigger>
+            </TabsList>
+            <TabsContent value="traffic">
+              <ScopeRulesCard
+                project={project}
+                onSaved={reload}
+                onDirty={onDirty ?? (() => {})}
+              />
+            </TabsContent>
+            <TabsContent value="command">
+              <CommandRulesCard
+                project={project}
+                policy={policy}
+                onSaved={reload}
+                onDirty={onDirty ?? (() => {})}
+              />
+            </TabsContent>
+          </Tabs>
         </Panel>
       )}
 
