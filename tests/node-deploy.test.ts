@@ -63,6 +63,27 @@ test('all three entry points and the recipes stay on this page', () => {
   assert.ok(!html.includes('开始部署'))
 })
 
+test('both recipes are the one scan binary; capture is a start flag, not a build', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(NodeDeployRail, { ...baseProps, dist: { launcher: true, scan_full: true, scan_capture: true } }),
+  )
+  // docs/19 P6: the captureonly/emptyresources tags and the cyber-scan-capture
+  // binary are gone. An enrollment launches the same cyber-scan with
+  // --capture-only, so the rail must not offer the retired build.
+  for (const retired of ['captureonly', 'emptyresources', 'cyber-scan-capture']) {
+    assert.ok(!html.includes(retired), `the rail still offers the retired build: ${retired}`)
+  }
+  const build = 'go build -o cyber-scan ./cmd/cyber-scan'
+  assert.equal(html.split(build).length - 1, 2, 'each recipe shows the one build command')
+  assert.ok(html.includes('--capture-only'), 'the capture recipe says where the mode comes from')
+  // One scan artifact backs both recipes, so the artifact row names it once.
+  const at = html.indexOf('aria-label="产物状态"')
+  assert.ok(at > 0)
+  const row = html.slice(at, html.indexOf('</span></span>', at))
+  assert.ok(row.includes('scan ✓'))
+  assert.ok(!row.includes('scan-capture'))
+})
+
 test('a running job shows its steps, the live log and no retry yet', () => {
   const html = renderToStaticMarkup(React.createElement(NodeDeployRail, { ...baseProps, mode: 'ssh' as const, deployJob: job() }))
   assert.ok(html.includes('SSH 部署'))

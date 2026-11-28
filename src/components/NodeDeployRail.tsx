@@ -1,5 +1,5 @@
 // The deploy rail of the nodes page (docs/14 §9, §7.2): the three ways to
-// add a node — command, SSH and direct — plus the two build recipes, all on
+// add a node — command, SSH and direct — plus the two node recipes, all on
 // this page. It is presentational: the page owns polling and the api calls, so
 // the rail renders the same with a stubbed api in tests.
 import { useState } from 'react'
@@ -46,19 +46,23 @@ export interface NodeDeployRailProps {
   onDismissDeploy: () => void
 }
 
+// One binary for both recipes (docs/19 P6): a capture enrollment is the same
+// cyber-scan launched with --capture-only, so the build never differs.
+const BUILD_SCAN = 'go build -o cyber-scan ./cmd/cyber-scan'
+
 const RECIPES: { key: Recipe; label: string; hint: string; command: string; available?: (d?: DistStatus) => boolean }[] = [
   {
     key: 'full',
     label: 'scan-full',
     hint: '全引擎',
-    command: 'go build -o cyber-scan ./cmd/cyber-scan',
+    command: BUILD_SCAN,
     available: (d) => d?.scan_full ?? true,
   },
   {
     key: 'capture',
     label: 'scan-capture',
-    hint: '仅流量代理与围栏',
-    command: "go build -tags 'emptyresources captureonly' -o cyber-scan-capture ./cmd/cyber-scan",
+    hint: '仅流量代理与围栏，启动时加 --capture-only',
+    command: BUILD_SCAN,
     available: (d) => d?.scan_capture ?? false,
   },
 ]
@@ -421,14 +425,14 @@ export function NodeDeployRail({
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-ink-2">构建配方</span>
           <span className="font-mono text-[11px] text-ink-3" aria-label="产物状态">
-            {['启动器', 'scan-full', 'scan-capture'].map((label, i) => {
-              const ok = i === 0 ? dist?.launcher ?? false : i === 1 ? dist?.scan_full ?? true : dist?.scan_capture ?? false
-              return (
-                <span key={label} className={cn('mr-2 last:mr-0', ok ? 'text-success' : 'text-ink-3')}>
-                  {label} {ok ? '✓' : '✗'}
-                </span>
-              )
-            })}
+            {[
+              { label: '启动器', ok: dist?.launcher ?? false },
+              { label: 'scan', ok: dist?.scan_full ?? true },
+            ].map((artifact) => (
+              <span key={artifact.label} className={cn('mr-2 last:mr-0', artifact.ok ? 'text-success' : 'text-ink-3')}>
+                {artifact.label} {artifact.ok ? '✓' : '✗'}
+              </span>
+            ))}
           </span>
         </div>
         {RECIPES.map((r) => (
