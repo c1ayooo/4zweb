@@ -57,6 +57,12 @@ test('kept exports stay silent', () => {
   assert.ok(!lines.some(l => l.includes('导出包')), `export line must be absent: ${lines.join(' / ')}`)
 })
 
+// 会话清理没有选项、必然执行：0 条也点名，回答「会话轨迹还在不在」。
+test('the session purge is always named, even at zero', () => {
+  const { lines } = deleteReceipt({ deleted: 'p_x', projects: 0, sessions_purged: 0 })
+  assert.ok(lines.some(l => l.includes('Hub 会话') && l.includes('0')), `session line missing: ${lines.join(' / ')}`)
+})
+
 // 部分失败原样透传：树已删是事实，列出的每一项都没有发生，不能吞掉。
 test('partial failures pass through verbatim', () => {
   const result = deleteReceipt({

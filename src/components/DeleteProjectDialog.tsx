@@ -85,19 +85,27 @@ export function DeleteProjectDialog({ project, onClose, onDeleted }: {
           </div>
         ) : success ? (
           <div className="space-y-2">
-            {receipt && deleteReceipt(receipt).lines.map(line => (
-              <div key={line} role="status" className="text-[13px] text-ink-2">{line}</div>
-            ))}
-            {receipt && deleteReceipt(receipt).errors.length > 0 && (
-              <div role="alert">
-                <Callout tone="destructive">
-                  部分清理失败，项目已删除但以下数据仍在：
-                  <ul className="mt-1 list-disc pl-4">
-                    {deleteReceipt(receipt).errors.map(e => <li key={e}>{e}</li>)}
-                  </ul>
-                </Callout>
-              </div>
-            )}
+            {(() => {
+              if (!receipt) return null
+              const { lines, errors } = deleteReceipt(receipt)
+              return (
+                <>
+                  {lines.map(line => (
+                    <div key={line} role="status" className="text-[13px] text-ink-2">{line}</div>
+                  ))}
+                  {errors.length > 0 && (
+                    <div role="alert">
+                      <Callout tone="destructive">
+                        部分清理失败，项目已删除但以下数据仍在：
+                        <ul className="mt-1 list-disc pl-4">
+                          {errors.map(e => <li key={e}>{e}</li>)}
+                        </ul>
+                      </Callout>
+                    </div>
+                  )}
+                </>
+              )
+            })()}
           </div>
         ) : (
           <div className="space-y-2">

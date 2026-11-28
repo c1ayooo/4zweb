@@ -3017,5 +3017,7 @@ export interface ProjectDeleteReceipt {
   vulns_purged?: number
   vulns_kept?: number
   exports_deleted?: number
+  /** Hub 会话清理随删除必然执行（无选项），所以有值就一定清理过。 */
+  sessions_purged?: number
   errors?: string[]
 }
