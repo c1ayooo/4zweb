@@ -1665,13 +1665,52 @@ export interface AttentionReason {
   detail: string
 }
 
-export interface Poc {
-  id: string
-  name?: string
+/** One rule of the library (docs/20): a fingerprint or a POC, built in or this instance's. */
+export interface Rule {
+  kind: 'finger' | 'poc'
+  name: string
+  id?: string
+  /** The instance file, relative to the library directory. */
+  path?: string
+  origin: 'builtin' | 'instance'
+  /** An instance rule taking the place of a built-in one: a fingerprint of the same name, a POC of the same id. */
+  covers_builtin?: boolean
+  /** The fingerprints a POC names in its finger field; the scan pipeline selects a POC by them. */
+  fingers?: string[]
+  tags?: string[]
   severity?: string
-  tags?: string
-  file: string
-  size: number
+  protocol?: string
+  /** What the node said about an instance file; empty until it reports. */
+  state?: string
+  reason?: string
+  revision?: string
+  size?: number
+}
+
+/** A rule's text, as the content endpoint returns it. */
+export interface RuleContent {
+  kind: string
+  origin: string
+  path: string
+  name: string
+  content: string
+}
+
+/** The node's report of what it runs, as its state file was written. */
+export interface RulesNodeState {
+  brick?: number
+  updated_at?: string
+  available?: boolean
+  reason?: string
+  pending?: boolean
+  error?: string
+  builtin?: { fingers?: number; pocs?: number }
+  files?: { path: string; kind: string; state: string; reason?: string }[]
+}
+
+export interface RulesStatus {
+  reported: boolean
+  state?: RulesNodeState
 }
 
 /** The latest verifier verdict on a mirrored vuln row. The library keeps only
