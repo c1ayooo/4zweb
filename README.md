@@ -3,6 +3,8 @@
 React 18 + Radix UI + Tailwind 4 + Vite 6。本仓由 4zrcin 的 `web/` 目录经
 `git subtree split` 拆出，提交历史完整保留。
 
+给编码 agent 与贡献者的约定见 `AGENTS.md`。
+
 ## 开发
 
 ```sh
