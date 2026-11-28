@@ -72,7 +72,9 @@ import type {
   PeerPolicyResponse,
   Playbook,
   PlaybooksResponse,
-  Poc,
+  Rule,
+  RuleContent,
+  RulesStatus,
   PremisePolicy,
   PremisePolicyResponse,
   ProjectExportResult,
@@ -1001,21 +1003,37 @@ export const api = {
     return Array.isArray(body) ? (body as ReportFinding[]) : []
   },
 
-  // The template library is read server-side filtered/paged: total is the whole
-  // library, matched is how many rows satisfy q (before offset/limit). Omit
-  // every param to get the whole list, which is what older callers expect.
-  pocs: (params: { q?: string; offset?: number; limit?: number } = {}) => {
-    const suffix = queryString({
-      q: params.q,
-      // 0 is the default page: keep it off the wire exactly as before.
-      offset: params.offset || undefined,
-      limit: params.limit || undefined,
-    })
-    return get<{ dir: string; pocs: Poc[] | null; total?: number; matched?: number }>(
-      `/api/pocs${suffix}`,
-    )
-  },
-  importPocs: (path: string) => post<ImportResult>('/api/pocs/import', { path }),
+  // The rule library (docs/20): both layers, filtered and paged by the server.
+  // matched counts the rows q keeps, before offset and limit.
+  rules: (params: { kind?: string; source?: string; q?: string; offset?: number; limit?: number } = {}) =>
+    get<{ dir: string; rules: Rule[] | null; matched?: number }>(
+      `/api/rules${queryString({
+        kind: params.kind,
+        source: params.source,
+        q: params.q,
+        offset: params.offset || undefined,
+        limit: params.limit || undefined,
+      })}`,
+    ),
+  // An instance rule by path, a built-in by kind and name.
+  ruleContent: (ref: { kind?: string; source?: string; path?: string; name?: string }) =>
+    get<RuleContent>(`/api/rules/content${queryString(ref)}`),
+  // A pasted rule has no path: its content names the file. A rewrite carries
+  // the revision the console read.
+  saveRule: (
+    body: { path?: string; category?: string; content: string; revision?: string },
+    rewrite = false,
+  ) =>
+    rewrite
+      ? put<{ rules: Rule[] }>('/api/rules/file', body)
+      : post<{ rules: Rule[] }>('/api/rules/file', body),
+  deleteRule: (path: string, revision: string) =>
+    request<{ deleted: boolean }>('/api/rules/file', {
+      method: 'DELETE',
+      body: JSON.stringify({ path, revision }),
+    }),
+  importRules: (path: string) => post<ImportResult>('/api/rules/import', { path }),
+  rulesStatus: () => get<RulesStatus>('/api/rules/status'),
   importTraffic: (path: string, fenceHosts: string[] = []) =>
     post<ImportResult>(`${pbase()}/api/traffic/import`, { path, fence_hosts: fenceHosts }),
   trafficImportPreview: (path: string) => post<ImportPreview>(`${pbase()}/api/traffic/import/preview`, { path }),
