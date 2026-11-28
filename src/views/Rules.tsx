@@ -364,10 +364,17 @@ export function Rules() {
           )}
         </div>
 
-        {/* Right rail: flush with the page's right edge on wide screens, a full-width
-            stacked row below xl. max-w + auto margin keep the form from stretching
-            across a very wide third column without changing the narrow layout. */}
-        <div className="min-w-0 w-full space-y-3 xl:ml-auto xl:max-w-[28rem]">
+        {/* Right rail: pinned beside the scrolling rule list on wide screens, a
+            full-width stacked row below xl. The page body owns the scroll, so
+            sticky alone is not enough — self-start stops the grid stretching
+            the rail to the list's height (a stretched sticky box has nowhere
+            to stick), and the height cap lets a long rule body scroll inside
+            the rail instead of pushing the import form out of the viewport.
+            top-0 is measured against the scroll container's content box, which
+            already sits below pageBodyPad: the resting position is exactly the
+            rail's initial line, so pinning never shifts it. max-w + auto
+            margin keep it flush with the page's right edge. */}
+        <div className="zrcin-scroll min-w-0 w-full space-y-3 xl:sticky xl:top-0 xl:ml-auto xl:max-w-[28rem] xl:self-start xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto">
           {draft ? (
             <Panel title={draft.path ? '编辑规则' : '新增规则'} bodyClassName="space-y-3">
               {kind === 'finger' && !draft.path && (

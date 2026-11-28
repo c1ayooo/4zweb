@@ -136,9 +136,24 @@ test('picking a row opens the details it selected', async () => {
   assert.match(markup(), /id: activemq-login/)
 })
 
-test('the right rail stays full width when stacked and right-aligned on wide screens', async () => {
+test('the right rail stays full width when stacked, then pins itself at xl', async () => {
   const src = await readFile(fileURLToPath(new URL('../src/views/Rules.tsx', import.meta.url)), 'utf8')
   assert.match(src, /grid-cols-1 gap-4 xl:grid-cols-3/, 'narrow screens keep the single-column stack')
-  assert.match(src, /w-full space-y-3 xl:ml-auto xl:max-w-\[28rem\]/, 'the form rail is right-aligned at xl')
   assert.match(src, /justify-end/, 'form actions align with the right edge')
+  // Read the rail's own class string, not the surrounding prose: a sticky
+  // keyword in a comment proves nothing. The page body owns the scroll, so
+  // without sticky the rail scrolls away with the 473-row list; sticky
+  // without self-start is inert because the grid stretches a default-aligned
+  // item to the list's height, leaving it no room to stick. The cap +
+  // overflow keep an expanded rule body from pushing the import form below
+  // the viewport. Every one of them is xl-only — below xl it is a stacked
+  // row that scrolls with the page.
+  const rail = /<div className="([^"]*xl:sticky[^"]*)"/.exec(src)?.[1] ?? ''
+  assert.ok(rail, 'the rail element carries the sticky classes')
+  assert.match(rail, /w-full space-y-3/, 'full width below xl')
+  assert.match(rail, /xl:ml-auto xl:max-w-\[28rem\]/, 'right-aligned at xl')
+  assert.match(rail, /xl:sticky xl:top-0/, 'pinned to the scroll container content box: the resting position is the rail initial line')
+  assert.match(rail, /xl:self-start/, 'a stretched grid item cannot stick')
+  assert.match(rail, /xl:max-h-\[calc\(100dvh-7rem\)\] xl:overflow-y-auto/, 'a long body scrolls inside the rail')
+  assert.ok(!/(?:^|\s)sticky\b/.test(rail), 'no unprefixed sticky: narrow screens keep the stacked scroll')
 })
