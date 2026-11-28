@@ -22,6 +22,7 @@ import {
   Input,
 } from '@cyber/ui'
 import { api } from '@/lib/api'
+import { forgettable } from '@/lib/nodes'
 import type { NodeInfo } from '@/lib/types'
 
 export interface RowMenuProps {
@@ -93,6 +94,21 @@ export function RowMenu({ node, title, boundIds, projectDefault, onChanged }: Ro
     }
   }
 
+  // A discovered scan whose process is gone leaves the list outright
+  // (docs/14 §2); the row comes back by itself if the process reconnects.
+  async function forgetDiscovered() {
+    setSaving(true)
+    setError('')
+    try {
+      await api.forgetNode(node.id)
+      onChanged(`已移除节点 ${title}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   // Destroy targets the enrollment's node id; the list row may carry the
   // discovered scan_<id> form.
   const nodeID = node.remote ? node.id.replace(/^scan_/, '') : node.id
@@ -121,6 +137,11 @@ export function RowMenu({ node, title, boundIds, projectDefault, onChanged }: Ro
           >
             设为默认
           </DropdownMenuItem>
+          {forgettable(node) && (
+            <DropdownMenuItem disabled={saving} onSelect={() => void forgetDiscovered()}>
+              移除节点
+            </DropdownMenuItem>
+          )}
           {blocked && (
             <>
               <DropdownMenuSeparator />
