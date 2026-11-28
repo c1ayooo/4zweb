@@ -1,7 +1,8 @@
 // 执行环境 · 节点 (docs/14 §9): one page for the whole node lifecycle.
 //
 // Left: the node list, grouped by management boundary (remote / waiting for
-// a callback / direct / local). Right: the deploy rail (command deploy, the
+// a callback / local, with direct scan rows merged into the local card).
+// Right: the deploy rail (command deploy, the
 // direct join command, the build recipes) or, while a terminal is open, the
 // terminal pane. Everything deployment-related lives on this page.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
@@ -34,6 +35,7 @@ import {
   remoteSessions,
   remoteStatus,
   sessionOf,
+  type ResourceRings,
 } from '@/lib/remote-nodes'
 import type { DeployJob, EnrollmentView, NodeInfo, SshDeployRequest } from '@/lib/types'
 
@@ -109,6 +111,8 @@ export function Nodes() {
 
   const nodes = list.data?.nodes ?? []
   const groups = useMemo(() => groupNodes(nodes), [nodes])
+  // 直连 scan 与本机宿主通常在同一台机器上：合并进「本机」卡片，避免同环境出现两张卡。
+  const localNodes = useMemo(() => [...groups.local, ...groups.direct], [groups])
   // Deployments are watched like nodes: one row per job the operator still
   // needs to see (running first, then the ones that ended badly).
   const deploys = usePoll(api.nodeDeploys, 1000)
@@ -246,12 +250,13 @@ export function Nodes() {
             </Panel>
           )}
 
-          {deployRows.length > 0 && (
-            <Panel
-              title="部署中"
-              extra={<span className="zrcin-nums font-mono text-[11px] text-ink-3">{deployRows.length} 个</span>}
-              bodyClassName="p-0"
-            >
+          <div className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2">
+            {deployRows.length > 0 && (
+              <Panel
+                title="部署中"
+                extra={<span className="zrcin-nums font-mono text-[11px] text-ink-3">{deployRows.length} 个</span>}
+                bodyClassName="p-0"
+              >
               <ul role="list" className="divide-y divide-hairline" aria-label="部署中的任务">
                 {deployRows.map((job: DeployJob) => {
                   const row = deployRow(job, Date.now())
@@ -322,19 +327,9 @@ export function Nodes() {
             />
           )}
 
-          {groups.direct.length > 0 && (
-            <DirectGroup
-              nodes={groups.direct}
-              terminal={terminal}
-              onTerminal={setTerminal}
-              boundIds={boundIds}
-              projectDefault={projectDefault}
-              onChanged={onChanged}
-            />
-          )}
-          {groups.local.length > 0 && (
+          {localNodes.length > 0 && (
             <LocalGroup
-              nodes={groups.local}
+              nodes={localNodes}
               terminal={terminal}
               onTerminal={setTerminal}
               boundIds={boundIds}
@@ -374,14 +369,15 @@ export function Nodes() {
               </ul>
             </Panel>
           )}
+          </div>
 
 
         </div>
 
         <div
           className={cn(
-            'min-w-0 flex-none pb-1',
-            terminal ? 'flex h-[420px] flex-col gap-2 @4xl:h-auto @4xl:flex-[1.15]' : '@4xl:w-96 @4xl:max-h-full @4xl:overflow-y-auto @4xl:pr-1',
+            'min-w-0 flex-none pb-1 @4xl:w-96 @4xl:shrink-0 @4xl:max-h-full @4xl:overflow-y-auto @4xl:pr-1',
+            terminal ? 'flex h-[420px] flex-col gap-2 @4xl:h-auto' : '',
           )}
         >
           {terminal ? (
@@ -494,7 +490,7 @@ function NodeGroup({
     <Panel
       title={title}
       extra={<span className="zrcin-nums font-mono text-[11px] text-ink-3">{nodes.length} 个</span>}
-      bodyClassName="p-0"
+      bodyClassName="p-0 @container"
     >
       <ul role="list" className="divide-y divide-hairline" aria-label={title}>
         {nodes.map((n) => {
@@ -508,22 +504,23 @@ function NodeGroup({
           const secondary = [where, traffic, since].filter(Boolean).join(' · ')
           const cards = nodeCardData(n, session)
           return (
-            <li key={n.id} className={cn('px-3 py-2.5 transition-colors', terminal === n.id ? 'bg-primary/[0.09] shadow-[inset_2px_0_0_var(--primary)]' : 'hover:bg-surface-2')}>
-              <div className="flex items-start gap-2.5">
-                <StatusDot status={STATUS_DOT[status.kind]} className="mt-1.5" />
+            <li key={n.id} className={cn('group px-3 py-2 transition-colors', terminal === n.id ? 'bg-primary/[0.09] shadow-[inset_2px_0_0_var(--primary)]' : 'hover:bg-surface-2')}>
+              <div className="flex items-center gap-2.5">
+                <StatusDot status={STATUS_DOT[status.kind]} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="zrcin-break font-mono text-[13px] font-medium leading-5 text-ink">
                       {session?.name || n.name || n.id}
                     </span>
-                    <span className={cn('text-xs', STATUS_TONE[status.kind])}>{status.label}</span>
-                    <span className="font-mono text-[11px] text-ink-3">
-                      {recipeLabel(n.remote?.recipe)} · {deployLabel(n.remote?.deploy) || '命令部署'}
+                    <span className="hidden flex-wrap items-center gap-x-2.5 gap-y-1 group-hover:flex group-focus-within:flex">
+                      <span className={cn('text-xs', STATUS_TONE[status.kind])}>{status.label}</span>
+                      <span className="font-mono text-[11px] text-ink-3">
+                        {recipeLabel(n.remote?.recipe)} · {deployLabel(n.remote?.deploy) || '命令部署'}
+                      </span>
                     </span>
                   </div>
-                  {secondary && (
-                    <p className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">{secondary}</p>
-                  )}
+                  <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-2">{resourceSummary(cards.rings)}</p>
+                  {n.endpoint && <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button
@@ -546,10 +543,15 @@ function NodeGroup({
                   />
                 </div>
               </div>
-              <NodeCards
-                data={{...cards, tone: healthTone(cards.health.state), label: healthLabel(cards.health.state)}}
-                ariaLabel={`${session?.name || n.id} 的详情卡片`}
-              />
+              <div className="hidden group-hover:block group-focus-within:block">
+                {secondary && (
+                  <p className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">{secondary}</p>
+                )}
+                <NodeCards
+                  data={{...cards, tone: healthTone(cards.health.state), label: healthLabel(cards.health.state)}}
+                  ariaLabel={`${session?.name || n.id} 的详情卡片`}
+                />
+              </div>
             </li>
           )
         })}
@@ -558,33 +560,40 @@ function NodeGroup({
   )
 }
 
-function DirectGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, onChanged }: GroupProps) {
+function LocalGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, onChanged }: GroupProps) {
   return (
-    <Panel title="直连" extra={<span className="zrcin-nums font-mono text-[11px] text-ink-3">{nodes.length} 个</span>} bodyClassName="p-0">
-      <ul role="list" className="divide-y divide-hairline" aria-label="直连节点">
+    <Panel title="本机" bodyClassName="p-0 @container">
+      <ul role="list" className="divide-y divide-hairline" aria-label="本机节点">
         {nodes.map((n) => {
-          const runtime = hostPresentation(
-            n.host ?? (n.online !== undefined ? { online: n.online, ready: !!n.ready, last_error: n.config_error, pid: 0, restarts: 0, endpoint: n.endpoint ?? '', failed_ready: 0, unhealthy: false } : undefined),
-          )
+          // 本机宿主带完整采样；直连 scan 只有 online/ready 位，合成最小宿主视图。
+          const host =
+            n.host ??
+            (n.online !== undefined
+              ? { online: n.online, ready: !!n.ready, last_error: n.config_error, pid: 0, restarts: 0, endpoint: n.endpoint ?? '', failed_ready: 0, unhealthy: false }
+              : undefined)
+          const runtime = hostPresentation(host)
           const cards = nodeCardData(n, undefined)
           return (
-            <li key={n.id} className="px-3 py-2.5 hover:bg-surface-2">
-              <div className="flex items-start gap-2.5">
-                <StatusDot status={STATUS_DOT[runtime.status === 'online' ? 'online' : runtime.status === 'warning' ? 'reconnecting' : 'offline']} className="mt-1.5" />
+            <li key={n.id} className="group px-3 py-2 hover:bg-surface-2">
+              <div className="flex items-center gap-2.5">
+                <StatusDot status={runtime.status === 'online' ? 'online' : runtime.status === 'warning' ? 'warning' : 'idle'} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="zrcin-break font-mono text-[13px] font-medium leading-5 text-ink">{n.name || n.id}</span>
-                    <span className={cn('text-xs', runtime.status === 'online' ? 'text-success' : runtime.status === 'warning' ? 'text-warning' : 'text-ink-3')}>
-                      {runtime.label}
+                    <span className="hidden flex-wrap items-center gap-x-2.5 gap-y-1 group-hover:flex group-focus-within:flex">
+                      <span className={cn('text-xs', runtime.status === 'online' ? 'text-success' : runtime.status === 'warning' ? 'text-warning' : 'text-ink-3')}>
+                        {runtime.label}
+                      </span>
+                      {n.capabilities?.includes('scan-capture') && (
+                        <Badge size="sm" variant="warning">
+                          capture
+                        </Badge>
+                      )}
+                      {n.project_default && <span className="text-[11px] text-ink-3">项目默认</span>}
                     </span>
-                    {n.capabilities?.includes('scan-capture') && (
-                      <Badge size="sm" variant="warning">
-                        capture
-                      </Badge>
-                    )}
-                    {n.project_default && <span className="text-[11px] text-ink-3">项目默认</span>}
                   </div>
-                  {n.endpoint && <p className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
+                  <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-2">{resourceSummary(cards.rings)}</p>
+                  {n.endpoint && <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button
@@ -601,64 +610,18 @@ function DirectGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, on
                   <RowMenu node={n} title={n.name || n.id} boundIds={boundIds} projectDefault={projectDefault} onChanged={onChanged} />
                 </div>
               </div>
-              <NodeCards
-                data={{...cards, tone: healthTone(cards.health.state), label: healthLabel(cards.health.state)}}
-                ariaLabel={`${n.name || n.id} 的详情卡片`}
-              />
-            </li>
-          )
-        })}
-      </ul>
-    </Panel>
-  )
-}
-
-function LocalGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, onChanged }: GroupProps) {
-  return (
-    <Panel title="本机" bodyClassName="p-0">
-      <ul role="list" className="divide-y divide-hairline" aria-label="本机节点">
-        {nodes.map((n) => {
-          const runtime = hostPresentation(n.host)
-          const cards = nodeCardData(n, undefined)
-          return (
-            <li key={n.id} className="px-3 py-2.5 hover:bg-surface-2">
-              <div className="flex items-start gap-2.5">
-                <StatusDot status={runtime.status === 'online' ? 'online' : runtime.status === 'warning' ? 'warning' : 'idle'} className="mt-1.5" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <span className="zrcin-break font-mono text-[13px] font-medium leading-5 text-ink">{n.id}</span>
-                    <span className={cn('text-xs', runtime.status === 'online' ? 'text-success' : runtime.status === 'warning' ? 'text-warning' : 'text-ink-3')}>
-                      {runtime.label}
-                    </span>
-                    {n.project_default && <span className="text-[11px] text-ink-3">项目默认</span>}
-                  </div>
-                  {n.endpoint && <p className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
-                  {n.host && !n.host.ready && (
-                    <p className="zrcin-break mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-destructive">
-                      {n.host.last_error || '宿主正在启动，等待模型就绪。'}
-                      <span className="text-ink-3"> 修好后到设置 → 模型保存重试。</span>
-                    </p>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    variant={terminal === n.id ? 'soft' : 'outline'}
-                    size="xs"
-                    active={terminal === n.id}
-                    disabled={!n.terminal}
-                    aria-label={`打开 ${n.id} 的终端`}
-                    onClick={() => onTerminal(terminal === n.id ? null : n.id)}
-                  >
-                    <SquareTerminal className="h-3 w-3" aria-hidden="true" />
-                    终端
-                  </Button>
-                  <RowMenu node={n} title={n.id} boundIds={boundIds} projectDefault={projectDefault} onChanged={onChanged} />
-                </div>
+              <div className="hidden group-hover:block group-focus-within:block">
+                {n.host && !n.host.ready && (
+                  <p className="zrcin-break mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-destructive">
+                    {n.host.last_error || '宿主正在启动，等待模型就绪。'}
+                    <span className="text-ink-3"> 修好后到设置 → 模型保存重试。</span>
+                  </p>
+                )}
+                <NodeCards
+                  data={{...cards, tone: healthTone(cards.health.state), label: healthLabel(cards.health.state)}}
+                  ariaLabel={`${n.name || n.id} 的详情卡片`}
+                />
               </div>
-              <NodeCards
-                data={{...cards, tone: healthTone(cards.health.state), label: healthLabel(cards.health.state)}}
-                ariaLabel={`${n.id} 的详情卡片`}
-              />
             </li>
           )
         })}
@@ -670,4 +633,11 @@ function LocalGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, onC
 function osArch(os?: string, arch?: string): string {
   if (!os && !arch) return ''
   return [os, arch].filter(Boolean).join('/')
+}
+
+/** 资源占用的一行摘要。没有采样就明说，不用 0% 谎报。 */
+function resourceSummary(rings: ResourceRings): string {
+  const pct = (v: number | null) => (v == null ? '—' : `${Math.round(Math.min(1, Math.max(0, v)) * 100)}%`)
+  if (rings.cpu == null && rings.mem == null && rings.disk == null) return '资源暂无采样，等待首次心跳'
+  return `CPU ${pct(rings.cpu)} · 内存 ${pct(rings.mem)} · 磁盘 ${pct(rings.disk)}`
 }
