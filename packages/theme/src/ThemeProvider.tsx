@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, type ReactNode } from 'react'
-import { ThemeContext, getTokens, type Theme } from './tokens'
+import { ThemeContext, type Theme } from './tokens'
 
 const STORAGE_KEY = 'aspect-theme'
 
@@ -54,10 +54,8 @@ export function ThemeProvider({ initial, storageKey, className, children }: Them
     } catch { /* noop */ }
   }, [theme])
 
-  const tokens = getTokens(theme)
-
   return (
-    <ThemeContext.Provider value={{ theme, tokens, isDark: theme === 'dark', setTheme, toggle }}>
+    <ThemeContext.Provider value={{ theme, isDark: theme === 'dark', setTheme, toggle }}>
       <div className={className ?? 'aspect-theme-root h-full bg-background text-foreground font-sans antialiased'}>
         {children}
       </div>

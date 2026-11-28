@@ -7,16 +7,15 @@ export default defineConfig({
     lib: {
       entry: {
         index: 'src/index.ts',
-        'tailwind-preset': 'src/tailwind-preset.ts',
       },
       formats: ['es', 'cjs'],
-      fileName: (format, entry) => {
+      fileName: (format) => {
         const ext = format === 'es' ? 'js' : 'cjs'
-        return entry === 'index' ? `theme.${ext}` : `${entry}.${ext}`
+        return `theme.${ext}`
       },
     },
     rollupOptions: {
-      external: ['react', 'react-dom', 'react/jsx-runtime', 'tailwindcss', 'tailwindcss-animate'],
+      external: ['react', 'react-dom', 'react/jsx-runtime'],
     },
   },
 })
