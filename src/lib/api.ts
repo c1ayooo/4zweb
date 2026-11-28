@@ -11,6 +11,7 @@ import type {
   ExternalAction,
   AccessEntry, BrowserLease, OperatorRequest, AuthorizationRequest, OperatorInbox, NativeArtifact,
   AppendGoalRequest, AppendGoalResult,
+  ProjectDeleteReceipt,
   AssetDetail,
   AssetGraph,
   AssetTableResponse,
@@ -530,9 +531,17 @@ export const api = {
       proxy?: EgressProxy | null
     },
   ) => put<ProjectInfo>(`/api/projects/${encodeURIComponent(id)}`, body),
-  deleteProject: (id: string) =>
-    del<{ deleted: string; vulns_kept: number; projects: number }>(
-      `/api/projects/${encodeURIComponent(id)}${queryString({ confirm: id })}`,
+  // Retention is declared per category: the server 400s a request that omits
+  // vulns/exports, so the client never lets a missing field choose deletion.
+  // Defaults match the dialog's unchecked boxes: purge the library mirror,
+  // keep the export bundles.
+  deleteProject: (id: string, retention: { keepVulns?: boolean; deleteExports?: boolean } = {}) =>
+    del<ProjectDeleteReceipt>(
+      `/api/projects/${encodeURIComponent(id)}${queryString({
+        confirm: id,
+        vulns: retention.keepVulns ? 'keep' : 'purge',
+        exports: retention.deleteExports ? 'purge' : 'keep',
+      })}`,
     ),
   // Whole-project transfer. Export refuses a running project server-side: the
   // archive must describe one committed state, so the button first tells the

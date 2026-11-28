@@ -412,7 +412,7 @@ export function Projects({
             导入、导出与删除说明
           </summary>
           <p className="text-caption leading-relaxed text-ink-2">
-            导出前请暂停项目并等运行结束。导出的 <span className="font-mono">.twproj</span> 包含项目清单、账本、状态笔记、运行日志、证据与登录材料。导入会创建一个暂停的项目，允许同名。确认删除后会停止运行并清理项目图谱、工作区和运行日志。已镜像的漏洞条目与全局工具会保留。
+            导出前请暂停项目并等运行结束。导出的 <span className="font-mono">.twproj</span> 包含项目清单、账本、状态笔记、运行日志、证据与登录材料。导入会创建一个暂停的项目，允许同名。确认删除后会停止运行并清理项目图谱、工作区和运行日志；漏洞库条目与导出包在删除时选择保留或一并删除，全局工具保留。
           </p>
         </details>
       </div>

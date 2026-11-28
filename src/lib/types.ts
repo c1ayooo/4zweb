@@ -3007,3 +3007,15 @@ export interface ShellOpResult {
   shell: ShellView
   error?: string
 }
+
+/** Delete receipt for one project: the tree is gone when `deleted` answers;
+ *  the per-category counts and `errors` say which retention actions did not
+ *  happen — a partial failure is listed, never shown as full success. */
+export interface ProjectDeleteReceipt {
+  deleted: string
+  projects: number
+  vulns_purged?: number
+  vulns_kept?: number
+  exports_deleted?: number
+  errors?: string[]
+}

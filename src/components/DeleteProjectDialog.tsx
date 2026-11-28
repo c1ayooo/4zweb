@@ -1,16 +1,19 @@
 import { useRef, useState } from 'react'
 import { Check, LoaderCircle, Trash2 } from 'lucide-react'
 import {
-  Button, Callout, Dialog, DialogContent, DialogDescription,
+  Button, Callout, Checkbox, Dialog, DialogContent, DialogDescription,
   DialogFooter, DialogHeader, DialogTitle,
 } from '@cyber/ui'
 import { api } from '@/lib/api'
-import type { ProjectInfo } from '@/lib/types'
+import { deleteReceipt } from '@/lib/deleteReceipt'
+import type { ProjectDeleteReceipt, ProjectInfo } from '@/lib/types'
 
 /**
  * Destructive confirmation with a visible lifecycle: confirm → pending (no way
  * to double-submit or close early) → success / error (retry keeps the dialog in
  * place). The focus starts on Cancel, so a stray Enter never deletes anything.
+ * Retention is chosen here: unchecked, the library mirror goes with the
+ * project and export bundles stay — the request always names both explicitly.
  */
 export function DeleteProjectDialog({ project, onClose, onDeleted }: {
   project: ProjectInfo
@@ -19,6 +22,9 @@ export function DeleteProjectDialog({ project, onClose, onDeleted }: {
 }) {
   const [state, setState] = useState<'confirm' | 'pending' | 'success' | 'error'>('confirm')
   const [error, setError] = useState('')
+  const [keepVulns, setKeepVulns] = useState(false)
+  const [deleteExports, setDeleteExports] = useState(false)
+  const [receipt, setReceipt] = useState<ProjectDeleteReceipt | null>(null)
   const inFlight = useRef(false)
   const pending = state === 'pending'
   const success = state === 'success'
@@ -29,7 +35,7 @@ export function DeleteProjectDialog({ project, onClose, onDeleted }: {
     setState('pending')
     setError('')
     try {
-      await api.deleteProject(project.id)
+      setReceipt(await api.deleteProject(project.id, { keepVulns, deleteExports }))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setState('error')
@@ -77,8 +83,34 @@ export function DeleteProjectDialog({ project, onClose, onDeleted }: {
             </div>
             <p className="text-[12px] leading-relaxed text-ink-3">运行收尾可能需要一些时间，完成后会自动更新。请保持此窗口打开。</p>
           </div>
+        ) : success ? (
+          <div className="space-y-2">
+            {receipt && deleteReceipt(receipt).lines.map(line => (
+              <div key={line} role="status" className="text-[13px] text-ink-2">{line}</div>
+            ))}
+            {receipt && deleteReceipt(receipt).errors.length > 0 && (
+              <div role="alert">
+                <Callout tone="destructive">
+                  部分清理失败，项目已删除但以下数据仍在：
+                  <ul className="mt-1 list-disc pl-4">
+                    {deleteReceipt(receipt).errors.map(e => <li key={e}>{e}</li>)}
+                  </ul>
+                </Callout>
+              </div>
+            )}
+          </div>
         ) : (
-          <p className="text-[12px] leading-relaxed text-ink-3">已镜像到漏洞库的条目与全局安装的共享工具会保留；项目工作区内的工具随项目一起删除。</p>
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-[13px]">
+              <Checkbox checked={keepVulns} onCheckedChange={v => setKeepVulns(v === true)} aria-label="保留漏洞库条目" />
+              保留漏洞库条目（默认随项目删除）
+            </label>
+            <label className="flex items-center gap-2 text-[13px]">
+              <Checkbox checked={deleteExports} onCheckedChange={v => setDeleteExports(v === true)} aria-label="同时删除导出包" />
+              同时删除导出包（默认保留）
+            </label>
+            <p className="text-[12px] leading-relaxed text-ink-3">全局安装的共享工具会保留；项目工作区内的工具随项目一起删除。</p>
+          </div>
         )}
         {error && (
           <div role="alert">
