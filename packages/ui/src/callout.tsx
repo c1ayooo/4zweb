@@ -42,7 +42,9 @@ export interface CalloutProps {
 export function Callout({ tone = 'info', icon, onDismiss, className, children }: CalloutProps) {
   return (
     <div
-      role="status"
+      /* Verdicts announced appropriately: a destructive callout is an alert
+         (assertive), the rest are polite status lines. */
+      role={tone === 'destructive' ? 'alert' : 'status'}
       className={cn(
         'flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-[12.5px] leading-relaxed text-ink-2',
         toneFrame[tone],
@@ -55,7 +57,7 @@ export function Callout({ tone = 'info', icon, onDismiss, className, children }:
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="Dismiss"
+          aria-label="关闭"
           className="-mr-1 shrink-0 rounded p-0.5 text-current opacity-50 transition hover:bg-foreground/10 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           <X className="h-3.5 w-3.5" />

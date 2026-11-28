@@ -47,6 +47,7 @@ export function ConfirmProvider({ children, labels }: { children: ReactNode; lab
   const [open, setOpen] = useState(false)
   const [opts, setOpts] = useState<ConfirmOptions>({})
   const resolver = useRef<((v: boolean) => void) | null>(null)
+  const cancelRef = useRef<HTMLButtonElement | null>(null)
   const l = useMemo(() => ({ ...DEFAULT_LABELS, ...labels }), [labels])
 
   const confirm = useCallback<ConfirmFn>((next = {}) => {
@@ -70,7 +71,16 @@ export function ConfirmProvider({ children, labels }: { children: ReactNode; lab
     <ConfirmContext.Provider value={confirm}>
       {children}
       <Dialog open={open} onOpenChange={(next) => { if (!next) settle(false) }}>
-        <DialogContent className="max-w-md" closeLabel={opts.closeLabel || l.close}>
+        <DialogContent
+          className="max-w-md"
+          closeLabel={opts.closeLabel || l.close}
+          onOpenAutoFocus={(event) => {
+            // The comment on `destructive` is a promise: initial focus lands on
+            // Cancel, so Enter at open cannot fire the dangerous action.
+            event.preventDefault()
+            cancelRef.current?.focus()
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{opts.title || l.title}</DialogTitle>
             {opts.description != null && (
@@ -80,7 +90,7 @@ export function ConfirmProvider({ children, labels }: { children: ReactNode; lab
             )}
           </DialogHeader>
           <DialogFooter className="mt-2 gap-2">
-            <Button type="button" variant="outline" onClick={() => settle(false)}>
+            <Button ref={cancelRef} type="button" variant="outline" onClick={() => settle(false)}>
               {opts.cancelLabel || l.cancel}
             </Button>
             <Button

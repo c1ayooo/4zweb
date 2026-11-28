@@ -16,9 +16,10 @@ const sizeMap = {
 export function Spinner({ size = 'md', className, label }: SpinnerProps) {
   return (
     <div className="flex items-center justify-center gap-2" role="status">
-      <Loader2 className={cn('animate-spin text-primary', sizeMap[size], className)} />
-      {label && <span className="text-ui text-ink-2">{label}</span>}
-      <span className="sr-only">{label || 'Loading...'}</span>
+      <Loader2 className={cn('animate-spin text-primary', sizeMap[size], className)} aria-hidden="true" />
+      {/* The visible label and the sr-only fallback are exclusive: with both,
+          screen readers announce the busy state twice. */}
+      {label ? <span className="text-ui text-ink-2">{label}</span> : <span className="sr-only">加载中</span>}
     </div>
   )
 }

@@ -7,7 +7,7 @@
 | 类别 | 组件 |
 |------|------|
 | 按钮与操作 | `Button`, `ToggleGroup`, `ToggleGroupItem` |
-| 数据展示 | `Badge`, `Card` / `CardHeader` / `CardContent` / `CardFooter` / `CardTitle` / `CardDescription`, `Skeleton` / `SkeletonCard` / `SkeletonList`, `Separator` |
+| 数据展示 | `Badge`, `Skeleton` / `SkeletonCard` / `SkeletonList`, `Separator` |
 | 表单输入 | `Input`, `Textarea`, `Checkbox`, `Switch`, `Select` / `SelectTrigger` / `SelectContent` / `SelectItem` / `SelectGroup` / `SelectLabel` / `SelectValue` / `SelectSeparator`, `Collapsible` |
 | 反馈与状态 | `Spinner`, `EmptyState`, `StatusIndicator` / `StatusDot`, `Meter`, `Callout`, `Chip`, `StatTile` |
 | 弹出层 | `Dialog` / `DialogContent` / `DialogHeader` / `DialogFooter` / `DialogTitle` / `DialogDescription` / `DialogTrigger` / `DialogClose`, `Sheet` (侧滑面板), `Popover`, `Tooltip`, `DropdownMenu`, `ContextMenu` |
