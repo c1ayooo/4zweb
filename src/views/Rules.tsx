@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileCode2,
@@ -88,6 +89,9 @@ export function Rules() {
   const query = useDebounced(q, 200)
   const [offset, setOffset] = useState(0)
   const [selected, setSelected] = useState('')
+  // The key of the rule whose detail is open. Empty on first paint: the detail
+  // body stays hidden until the operator opens it or picks a row.
+  const [openDetail, setOpenDetail] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [importPath, setImportPath] = useState('')
   const [busy, setBusy] = useState(false)
@@ -113,6 +117,8 @@ export function Rules() {
   const hasPrev = offset > 0
   const hasNext = offset + PAGE_SIZE < matched
   const current = rules.find(rule => ruleKey(rule) === selected) ?? rules[0]
+  const currentKey = current ? ruleKey(current) : ''
+  const detailOpen = currentKey !== '' && openDetail === currentKey
   const verdict = current ? nodeState(current) : null
   const page = Math.floor(offset / PAGE_SIZE) + 1
   const pageCount = Math.max(1, Math.ceil(matched / PAGE_SIZE))
@@ -281,9 +287,9 @@ export function Rules() {
 
           <Panel title="规则" bodyClassName="p-0">
             {list.loading && rules.length === 0 && (
-              <div className="p-4"><SkeletonList count={5} /></div>
+              <div className="p-4" aria-busy="true"><SkeletonList count={5} /></div>
             )}
-            {!list.loading && rules.length === 0 && (
+            {!list.loading && !list.error && rules.length === 0 && (
               searching ? (
                 <EmptyState
                   icon={Search}
@@ -310,7 +316,7 @@ export function Rules() {
                     <li key={key}>
                       <button
                         type="button"
-                        onClick={() => setSelected(key)}
+                        onClick={() => { setSelected(key); setOpenDetail(key) }}
                         aria-pressed={active}
                         data-testid="rule-row"
                         data-rule-key={key}
@@ -358,7 +364,10 @@ export function Rules() {
           )}
         </div>
 
-        <div className="min-w-0 space-y-3">
+        {/* Right rail: flush with the page's right edge on wide screens, a full-width
+            stacked row below xl. max-w + auto margin keep the form from stretching
+            across a very wide third column without changing the narrow layout. */}
+        <div className="min-w-0 w-full space-y-3 xl:ml-auto xl:max-w-[28rem]">
           {draft ? (
             <Panel title={draft.path ? '编辑规则' : '新增规则'} bodyClassName="space-y-3">
               {kind === 'finger' && !draft.path && (
@@ -383,7 +392,7 @@ export function Rules() {
                   spellCheck={false}
                 />
               </Field>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button size="sm" onClick={save} disabled={busy || !draft.content.trim()} aria-busy={busy}>
                   {busy ? <Spinner size="sm" className="h-3.5 w-3.5" /> : <SquarePen className="h-3.5 w-3.5" />}
                   {busy ? '保存中…' : '保存'}
@@ -393,61 +402,84 @@ export function Rules() {
             </Panel>
           ) : current ? (
             <Panel title={current.name} extra={originBadge} bodyClassName="space-y-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {verdict && <Badge size="sm" variant={RULE_BADGE[verdict.status]}>{verdict.label}</Badge>}
-                {current.covers_builtin && <Badge size="sm" variant="warning">覆盖内置</Badge>}
-                {current.kind === 'poc' && current.severity && (
-                  <Badge size="sm" variant={severityVariant(current.severity)} className="shrink-0">{severityLabel(current.severity)}</Badge>
-                )}
-                {current.protocol && <span className="font-mono text-[11px] text-ink-3">{current.protocol}</span>}
-                {current.tags?.map(tag => <Badge key={tag} size="sm" variant="outline">{tag}</Badge>)}
-              </div>
-              <div className="zrcin-break font-mono text-[11px] leading-4 text-ink-3">
-                {current.id ? `${current.id} · ` : ''}{current.path}{current.size ? ` · ${fmtBytes(current.size)}` : ''}
-              </div>
-              {current.reason && <p className="zrcin-break text-[12px] leading-5 text-ink-2">{current.reason}</p>}
-              {current.kind === 'poc' && (
-                // What the scan pipeline selects this POC by. No built-in POC
-                // names a fingerprint, so this line matters most for a rule
-                // the operator has just added.
-                <p className="text-[12px] leading-5 text-ink-2">
-                  {current.fingers?.length
-                    ? <>对命中这些指纹的目标运行：{current.fingers.join('、')}</>
-                    : '未绑定指纹，scan 不会自动选它，只有直接调用 neutron 时才跑'}
-                </p>
-              )}
-              {content.error && (
-                <div role="alert">
-                  <Callout tone="destructive" icon={<TriangleAlert className="h-4 w-4" />}>{content.error}</Callout>
+              {/* The whole detail body is a disclosure. First paint shows only
+                  this labelled switch; picking a row opens it too. */}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full justify-start"
+                onClick={() => setOpenDetail(detailOpen ? '' : currentKey)}
+                aria-expanded={detailOpen}
+                aria-controls={detailOpen ? 'rule-detail-content' : undefined}
+                title={detailOpen ? '收起详情' : '展开详情'}
+                data-testid="rule-detail-toggle"
+              >
+                <ChevronDown
+                  className={'h-3.5 w-3.5 shrink-0 text-ink-3 transition-transform motion-reduce:transition-none' + (detailOpen ? '' : ' -rotate-90')}
+                  aria-hidden="true"
+                />
+                {detailOpen ? '收起详情' : '展开详情'}
+              </Button>
+              {detailOpen && (
+                <div id="rule-detail-content" data-testid="rule-detail-content" className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {verdict && <Badge size="sm" variant={RULE_BADGE[verdict.status]}>{verdict.label}</Badge>}
+                    {current.covers_builtin && <Badge size="sm" variant="warning">覆盖内置</Badge>}
+                    {current.kind === 'poc' && current.severity && (
+                      <Badge size="sm" variant={severityVariant(current.severity)} className="shrink-0">{severityLabel(current.severity)}</Badge>
+                    )}
+                    {current.protocol && <span className="font-mono text-[11px] text-ink-3">{current.protocol}</span>}
+                    {current.tags?.map(tag => <Badge key={tag} size="sm" variant="outline">{tag}</Badge>)}
+                  </div>
+                  <div className="zrcin-break font-mono text-[11px] leading-4 text-ink-3">
+                    {current.id ? `${current.id} · ` : ''}{current.path}{current.size ? ` · ${fmtBytes(current.size)}` : ''}
+                  </div>
+                  {current.reason && <p className="zrcin-break text-[12px] leading-5 text-ink-2">{current.reason}</p>}
+                  {current.kind === 'poc' && (
+                    // What the scan pipeline selects this POC by. No built-in POC
+                    // names a fingerprint, so this line matters most for a rule
+                    // the operator has just added.
+                    <p className="text-[12px] leading-5 text-ink-2">
+                      {current.fingers?.length
+                        ? <>对命中这些指纹的目标运行：{current.fingers.join('、')}</>
+                        : '未绑定指纹，scan 不会自动选它，只有直接调用 neutron 时才跑'}
+                    </p>
+                  )}
+                  {content.error && (
+                    <div role="alert">
+                      <Callout tone="destructive" icon={<TriangleAlert className="h-4 w-4" />}>{content.error}</Callout>
+                    </div>
+                  )}
+                  {content.loading && !content.data && (
+                    <div className="flex items-center gap-2 text-[12px] text-ink-3">
+                      <Spinner size="sm" className="h-3.5 w-3.5" />读取中
+                    </div>
+                  )}
+                  {content.data && (
+                    <pre className="zrcin-break max-h-[60vh] overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap text-ink">
+                      {content.data.content}
+                    </pre>
+                  )}
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {current.origin === 'instance' && (
+                      <Button size="sm" variant="outline" disabled={busy || !content.data} onClick={startEdit}>
+                        <SquarePen className="h-3.5 w-3.5" />编辑
+                      </Button>
+                    )}
+                    {current.origin === 'builtin' && (
+                      <Button size="sm" variant="outline" disabled={busy || !content.data} onClick={startCopy}>
+                        <FilePlus2 className="h-3.5 w-3.5" />另存为本实例规则
+                      </Button>
+                    )}
+                    {current.origin === 'instance' && (
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={remove} aria-label="删除规则">
+                        <Trash2 className="h-3.5 w-3.5" />删除
+                      </Button>
+                    )}
+                  </div>
                 </div>
               )}
-              {content.loading && !content.data && (
-                <div className="flex items-center gap-2 text-[12px] text-ink-3">
-                  <Spinner size="sm" className="h-3.5 w-3.5" />读取中
-                </div>
-              )}
-              {content.data && (
-                <pre className="zrcin-break max-h-[60vh] overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap text-ink">
-                  {content.data.content}
-                </pre>
-              )}
-              <div className="flex flex-wrap items-center gap-2">
-                {current.origin === 'instance' && (
-                  <Button size="sm" variant="outline" disabled={busy || !content.data} onClick={startEdit}>
-                    <SquarePen className="h-3.5 w-3.5" />编辑
-                  </Button>
-                )}
-                {current.origin === 'builtin' && (
-                  <Button size="sm" variant="outline" disabled={busy || !content.data} onClick={startCopy}>
-                    <FilePlus2 className="h-3.5 w-3.5" />另存为本实例规则
-                  </Button>
-                )}
-                {current.origin === 'instance' && (
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={remove} aria-label="删除规则">
-                    <Trash2 className="h-3.5 w-3.5" />删除
-                  </Button>
-                )}
-              </div>
             </Panel>
           ) : null}
 
@@ -463,10 +495,12 @@ export function Rules() {
                 aria-label="规则文件或目录"
               />
             </Field>
-            <Button size="sm" variant="outline" onClick={runImport} disabled={busy || !importPath.trim()} aria-busy={busy}>
-              {busy ? <Spinner size="sm" className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
-              {busy ? '导入中…' : '导入'}
-            </Button>
+            <div className="flex justify-end">
+              <Button size="sm" variant="outline" onClick={runImport} disabled={busy || !importPath.trim()} aria-busy={busy}>
+                {busy ? <Spinner size="sm" className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
+                {busy ? '导入中…' : '导入'}
+              </Button>
+            </div>
           </Panel>
         </div>
       </div>
