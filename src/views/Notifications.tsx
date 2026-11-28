@@ -132,7 +132,7 @@ export function Notifications() {
   }
 
   async function removeChannel(ch: NotifyChannel) {
-    const ok = await confirm({ title: `删除通道「${ch.name}」？`, description: '删除后该通道不再接收任何通知，投递历史保留。' })
+    const ok = await confirm({ title: `删除通道「${ch.name}」？`, description: '删除后该通道不再接收任何通知，投递历史保留。', destructive: true })
     if (!ok) return
     setBusy(true)
     try {

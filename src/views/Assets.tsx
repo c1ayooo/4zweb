@@ -149,7 +149,7 @@ export function Assets() {
                 <SkeletonList count={6} />
               </div>
             )}
-            {!table.loading && filtered.length === 0 && (
+            {!table.loading && !table.error && filtered.length === 0 && (
               <EmptyState
                 icon={Boxes}
                 title={rows.length === 0 ? '还没有资产' : '没有匹配的资产'}
@@ -254,7 +254,7 @@ function AssetTableRow({ row, onOpen }: { row: AssetRow; onOpen: () => void }) {
       <td className="zrcin-nums hidden px-3 py-2.5 text-right font-mono text-[11px] text-ink-2 sm:table-cell">{row.urls}</td>
       <td className="hidden px-3 py-2.5 text-[11px] text-ink-2 md:table-cell">
         <span className="zrcin-nums font-mono">{row.requests}</span>
-        {statuses && <span className="ml-2 font-mono text-[10px] text-ink-3">{statuses}</span>}
+        {statuses && <span className="ml-2 font-mono text-[11px] text-ink-3">{statuses}</span>}
       </td>
       <td className="px-3 py-2.5">
         <Badge size="sm" variant={fenceVariant(row.fence)}>
@@ -368,9 +368,9 @@ function DetailBody({ detail }: { detail: AssetDetail }) {
                   {u.requests} 请求{summarySuffix(u.statuses)}
                   {u.intents?.length ? ` · 意图 ${u.intents.join(', ')}` : ''}
                 </p>
-                {u.rule_text && <p className="zrcin-break mt-0.5 font-mono text-[10px] text-ink-3">规则：{u.rule_text}</p>}
+                {u.rule_text && <p className="zrcin-break mt-0.5 font-mono text-[11px] text-ink-3">规则：{u.rule_text}</p>}
                 {(u.last_status !== undefined || u.last_error) && (
-                  <p className="zrcin-break mt-0.5 font-mono text-[10px] text-ink-3">
+                  <p className="zrcin-break mt-0.5 font-mono text-[11px] text-ink-3">
                     最近响应：{u.last_error ? `传输错误 ${u.last_error}` : `状态 ${u.last_status}`}
                     {typeof u.last_bytes === 'number' ? ` · ${u.last_bytes.toLocaleString()} B` : ''}
                   </p>

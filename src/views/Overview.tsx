@@ -35,7 +35,7 @@ import {
   StatusIndicator,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, Panel, pageGutter } from '@/components/Page'
+import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { ChatComposer } from '@/components/ChatComposer'
 import { CreateGoalDialog } from '@/components/CreateGoalDialog'
 import { RetryIntentDialog } from '@/components/RetryIntentDialog'
@@ -69,14 +69,17 @@ import type { BoardItem, BoardResponse, Goal, OperatorFrontierItem, OperatorInbo
 const QUIET_SECONDS = 300
 
 /**
- * 概览 = 这个项目的作战台。
+ * 态势 = 这个项目的作战台。
  *
  * Reading order, strongest → weakest (docs/UI · 视觉规范 v2):
- *   1. the page title and the single primary CTA (新建目标);
- *   2. the metrics that need action now (failed runs / directions to dispatch /
- *      blocked premises / running workers), then the quieter ledger totals;
- *   3. the foreground panels (goals, commander, dispatch, frontier, facts);
- *   4. reference material (knowledge, delivery/host diagnostics) collapsed.
+ *   1. the stance strip (态势条): state, the metrics that need action now
+ *      (failed runs / directions to dispatch / blocked premises / running
+ *      workers), goal progress and the commander's heartbeat — each count is a
+ *      one-click jump to the page that owns it;
+ *   2. what waits on the operator (待你处理), then the quieter ledger totals;
+ *   3. the foreground panels (goals, frontier, dispatch, facts);
+ *   4. reference material (token spend, delivery/host diagnostics) collapsed
+ *      into the bottom band.
  * The header carries only a quiet 11px meta line (project id, snapshot, live
  * phase, decision tokens) so the counters never compete with the actions.
  */
@@ -220,7 +223,7 @@ function OverviewView({
 
   return (
     <Page
-      title="概览"
+      title="态势"
       // Tier 1: the one thing that changes every few seconds. It owns the slot
       // after the title, so the eye finds it before any counter.
       status={<LiveMeta board={board} />}
@@ -256,7 +259,7 @@ function OverviewView({
       }
       scroll={false}
     >
-      <div className={cn('mx-auto flex h-full min-h-0 w-full max-w-[1680px] flex-col gap-5 overflow-y-auto overscroll-contain py-4 sm:py-5', pageGutter)}>
+      <div className={cn('mx-auto flex h-full min-h-0 w-full max-w-[1680px] flex-col gap-5 overflow-y-auto overscroll-contain', pageBodyPad, pageGutter)}>
         {(startNote || stopped || board?.reviews || dataError) && (
           <div className="flex shrink-0 flex-col gap-3">
             {startNote && (
@@ -333,14 +336,13 @@ function OverviewView({
           </div>
         ) : (
           <>
-            {/* The first screen answers, in this order: what the engagement is
-                doing (项目状态), what waits on the operator (待你处理), how far
-                the goals are (目标进度), and why work is not moving (阻塞原因).
-                Cost (Token 消耗) closes that screen after the action blocks:
-                it is reference, so it never outranks a count that needs a
-                decision, and the ledger details nobody acts on stay behind the
-                诊断 expander. */}
-            <ProjectStatusSection board={board} project={project} onNavigate={onNavigate} />
+            {/* The first screen opens with the stance strip (态势条): the one
+                panel that answers state → what needs action → how far the goals
+                are → is the commander alive, each count a click away from the
+                page that owns it. Cost (Token 消耗) and delivery/host details
+                stay behind the 诊断 expander: reference never outranks a count
+                that needs a decision. */}
+            <StanceStrip board={board} project={project} onNavigate={onNavigate} />
 
             <PendingSection
               inbox={inbox}
@@ -393,29 +395,29 @@ function OverviewView({
               </div>
             </div>
 
-            {/* Cost is reference, not an action: it closes the first screen
-                after the operator's blocks, and it never competes with the
-                metrics above. The header keeps the one all-in total for a
-                glance before this strip scrolls into view. */}
-            <TokenSpendPanel
-              breakdown={usage.data}
-              error={usage.error}
-              loading={usage.loading}
-              runs={runList}
-              onNavigate={onNavigate}
-            />
+            {/* Cost is reference, not an action, and it lives in the bottom
+                band (诊断 expander) with the other reference material. The
+                header keeps the one all-in total for a glance without opening. */}
 
-            {/* Reference material, not the console's foreground: what the next
-                round will be told, delivery/handoff warnings, per-run/model/host
-                details and the guard's sweep. Collapsed unless the operator asks. */}
+            {/* Reference material, not the console's foreground: token spend,
+                what the next round will be told, delivery/handoff warnings,
+                per-run/model/host details and the guard's sweep. Collapsed
+                unless the operator asks. */}
             <details open={diagnosticsOpen} onToggle={e=>setDiagnosticsOpen(e.currentTarget.open)} className="zrcin-panel shrink-0 rounded-xl [&[open]>summary>svg]:rotate-180">
               <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
                 <ScrollText className="h-4 w-4 shrink-0 text-ink-3" />
                 <span className="zrcin-section-title">运行与投递诊断</span>
-                <span className="hidden text-[11px] text-ink-3 sm:inline">交接告警 · 模型 / 宿主 / 投递积压</span>
+                <span className="hidden text-[11px] text-ink-3 sm:inline">Token · 交接告警 · 模型 / 宿主 / 投递积压</span>
                 <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-ink-3 transition-transform" />
               </summary>
               <div className="space-y-4 border-t border-hairline p-4">
+                <TokenSpendPanel
+                  breakdown={usage.data}
+                  error={usage.error}
+                  loading={usage.loading}
+                  runs={runList}
+                  onNavigate={onNavigate}
+                />
                 <details className="zrcin-inset rounded-lg" data-testid="overview-brief">
                   <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-[12px] font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden [&[open]>svg]:rotate-180">
                     <ScrollText className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" /> 项目简报
@@ -534,82 +536,16 @@ function LiveMeta({ board }: { board?: BoardResponse }) {
 }
 
 /**
- * Metrics in two weights: the first group is what the operator may need to act
- * on (failed runs, directions waiting to be dispatched, blocked premises,
- * running workers) at the 26px metric size; the second is the quiet ledger.
- */
-/** A KeyMetrics count. Plain text: a metric that rolls to its new value is motion
- *  for decoration, and the polled number must be readable the moment it arrives. */
-function MetricCount({ value }: { value: number }) {
-  return <>{fmtInt(value)}</>
-}
-
-function KeyMetrics({
-  board,
-  project,
-  onNavigate,
-}: {
-  board: BoardResponse
-  project?: ProjectInfo
-  onNavigate?: (view: string) => void
-}) {
-  const failed = board.runs.failed
-  const pending = Math.max(0, board.intents.pending - (board.intents.held ?? 0))
-  const blocked = (board.operator_frontier ?? board.frontier ?? []).filter((f) => !f.ready).length
-  const limit = project?.max_runs_effective
-  return (
-    <section className="zrcin-panel shrink-0 overflow-hidden rounded-xl" aria-label="关键指标">
-      <div className="zrcin-metric-grid grid-cols-2 sm:grid-cols-3">
-
-        <StatTile
-          size="lg"
-          label="待派意图"
-          icon={<CircleDashed aria-hidden="true" className="size-3.5" />}
-          value={<MetricCount value={pending} />}
-          tone={pending > 0 ? 'warning' : 'muted'}
-          hint={pending > 0 ? '指挥官将派发' : '没有排队意图'}
-        />
-        <StatTile
-          size="lg"
-          label="被挡意图"
-          icon={<Target aria-hidden="true" className="size-3.5" />}
-          value={<MetricCount value={blocked} />}
-          tone={blocked > 0 ? 'caution' : 'muted'}
-          hint={blocked > 0 ? '详见阻塞原因' : '当前列表无阻塞'}
-        />
-        <StatTile
-          size="lg"
-          label="在跑执行"
-          icon={<Activity aria-hidden="true" className={cn('size-3.5', board.runs.running > 0 && 'text-info')} />}
-          value={
-            <>
-              <MetricCount value={board.runs.running} />/{limit ? <MetricCount value={limit} /> : '∞'}
-            </>
-          }
-          tone={board.runs.running > 0 ? 'default' : 'muted'}
-          hint="当前 / 并发上限"
-        />
-      </div>
-      {/* The commander's full panel moved to 决策; this line is enough to
-          answer "is it alive, and did the last round fail?" */}
-      <CommanderStrip board={board} onNavigate={onNavigate} />
-    </section>
-  )
-}
-
-// ---- first screen: state → pending → goals → blockers --------------------
-
-/**
- * The engagement's state in one block: what it is doing, the backend's reason
- * for a pause, how far the goals are, and one sentence on what happens next.
+ * 态势条：一屏定判的顶带。
  *
- * It reads the board and never rules on 「已收口」: that verdict depends on
- * pending directions, unread messages and a running closeout, so it belongs to
- * the backend's action contract (available_actions), not to paused+goal counts
- * recomputed here. The counters below the line are the ones that name a next
- * action; ledger totals live on the pages that own them.
+ * One panel, read left → right: 项目状态（notch 状态点 + badge + reason +
+ * failed-runs chip），then the counts that can demand action — 待派 / 被挡 /
+ * 在跑 — then 目标进度 and the commander's heartbeat. Every count cell is one
+ * click from the page that owns it. The skewed hairline dividers carry the
+ * brand mark's diagonal cut (`.zrcin-notch` 的斜切语言): shape, not colour, so
+ * both themes read the same, and the brand red stays inside the 10% budget.
  */
-function ProjectStatusSection({
+function StanceStrip({
   board,
   project,
   onNavigate,
@@ -620,48 +556,107 @@ function ProjectStatusSection({
 }) {
   const status = projectStatusSummary(board)!
   const allMet = status.goalsTotal > 0 && status.goalsMet >= status.goalsTotal
+  const pending = Math.max(0, board.intents.pending - (board.intents.held ?? 0))
+  const blocked = (board.operator_frontier ?? board.frontier ?? []).filter((f) => !f.ready).length
+  const limit = project?.max_runs_effective
+  const dec = board.decider
+  const phase = phaseOf(dec)
+  const live = isPhaseActive(phase)
+  const dot = live
+    ? 'motion-safe:animate-pulse bg-info'
+    : phase === 'paused'
+      ? 'bg-warning'
+      : phase === 'blocked'
+        ? 'bg-caution'
+        : 'bg-ink-3/50'
   return (
-    <section aria-label="项目状态" data-testid="overview-status" className="flex shrink-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="zrcin-section-title flex items-center gap-1.5">
-          <Activity className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" /> 项目状态
-        </h2>
-        <Badge size="sm" variant={status.paused ? 'warning' : 'success'}>
-          {status.paused ? '暂停中' : '运行中'}
-        </Badge>
-        {status.reason && (
-          <span className="min-w-0 max-w-full truncate text-[11px] text-ink-3" title={status.reason}>
-            {status.reason}
-          </span>
-        )}
-        {board.runs.failed > 0 && (
-          <button
-            type="button"
-            onClick={() => onNavigate?.('runs')}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive transition-colors hover:bg-destructive/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-            title="去运行页查看失败的 run"
-            data-testid="overview-failed-runs"
-          >
-            <CircleAlert className="h-3 w-3" aria-hidden="true" />
-            失败运行 <span className="font-mono zrcin-nums">{fmtInt(board.runs.failed)}</span>
-          </button>
-        )}
-        <span className="ml-auto flex items-center gap-2 text-[11px] text-ink-3">
-          目标进度
-          <span className="font-mono zrcin-nums text-[12px] font-semibold text-ink-2">
-            {status.goalsMet}/{status.goalsTotal}
-          </span>
-          <Meter
-            value={status.goalsMet}
-            max={Math.max(1, status.goalsTotal)}
-            tone={allMet ? 'success' : 'primary'}
-            className="h-1 w-16"
-            aria-label={`目标进度 ${status.goalsMet}/${status.goalsTotal}`}
-          />
-        </span>
+    <section aria-label="态势" data-testid="overview-status" className="zrcin-panel shrink-0 overflow-hidden rounded-xl">
+      <div className="flex flex-wrap items-stretch px-4 py-3.5">
+        <div className="flex min-w-[200px] flex-col justify-center gap-1.5 pr-5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium tracking-[0.03em] text-ink-3">
+            <span aria-hidden="true" className={cn('zrcin-notch h-1.5 w-1.5 shrink-0', dot)} />
+            项目状态
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Badge size="sm" variant={status.paused ? 'warning' : 'success'}>
+              {status.paused ? '暂停中' : '运行中'}
+            </Badge>
+            {status.reason && (
+              <span className="min-w-0 max-w-[16rem] truncate text-[11px] text-ink-3" title={status.reason}>
+                {status.reason}
+              </span>
+            )}
+            {board.runs.failed > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate?.('runs')}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive transition-colors hover:bg-destructive/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                title="去运行页查看失败的 run"
+                data-testid="overview-failed-runs"
+              >
+                <CircleAlert className="h-3 w-3" aria-hidden="true" />
+                失败运行 <span className="font-mono zrcin-nums">{fmtInt(board.runs.failed)}</span>
+              </button>
+            )}
+          </div>
+        </div>
+        <SkewDivider />
+        <StanceCell
+          label="待派意图"
+          icon={<CircleDashed aria-hidden="true" className="size-3.5" />}
+          value={fmtInt(pending)}
+          tone={pending > 0 ? 'warning' : 'muted'}
+          hint={pending > 0 ? '指挥官将派发' : '没有排队意图'}
+          onOpen={onNavigate ? () => onNavigate('decisions') : undefined}
+          openTitle="去决策页看派发队列"
+        />
+        <SkewDivider />
+        <StanceCell
+          label="被挡意图"
+          icon={<Target aria-hidden="true" className="size-3.5" />}
+          value={fmtInt(blocked)}
+          tone={blocked > 0 ? 'caution' : 'muted'}
+          hint={blocked > 0 ? '详见阻塞原因' : '当前列表无阻塞'}
+          onOpen={onNavigate ? () => onNavigate('graph') : undefined}
+          openTitle="去图谱看被挡的前提"
+        />
+        <SkewDivider />
+        <StanceCell
+          label="在跑执行"
+          icon={<Activity aria-hidden="true" className={cn('size-3.5', board.runs.running > 0 && 'text-info')} />}
+          value={`${fmtInt(board.runs.running)}/${limit ? fmtInt(limit) : '∞'}`}
+          tone={board.runs.running > 0 ? 'default' : 'muted'}
+          hint="当前 / 并发上限"
+          onOpen={onNavigate ? () => onNavigate('runs') : undefined}
+          openTitle="去运行页看在跑的 run"
+        />
+        <SkewDivider />
+        <div className="flex min-w-[110px] flex-col justify-center gap-1.5 px-5 py-1">
+          <div className="text-[11px] font-medium tracking-[0.03em] text-ink-3">目标进度</div>
+          <div className="flex items-center gap-2">
+            <span className="font-mono zrcin-nums text-stat tracking-tight text-ink-2">
+              {status.goalsMet}/{status.goalsTotal}
+            </span>
+            <Meter
+              value={status.goalsMet}
+              max={Math.max(1, status.goalsTotal)}
+              tone={allMet ? 'success' : 'primary'}
+              className="h-1 w-16"
+              aria-label={`目标进度 ${status.goalsMet}/${status.goalsTotal}`}
+            />
+          </div>
+        </div>
+        <SkewDivider />
+        <div className="flex min-w-[88px] flex-col justify-center gap-1.5 px-5 py-1">
+          <div className="text-[11px] font-medium tracking-[0.03em] text-ink-3">心跳</div>
+          <div className="font-mono zrcin-nums text-stat tracking-tight text-ink-2">
+            {dec?.heartbeat_seconds ? fmtSeconds(dec.heartbeat_seconds) : '—'}
+          </div>
+          <div className="truncate text-[11px] text-ink-3">{fmtInt(dec?.rounds ?? 0)} 轮</div>
+        </div>
       </div>
       {status.notes.length > 0 ? (
-        <ul className="space-y-1" data-testid="overview-status-notes">
+        <ul className="space-y-1 border-t border-hairline px-4 py-2.5" data-testid="overview-status-notes">
           {status.notes.map((note) => (
             <li key={note.code} className="text-[12px] leading-relaxed text-ink-2">
               {note.text}
@@ -669,14 +664,64 @@ function ProjectStatusSection({
           ))}
         </ul>
       ) : (
-        <p className="text-[12px] leading-relaxed text-ink-2" data-testid="overview-status-next">
+        <p className="border-t border-hairline px-4 py-2.5 text-[12px] leading-relaxed text-ink-2" data-testid="overview-status-next">
           {status.nextStep}
         </p>
       )}
-      <KeyMetrics board={board} project={project} onNavigate={onNavigate} />
+      {/* The commander's full panel moved to 决策; this line is enough to
+          answer "is it alive, and did the last round fail?" */}
+      <CommanderStrip board={board} onNavigate={onNavigate} />
     </section>
   )
 }
+
+/**
+ * One stance-strip count. StatTile keeps the label/value/hint styling; when the
+ * page that owns the count exists, the whole cell is the jump to it.
+ */
+function StanceCell({
+  label,
+  icon,
+  value,
+  tone,
+  hint,
+  onOpen,
+  openTitle,
+}: {
+  label: string
+  icon?: React.ReactNode
+  value: React.ReactNode
+  tone?: React.ComponentProps<typeof StatTile>['tone']
+  hint?: React.ReactNode
+  onOpen?: () => void
+  openTitle?: string
+}) {
+  const tile = <StatTile size="lg" label={label} icon={icon} value={value} tone={tone} hint={hint} />
+  if (!onOpen) return <div className="flex min-w-0 flex-col justify-center px-5 py-1">{tile}</div>
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={openTitle}
+      className="flex min-w-0 flex-col justify-center px-5 py-1 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+    >
+      {tile}
+    </button>
+  )
+}
+
+/** 态势条的斜切分隔：1px hairline 经 skewX 成一条斜线，呼应品牌切角语言。 */
+function SkewDivider() {
+  return (
+    <span
+      aria-hidden="true"
+      className="mx-1 hidden w-px self-stretch bg-hairline sm:block"
+      style={{ transform: 'skewX(-15deg)' }}
+    />
+  )
+}
+
+// ---- first screen: state → pending → goals → blockers --------------------
 
 /** Tool approval is one inbox category, and its unknown states must not read as
  *  "zero pending": 尚未查询 is not 没有待审批, and 不可用 is a configuration

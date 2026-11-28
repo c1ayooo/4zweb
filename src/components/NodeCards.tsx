@@ -57,7 +57,7 @@ function UsageRing({ label, frac, sub }: { label: string; frac: number | undefin
         </text>
       </svg>
       <span className="text-[11px] leading-3.5 text-ink-2">{label}</span>
-      {sub && <span className="zrcin-break max-w-full truncate font-mono text-[10px] leading-3 text-ink-3">{sub}</span>}
+      {sub && <span className="zrcin-break max-w-full truncate font-mono text-[11px] leading-3 text-ink-3">{sub}</span>}
     </div>
   )
 }

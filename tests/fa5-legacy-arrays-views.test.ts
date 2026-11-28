@@ -402,12 +402,11 @@ test('失败运行 is a chip in the status row, not a 26px metric tile', async (
   const chip = status.findByProps({ 'data-testid': 'overview-failed-runs' })
   assert.equal(typeof chip.props.onClick, 'function', 'the count has to open the run list')
   assert.match(pageText(), /失败运行\s*9/)
-  // The big tile is gone: the block it used to occupy pushed 阻塞原因 off the
-  // first screen, so the number now sits on the status line as a label.
-  const metrics = renderer!.root.findByProps({ 'aria-label': '关键指标' })
-  const metricsText = metrics.findAll((node: any) => typeof node.children?.[0] === 'string')
-    .map((node: any) => node.children.join('')).join('')
-  assert.doesNotMatch(metricsText, /失败运行/, '关键指标 must not carry the failed tile anymore')
+  // The big tile is gone: the stance strip (态势条) carries the counts that
+  // demand action — 待派 / 被挡 / 在跑 — and 失败运行 stays a chip beside the
+  // state badge, never a 26px tile among them.
+  const failedTiles = status.findAll((node: any) => node.props?.label === '失败运行')
+  assert.equal(failedTiles.length, 0, '失败运行 must not render as a metric tile in the stance strip')
 })
 
 test('the token strip closes the overview and the header total stays', async () => {

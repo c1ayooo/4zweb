@@ -151,7 +151,7 @@ export function OperatorInboxCard({
                         {req.action || '目标未达成，没有在办意图'}
                       </button>
                       {req.generic && (
-                        <span className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-ink-3">通用请求</span>
+                        <span className="rounded border border-hairline px-1.5 py-0.5 text-[11px] text-ink-3">通用请求</span>
                       )}
                     </div>
                     {(req.asset || req.impact) && (

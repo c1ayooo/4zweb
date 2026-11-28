@@ -62,7 +62,7 @@ export function Shells() {
               <SkeletonList count={3} />
             </Panel>
           )}
-          {!shells.loading && rows.length === 0 && (
+          {!shells.loading && !shells.error && rows.length === 0 && (
             <Panel bodyClassName="p-0">
               <EmptyState icon={FileCode2} title="没有受管 webshell" description="登记一个壳：新建（平台生成文件与密钥）或接入目标上已有的壳。" />
             </Panel>

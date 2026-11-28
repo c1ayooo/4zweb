@@ -532,7 +532,7 @@ export function NewProjectDialog({
             </div>
           )}
           <Callout tone="info">
-            「创建并开始」会立刻让指挥官跑一轮（需要已配置模型）；失败会在概览页提示，不会静默重试。只想先建项目就选「只创建」。
+            「创建并开始」会立刻让指挥官跑一轮（需要已配置模型）；失败会在态势页提示，不会静默重试。只想先建项目就选「只创建」。
           </Callout>
         </div>
         <DialogFooter className="gap-2">

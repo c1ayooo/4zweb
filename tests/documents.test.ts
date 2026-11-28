@@ -37,7 +37,7 @@ test('a stale save is a conflict the operator can act on, not a generic failure'
   assert.match(documentSaveError(new ApiError(403, 'forbidden', 'forbidden')), /只有操作员/)
   assert.match(documentSaveError(new ApiError(400, '正文为空', 'document_invalid')), /正文为空/)
   // The goal document has no open goal to write: say what to do, not "conflict".
-  assert.match(documentSaveError(new ApiError(409, '没有未收口的目标可写', 'document_no_open_goal')), /先在概览/)
+  assert.match(documentSaveError(new ApiError(409, '没有未收口的目标可写', 'document_no_open_goal')), /先在态势页/)
   assert.equal(documentSaveError(new Error('网络错误')), '网络错误')
   // A conflict must not read like "saved": the operator would stop looking.
   assert.doesNotMatch(documentSaveError(new ApiError(409, 'conflict', 'document_conflict')), /已保存|保存成功/)

@@ -214,7 +214,7 @@ export function GraphPanel({
   // not to the project shell.
   const [childParent, setChildParent] = useState<{ id: string; title: string } | null>(null)
   // The 终点 card is the goal's home on this page, so an unmet goal can be
-  // redefined here instead of sending the operator back to 概览. The dialog is
+  // redefined here instead of sending the operator back to 态势. The dialog is
   // the same one that page uses: it writes through the operator-scoped goal API
   // (a change to a met goal withdraws its receipt — the dialog says so).
   const [editingGoal, setEditingGoal] = useState<EditableGoal | null>(null)
@@ -949,11 +949,11 @@ export function GraphPanel({
             <EmptyState
               icon={Crosshair}
               title="这个项目还是空的"
-              description="点「开始运行」让指挥官按项目简报推进并派发意图；目标由你在项目创建或「新建目标」里定义，简报和内置约束可在「概览」里补改。"
+              description="点「开始运行」让指挥官按项目简报推进并派发意图；目标由你在项目创建或「新建目标」里定义，简报和内置约束可在「态势」里补改。"
               action={
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => onNavigate('overview')}>
-                    打开概览
+                    打开态势页
                   </Button>
                   <Button size="sm" className="gap-1.5" onClick={onCreateIntent}>
                     <Plus className="h-4 w-4" />

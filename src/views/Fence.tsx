@@ -386,7 +386,7 @@ function CommandRow({
           <Badge size="sm" variant={row.action === 'deny' ? 'destructive' : 'warning'}>
             {COMMAND_ACTION_LABELS[row.action] ?? row.action}
           </Badge>
-          {row.desc && <span className="zrcin-break w-full text-[10.5px] text-ink-3">{row.desc}</span>}
+          {row.desc && <span className="zrcin-break w-full text-[11px] text-ink-3">{row.desc}</span>}
           <Button size="xs" variant="ghost" className="px-1.5" onClick={() => setEditing(true)} disabled={busy}>
             编辑
           </Button>
@@ -631,7 +631,7 @@ function AuditPanel({ version }: { version: number }) {
         <>
           <div className="zrcin-scroll max-h-[min(520px,58vh)] overflow-auto overscroll-contain [scrollbar-width:thin]">
             <table className="w-full min-w-[720px] border-separate border-spacing-0 text-[11.5px]">
-              <thead className="sticky top-0 z-10 bg-surface-2 text-left text-[10.5px] font-medium text-ink-3">
+              <thead className="sticky top-0 z-10 bg-surface-2 text-left text-[11px] font-medium text-ink-3">
                 <tr>
                   <th scope="col" className="border-b border-hairline px-3 py-1.5 font-medium">时间</th>
                   <th scope="col" className="border-b border-hairline px-3 py-1.5 font-medium">项目</th>
@@ -649,7 +649,7 @@ function AuditPanel({ version }: { version: number }) {
               </tbody>
             </table>
           </div>
-          <p className="border-t border-hairline px-3 py-1.5 text-[10.5px] text-ink-3">
+          <p className="border-t border-hairline px-3 py-1.5 text-[11px] text-ink-3">
             共 {hits.data.total} 条{hits.data.total > hits.data.hits.length ? `，显示最近 ${hits.data.hits.length} 条` : ''}
             {counts.global + counts.rule > 0 ? ` · 全局 ${counts.global} · 项目规则 ${counts.rule}` : ''}
           </p>
@@ -663,7 +663,7 @@ function AuditRow({ hit }: { hit: FenceHit }) {
   const review = hit.action === 'review'
   return (
     <tr className="border-b border-hairline last:border-0">
-      <td className="whitespace-nowrap px-3 py-1.5 font-mono text-[10.5px] text-ink-3">{fmtTime(hit.at)}</td>
+      <td className="whitespace-nowrap px-3 py-1.5 font-mono text-[11px] text-ink-3">{fmtTime(hit.at)}</td>
       <td className="zrcin-break px-3 py-1.5 text-[11px] text-ink-2">{hit.project || hit.project_id}</td>
       <td className="px-3 py-1.5">
         <Badge size="sm" variant={hit.source === 'global' ? 'primary' : 'secondary'}>
@@ -671,8 +671,8 @@ function AuditRow({ hit }: { hit: FenceHit }) {
         </Badge>
       </td>
       <td className="px-3 py-1.5 text-[11px] text-ink-2">{hitKindLabel(hit.kind)}</td>
-      <td className="zrcin-break max-w-[220px] px-3 py-1.5 font-mono text-[10.5px] text-ink-3" title={hitRuleText(hit)}>{hitRuleText(hit)}</td>
-      <td className="zrcin-break max-w-[320px] px-3 py-1.5 font-mono text-[10.5px] text-ink-2" title={hit.content}>{hit.content}</td>
+      <td className="zrcin-break max-w-[220px] px-3 py-1.5 font-mono text-[11px] text-ink-3" title={hitRuleText(hit)}>{hitRuleText(hit)}</td>
+      <td className="zrcin-break max-w-[320px] px-3 py-1.5 font-mono text-[11px] text-ink-2" title={hit.content}>{hit.content}</td>
       <td className="px-3 py-1.5">
         <Badge size="sm" variant={review ? 'warning' : 'destructive'}>{hitActionLabel(hit)}</Badge>
       </td>
@@ -698,7 +698,7 @@ function FilterChips({
           key={option.id || 'all'}
           size="xs"
           variant={value === option.id ? 'default' : 'ghost'}
-          className="h-6 px-1.5 text-[10.5px]"
+          className="h-6 px-1.5 text-[11px]"
           aria-pressed={value === option.id}
           onClick={() => onChange(option.id)}
         >

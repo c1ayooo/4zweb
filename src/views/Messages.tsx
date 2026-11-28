@@ -17,7 +17,7 @@ import {
   SkeletonList,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, Panel, pageGutter } from '@/components/Page'
+import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { WorkspaceSidebar } from '@/components/WorkspaceSidebar'
 import { ChatComposer } from '@/components/ChatComposer'
 import { DeliveryEvidence, type EvidenceContext } from '@/components/DeliveryEvidence'
@@ -235,7 +235,7 @@ function MessagesView({ board }: { board: AsyncState<BoardResponse> }) {
       scroll={false}
       className="@container"
     >
-      <div className={cn('flex h-full min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain py-4 sm:py-5 @3xl:grid @3xl:grid-cols-[248px_minmax(0,1fr)] @3xl:gap-4 @3xl:overflow-hidden', pageGutter)}>
+      <div className={cn('flex h-full min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain @3xl:grid @3xl:grid-cols-[248px_minmax(0,1fr)] @3xl:gap-4 @3xl:overflow-hidden', pageBodyPad, pageGutter)}>
         <WorkspaceSidebar
           label="参与者与积压"
           summary={participants.error || communication.error ? '读取失败' : `${people.length} 位参与者`}
@@ -335,7 +335,7 @@ function MessagesView({ board }: { board: AsyncState<BoardResponse> }) {
                     <Terminal className="h-3.5 w-3.5" />
                     实例原始观察
                   </Button>
-                  <p className="px-2 pt-1 text-[10.5px] leading-4 text-ink-3">
+                  <p className="px-2 pt-1 text-[11px] leading-4 text-ink-3">
                     查看系统记录的投递情况。已读状态以回执为准。
                   </p>
                 </PopoverContent>
@@ -538,7 +538,7 @@ function DeliveryHelp() {
 
 function DayDivider({ day }: { day: string }) {
   return (
-    <div className="my-3 flex items-center gap-2 text-[10px] text-ink-3">
+    <div className="my-3 flex items-center gap-2 text-[11px] text-ink-3">
       <span className="h-px flex-1 bg-hairline" />
       <span className="rounded-full bg-surface-2/60 px-2 py-0.5 font-mono zrcin-nums">{day}</span>
       <span className="h-px flex-1 bg-hairline" />
@@ -556,7 +556,7 @@ function InstructionNoticeLine({ entry }: { entry: Extract<TimelineEntry, { kind
       <div
         data-instruction-notice
         title="操作员指令变更记录；正文见侧栏「操作员指令」"
-        className="flex max-w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-full border border-hairline bg-surface-2/40 px-3 py-1 text-[10.5px] leading-4 text-ink-3"
+        className="flex max-w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-full border border-hairline bg-surface-2/40 px-3 py-1 text-[11px] leading-4 text-ink-3"
       >
         <FileText className="h-3 w-3 shrink-0" />
         <span className="text-ink-2">
@@ -614,7 +614,7 @@ function ChatMessage({
     >
       <SenderAvatar role={role} className="mt-5" />
       <div className={cn('flex min-w-0 max-w-[min(78%,44rem)] flex-col', outgoing ? 'items-end' : 'items-start')}>
-        <div className={cn('mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] leading-4 text-ink-3')}>
+        <div className={cn('mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-ink-3')}>
           {live && (
             <span
               aria-hidden="true"
@@ -626,7 +626,7 @@ function ChatMessage({
           <span aria-hidden="true" className="shrink-0 text-ink-3/60">→</span>
           <span className={cn('min-w-0 max-w-[10rem] truncate', outgoing ? 'text-ink-3' : 'text-ink-2')} title={recipient}>{recipient}</span>
           {message.kind && (
-            <span className="shrink-0 rounded border border-hairline px-1 text-[10px] leading-4">
+            <span className="shrink-0 rounded border border-hairline px-1 text-[11px] leading-4">
               {message.kind === 'fact_notice' ? '共享发现' : messageKindLabel(message.kind)}
             </span>
           )}
@@ -653,7 +653,7 @@ function ChatMessage({
           {message.text || '（无正文）'}
         </div>
         {hasDetails && (
-          <div className={cn('mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] leading-4 text-ink-3', outgoing && 'justify-end')}>
+          <div className={cn('mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-ink-3', outgoing && 'justify-end')}>
             <span className="font-mono" title="项目消息编号">{message.id}</span>
             {(message.redeliveries ?? 0) > 0 && (
               <Badge size="sm" variant="warning" title={`重试已重新注入这条未确认消息 ${message.redeliveries} 次`}>
@@ -712,7 +712,7 @@ function MechanicalNotice({
       title={`消息 ${message.id} · ${deliveryLabel(message.status)}`}
       className="my-1.5 rounded-lg border border-hairline bg-surface-2/25 px-3 py-2"
     >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] leading-4 text-ink-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-ink-3">
         {live && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success" />}
         <span className="font-medium text-ink-2">机械通知</span>
         <Badge size="sm" variant="outline" className="font-mono" title="机械发送者身份：没有模型会话，也不代表授权">ledger</Badge>
@@ -730,7 +730,7 @@ function MechanicalNotice({
       </div>
       <p className="zrcin-break mt-1 whitespace-pre-wrap text-[11.5px] leading-relaxed text-ink-3">{message.text}</p>
       {notice && (
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] leading-4 text-ink-3">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-ink-3">
           <span>事实 <span className="font-mono text-ink-2">{notice.factId}</span></span>
           <span aria-hidden="true" className="text-ink-3/50">·</span>
           <span>记录版本 <span className="font-mono">v{notice.version}</span></span>
@@ -779,7 +779,7 @@ function AlignedFooter({
   if (loading && total === 0) return <div className="mt-2"><SkeletonList count={1} /></div>
   if (unaligned.length === 0) {
     return (
-      <p className="mt-2 text-center text-[10px] text-ink-3" role="status">
+      <p className="mt-2 text-center text-[11px] text-ink-3" role="status">
         原始观察 {total} 条 · 与当前账本匹配 {matched} 条
       </p>
     )
@@ -802,14 +802,14 @@ function AlignedFooter({
       </button>
       {open && (
         <div className="px-2.5 pb-2.5">
-          <p className="mb-1.5 text-[10.5px] leading-4 text-ink-3">
+          <p className="mb-1.5 text-[11px] leading-4 text-ink-3">
             这些 IOA 观察未能与当前列表中的账本消息匹配。它们可能是宿主内部事件，也可能对应列表范围之外的消息。
             {unaligned.length > shown.length && ` 只列最近 ${shown.length} 条。`}
           </p>
           <ul role="list" aria-label="未匹配当前账本的原始观察" className="space-y-1.5">
             {shown.map(({ record, reason }) => (
               <li key={nativeRecordKey(record)}>
-                <p className="mb-0.5 text-[10px] leading-4 text-ink-3/80">{UNALIGNED_REASON[reason] ?? reason}</p>
+                <p className="mb-0.5 text-[11px] leading-4 text-ink-3/80">{UNALIGNED_REASON[reason] ?? reason}</p>
                 <NativeMessage rec={record} maps={maps} defer={false} fresh={fresh.has(nativeRecordKey(record))} />
               </li>
             ))}

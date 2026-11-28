@@ -240,7 +240,7 @@ export function Projects({
         </>
       }
     >
-      <div className="mx-auto max-w-[1440px] space-y-5 sm:space-y-7">
+      <div className="mx-auto max-w-[1440px] space-y-5">
         <span role="status" aria-live="polite" className="sr-only">
           {loading ? '读取项目中' : refreshing ? '刷新项目中' : query ? `找到 ${fmtInt(visibleProjects.length)} 个项目` : `共 ${fmtInt(projects.length)} 个项目`}
         </span>
@@ -262,7 +262,7 @@ export function Projects({
         <section aria-labelledby="project-list-heading" aria-busy={loading || refreshing}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex min-h-6 items-baseline gap-2.5">
-              <h2 id="project-list-heading" className="text-h3 font-semibold text-ink">项目列表</h2>
+              <h2 id="project-list-heading" className="text-h4 font-semibold text-ink">项目列表</h2>
               {(loading || refreshing) ? <span className="text-caption text-ink-2">{refreshing ? '刷新中…' : '读取中…'}</span> : query && projects.length > 0 && (
                 <span className="zrcin-nums text-caption text-ink-2">{fmtInt(visibleProjects.length)} / {fmtInt(projects.length)}</span>
               )}

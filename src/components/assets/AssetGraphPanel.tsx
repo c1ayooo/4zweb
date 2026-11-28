@@ -472,7 +472,7 @@ function AssetInstructionList({ rows, loading, error }: { rows: Instruction[]; l
       <ul role="list" className="space-y-1.5">
         {rows.map((row) => (
           <li key={row.id} className="rounded-md border border-hairline bg-surface-2/40 px-2 py-1.5">
-            <div className="flex items-center gap-1.5 text-[10.5px] text-ink-3">
+            <div className="flex items-center gap-1.5 text-[11px] text-ink-3">
               <Badge size="sm" variant={row.state === 'revoked' ? 'muted' : 'success'}>
                 {row.state === 'revoked' ? '已撤销' : '生效中'}
               </Badge>
@@ -586,7 +586,7 @@ function AssetHoverCard({
       </div>
       <p className="zrcin-break font-mono text-[12px] leading-4 text-ink">{node.label}</p>
       {asset?.sub && asset.sub !== asset.label && (
-        <p className="zrcin-break font-mono text-[10.5px] leading-4 text-ink-3">{asset.sub}</p>
+        <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-3">{asset.sub}</p>
       )}
     </div>
   )

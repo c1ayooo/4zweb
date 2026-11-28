@@ -6,7 +6,7 @@ import {
   Badge, Button, Callout, EmptyState, Input, ScrollArea, Skeleton, SkeletonList,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StatusIndicator,
 } from '@cyber/ui'
-import { Page, Panel, pageGutter } from '@/components/Page'
+import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { WorkspaceSidebar } from '@/components/WorkspaceSidebar'
 import { RunEvidenceView } from '@/components/RunEvidenceView'
 import { RunReview } from '@/components/RunReview'
@@ -347,7 +347,7 @@ export function Runs({
     // The header carries no refresh: the page polls every 4s and the list has
     // its own compact refresh for "I do not want to wait".
     <Page title="运行" subtitle="按执行者或角色查看运行历史与事件。" className="@container" scroll={false}>
-      <div className={cn('flex h-full min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain py-4 sm:py-5 @3xl:grid @3xl:grid-cols-[minmax(240px,29%)_minmax(0,1fr)] @3xl:gap-4 @3xl:overflow-hidden', pageGutter)}>
+      <div className={cn('flex h-full min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain @3xl:grid @3xl:grid-cols-[minmax(240px,29%)_minmax(0,1fr)] @3xl:gap-4 @3xl:overflow-hidden', pageBodyPad, pageGutter)}>
         {/* Left: who ran. Scan-first, weaker than the detail. */}
         <WorkspaceSidebar
           label="运行列表"

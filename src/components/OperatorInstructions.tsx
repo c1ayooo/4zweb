@@ -83,7 +83,7 @@ export function OperatorInstructionsCard() {
         }
         bodyClassName="p-3"
       >
-        <p className="text-[10.5px] leading-4 text-ink-3">{INSTRUCTION_GUIDANCE}</p>
+        <p className="text-[11px] leading-4 text-ink-3">{INSTRUCTION_GUIDANCE}</p>
         {active.error && (
           <p role="alert" className="mt-2 text-[11px] leading-4 text-destructive">
             读指令失败：{active.error}
@@ -97,7 +97,7 @@ export function OperatorInstructionsCard() {
           <ul role="list" aria-label="生效中的操作员指令" className="mt-2 space-y-1.5">
             {rows.slice(0, 3).map((row) => (
               <li key={row.id} className="rounded-md border border-hairline bg-surface-2/40 px-2 py-1.5">
-                <div className="flex items-center gap-1.5 text-[10.5px] text-ink-3">
+                <div className="flex items-center gap-1.5 text-[11px] text-ink-3">
                   <Badge size="sm" variant={row.state === 'revoked' ? 'muted' : 'success'}>
                     {instructionStateLabel(row.state)}
                   </Badge>
@@ -110,7 +110,7 @@ export function OperatorInstructionsCard() {
               </li>
             ))}
             {rows.length > 3 && (
-              <li className="text-[10.5px] text-ink-3">另有 {rows.length - 3} 条，打开「管理」查看。</li>
+              <li className="text-[11px] text-ink-3">另有 {rows.length - 3} 条，打开「管理」查看。</li>
             )}
           </ul>
         )}
@@ -264,7 +264,7 @@ function OperatorInstructionsDialog({ onClose, onChanged }: { onClose: () => voi
               {busy && <Spinner size="sm" className="text-primary-foreground" />}
               {busy ? '保存中…' : '保存并持续生效'}
             </Button>
-            <span className="zrcin-nums ml-auto font-mono text-[10.5px] text-ink-3">
+            <span className="zrcin-nums ml-auto font-mono text-[11px] text-ink-3">
               {text.trim().length}/{MAX_INSTRUCTION_RUNES}
             </span>
           </div>
@@ -348,7 +348,7 @@ function InstructionRow({
 
   return (
     <li data-instruction={instruction.id} className="rounded-lg border border-hairline p-2.5">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-ink-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-3">
         <Badge size="sm" variant={instruction.state === 'revoked' ? 'muted' : 'success'}>
           {instructionStateLabel(instruction.state)}
         </Badge>
@@ -391,7 +391,7 @@ function InstructionRow({
               </details>
             ))}
           {!history.loading && !history.error && instructionRevisions(history.data).length === 0 && (
-            <p className="text-[11px] text-ink-3">还没有历史版本。</p>
+            <p className="text-[12px] leading-5 text-ink-3">还没有历史版本。</p>
           )}
         </div>
       )}

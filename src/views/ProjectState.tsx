@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { Badge, Button, Callout, Chip, EmptyState, ListRow, Meter, SkeletonCard, Spinner, StatTile, StatusIndicator, Textarea } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, pageGutter } from '@/components/Page'
+import { Page, pageBodyPad, pageGutter } from '@/components/Page'
 import { WorkspaceSidebar } from '@/components/WorkspaceSidebar'
 import { RetryIntentDialog } from '@/components/RetryIntentDialog'
 import { StopIntentButton } from '@/components/StopIntentButton'
@@ -209,7 +209,7 @@ function ProjectStateView({
       scroll={false}
       className="@container"
     >
-      <div className={cn('flex h-full min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain py-4 sm:py-5 @3xl:overflow-hidden', pageGutter)}>
+      <div className={cn('flex h-full min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain @3xl:overflow-hidden', pageBodyPad, pageGutter)}>
         {error && (
           <Callout tone="destructive" className="shrink-0" icon={<CircleAlert className="h-4 w-4" />}>
             <div className="flex flex-wrap items-center gap-2">

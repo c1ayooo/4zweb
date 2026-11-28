@@ -36,7 +36,7 @@ export function DeliveryEvidence({ message, records, maps, fresh }: { message: M
           aria-expanded={open}
           onClick={() => setOpen((current) => !current)}
           title="账本消息与 IOA 原始观察按消息编号对齐；展开看线上实际收到的字节"
-          className="flex w-full items-center gap-1.5 rounded-md border border-hairline bg-surface-2/25 px-2 py-1 text-left text-[10.5px] leading-4 text-ink-3 transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="flex w-full items-center gap-1.5 rounded-md border border-hairline bg-surface-2/25 px-2 py-1 text-left text-[11px] leading-4 text-ink-3 transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           <Link2 className="h-3 w-3 shrink-0" />
           <span className="shrink-0 font-medium text-ink-2">原始投递</span>
@@ -44,7 +44,7 @@ export function DeliveryEvidence({ message, records, maps, fresh }: { message: M
           <span className="ml-auto shrink-0 text-primary">{open ? '收起' : '展开'}</span>
         </button>
       ) : (
-        <p className="flex items-center gap-1.5 rounded-md border border-dashed border-hairline px-2 py-1 text-[10.5px] leading-4 text-ink-3">
+        <p className="flex items-center gap-1.5 rounded-md border border-dashed border-hairline px-2 py-1 text-[11px] leading-4 text-ink-3">
           <Link2 className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span className="shrink-0 font-medium text-ink-2">原始投递</span>
           <span className="min-w-0 truncate">{label}</span>
@@ -55,7 +55,7 @@ export function DeliveryEvidence({ message, records, maps, fresh }: { message: M
           {records.map((record) => (
             <ObservedDelivery key={rawRecordKey(record)} record={record} maps={maps} fresh={fresh} />
           ))}
-          <p className="text-[10px] leading-4 text-ink-3/80">
+          <p className="text-[11px] leading-4 text-ink-3/80">
             账本消息 <span className="font-mono">{message.id}</span> · 投递路径{' '}
             {message.delivery_path === 'ioa' ? '运行中注入' : (message.delivery_path ?? '未记录')} · 观察到投递不代表对方已读
           </p>
@@ -72,7 +72,7 @@ export function ObservedDelivery({ record, maps, fresh }: { record: IOARecord; m
   const header = view.header
   const live = record.envelope?.status === 'sending' || (fresh.has(rawRecordKey(record)) && Boolean(record.envelope?.interrupt))
   return (
-    <div className="rounded-md border border-hairline bg-card/40 px-2 py-1.5 text-[10.5px] leading-4">
+    <div className="rounded-md border border-hairline bg-card/40 px-2 py-1.5 text-[11px] leading-4">
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-ink-3">
         {live && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success" />}
         {record.envelope?.interrupt && <Badge size="sm" variant="warning" title="要求中断对方当前模型请求后立即投递">中断式投递</Badge>}

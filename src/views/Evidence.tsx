@@ -66,7 +66,7 @@ export function EvidenceView() {
           </div>
         )}
 
-        {!list.loading && items.length === 0 && (
+        {!list.loading && !list.error && items.length === 0 && (
           <EmptyState
             icon={Eye}
             title="还没有证据"

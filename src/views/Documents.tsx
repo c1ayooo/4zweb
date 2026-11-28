@@ -152,7 +152,7 @@ function DocumentCard({
             href="?view=overview"
             className="ml-1 text-ink-2 underline decoration-hairline underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            去概览看
+            去态势页看
           </a>
         </p>
       )}
@@ -216,7 +216,7 @@ function DocumentCard({
             </details>
           ))}
           {!history.loading && !history.error && (history.data?.revisions ?? []).length === 0 && (
-            <p className="text-[11px] text-ink-3">还没有历史版本。</p>
+            <p className="text-[12px] leading-5 text-ink-3">还没有历史版本。</p>
           )}
         </div>
       )}

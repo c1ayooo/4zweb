@@ -210,7 +210,7 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
         </Button>
       }
     >
-      <div className="mx-auto max-w-[1200px] space-y-5 pb-6">
+      <div className="mx-auto max-w-[1440px] space-y-5 pb-6">
         <Panel
           title={
             <span className="flex items-center gap-2">
@@ -257,7 +257,7 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
                   没有找到授权请求 <span className="font-mono">{focusedID}</span>：可能已处理、已撤销，或属于别的项目。
                 </p>
                 <Button size="xs" variant="outline" onClick={goInbox}>
-                  回到概览收件箱
+                  回到态势页收件箱
                 </Button>
               </div>
             ) : (
@@ -267,11 +267,11 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
                     {focusedRequest.action || '目标未达成，没有在办意图'}
                   </span>
                   {focusedRequest.generic && (
-                    <span className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-ink-3">通用请求</span>
+                    <span className="rounded border border-hairline px-1.5 py-0.5 text-[11px] text-ink-3">通用请求</span>
                   )}
                   <StatusIndicator compact status="warning" label={focusedOverlap?.statusLabel ?? '状态未记录'} />
                   {focusedOverlap?.bodyState && !focusedOverlap.contradicts && (
-                    <span className="text-[10px] text-ink-3">正文自带 {focusedOverlap.bodyState}</span>
+                    <span className="text-[11px] text-ink-3">正文自带 {focusedOverlap.bodyState}</span>
                   )}
                 </div>
                 {/* Two rows from the ledger disagree with themselves; showing one
@@ -299,10 +299,10 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
                   {focusedRequest.detail_requested && <span>已请求明细</span>}
                 </div>
                 <p className="text-[11.5px] leading-relaxed text-ink-3">
-                  授权本身由你在这里决定，不在这页直接放行：去概览收件箱可以「让指挥官列明细」或「标记已处理」，处理结果会回到同一条记录。
+                  授权本身由你在这里决定，不在这页直接放行：去态势页收件箱可以「让指挥官列明细」或「标记已处理」，处理结果会回到同一条记录。
                 </p>
                 <Button size="xs" variant="outline" onClick={goInbox}>
-                  去概览收件箱处理
+                  去态势页收件箱处理
                 </Button>
               </div>
             )}

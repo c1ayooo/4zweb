@@ -7,7 +7,7 @@
 //   1. the library is generic — no target, host, IP, URL, credential or tool;
 //   2. picking a preset only fills the drafts (it never submits, and the
 //      operator keeps editing the text);
-//   3. the goal can be edited from inside the project, not only from 概览: the
+//   3. the goal can be edited from inside the project, not only from 态势: the
 //      graph page's 终点 card opens the same editor and refreshes afterwards.
 import { after, afterEach, before, test } from 'node:test'
 import assert from 'node:assert/strict'

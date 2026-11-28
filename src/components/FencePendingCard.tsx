@@ -111,7 +111,7 @@ export function FencePendingList({
 
   return (
     <Panel title={`待审资产（${visible.length}）`} bodyClassName="p-3" data-testid="fence-pending-card">
-      {loading && <p className="text-[10.5px] leading-4 text-ink-3">读取待审队列…</p>}
+      {loading && <p className="text-[11px] leading-4 text-ink-3">读取待审队列…</p>}
       {error && (
         <p role="alert" className="mt-1 flex flex-wrap items-center gap-2 text-[11px] leading-4 text-destructive">
           <span className="min-w-0 break-all">读取失败：{error}</span>
@@ -143,7 +143,7 @@ export function FencePendingList({
                 </span>
               </div>
               {row.provenance && (
-                <div className="mt-1 space-y-0.5 text-[10.5px] leading-4 text-ink-3">
+                <div className="mt-1 space-y-0.5 text-[11px] leading-4 text-ink-3">
                   {row.provenance.intent_title && (
                     <p className="zrcin-break">
                       来自{' '}

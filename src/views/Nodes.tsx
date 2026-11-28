@@ -234,13 +234,22 @@ export function Nodes() {
             <Callout tone="warning">节点发现暂不可用，已保留上次列表：{list.data.discovery_error}</Callout>
           )}
 
+          {list.error && (
+            <Callout tone="destructive">
+              {list.error}
+              <Button size="xs" variant="outline" className="ml-2" onClick={list.reload}>
+                重试
+              </Button>
+            </Callout>
+          )}
+
           {list.loading && (
             <Panel bodyClassName="p-4">
               <SkeletonList count={3} />
             </Panel>
           )}
 
-          {!list.loading && nodes.length === 0 && (
+          {!list.loading && !list.error && nodes.length === 0 && (
             <Panel bodyClassName="p-0">
               <EmptyState
                 icon={SquareTerminal}

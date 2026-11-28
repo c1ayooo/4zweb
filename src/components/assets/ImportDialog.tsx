@@ -171,7 +171,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
                   <span className="zrcin-nums ml-auto font-mono text-[11px] text-ink-2">{preview.in_fence}</span>
                 </div>
                 {groups.inFence.length > 0 && (
-                  <p className="zrcin-break mt-1 font-mono text-[10.5px] leading-4 text-ink-3">
+                  <p className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">
                     {groups.inFence.slice(0, 8).map((item) => item.host).join(' · ')}
                     {groups.inFence.length > 8 ? ` · 另有 ${groups.inFence.length - 8} 个` : ''}
                   </p>
@@ -211,7 +211,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
                             aria-label={`加入围栏 ${item.host}`}
                           />
                           <span className="zrcin-break min-w-0 flex-1 font-mono text-[11.5px] text-ink">{item.host}</span>
-                          <span className="zrcin-nums shrink-0 font-mono text-[10.5px] text-ink-3">
+                          <span className="zrcin-nums shrink-0 font-mono text-[11px] text-ink-3">
                             {item.ports ? `${item.ports} 端口` : ''}
                             {item.ports && item.requests ? ' · ' : ''}
                             {item.requests ? `${item.requests} 请求` : ''}

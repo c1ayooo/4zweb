@@ -157,7 +157,7 @@ export function TokenSpendPanel({
           </p>
         )}
         {!breakdown && !loading && (
-          <p className="mt-1.5 text-[11px] leading-relaxed text-ink-3">
+          <p className="mt-1.5 text-[12px] leading-5 text-ink-3">
             还没有读到 Token 分账；不估算、不补零。
           </p>
         )}
@@ -167,7 +167,7 @@ export function TokenSpendPanel({
       <section className="min-w-0 md:col-span-4" aria-label="近 24 小时 token 节奏">
         <div className="flex items-baseline gap-2">
           <span className="zrcin-eyebrow">近 24 小时 · 运行账本</span>
-          <span className="ml-auto shrink-0 text-[10px] text-ink-3">不含裁判</span>
+          <span className="ml-auto shrink-0 text-[11px] text-ink-3">不含裁判</span>
         </div>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="font-mono text-[16px] font-semibold zrcin-nums text-ink">{series.totalText}</span>
@@ -219,7 +219,7 @@ export function TokenSpendPanel({
             )
           })}
         </div>
-        <div className="mt-1 flex justify-between text-[10px] text-ink-3">
+        <div className="mt-1 flex justify-between text-[11px] text-ink-3">
           <span>24h 前</span>
           <span>12h 前</span>
           <span>现在</span>

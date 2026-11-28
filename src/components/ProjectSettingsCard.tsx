@@ -177,7 +177,7 @@ export function ProjectSettingsCard({ project, defaults, onSaved, onDirty }: {
         )}
         <div className="border-t border-hairline px-3 py-2 text-[11px] leading-relaxed text-ink-3">
           {!reviewsInForce
-            ? '关闭后：意图结束不再排队复核，未复核事实按原文可见（状态仍记为 unverified）。准入仍有限制：事实类型必须可复核（note 等不可作前提），withdrawn / rejected 不可用；从未登记原始证据只作标注、不拦派发；已登记的原件若缺失或摘要不符，会阻止派发并在概览告警。'
+            ? '关闭后：意图结束不再排队复核，未复核事实按原文可见（状态仍记为 unverified）。准入仍有限制：事实类型必须可复核（note 等不可作前提），withdrawn / rejected 不可用；从未登记原始证据只作标注、不拦派发；已登记的原件若缺失或摘要不符，会阻止派发并在态势页告警。'
             : '开启时：每个意图结束后，新的 vuln/cred 结论先由独立复核者重跑；通过后才 done，未通过进入 review_failed。host/service 等只在下游把事实当必要前提时按需复核。'}
         </div>
         {(reviewNote || reviewError) && (

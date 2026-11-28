@@ -66,7 +66,7 @@ export function documentSaveError(error: unknown): string {
       return '文档已被改过：刷新看当前版再改，别覆盖刚保存的内容。'
     }
     if (error.code === 'document_no_open_goal') {
-      return '现在没有未收口的目标：先在概览追加或恢复目标，再来改目标文档。'
+      return '现在没有未收口的目标：先在态势页追加或恢复目标，再来改目标文档。'
     }
     if (error.status === 403) return '只有操作员能改这三份文档。'
     if (error.code === 'document_invalid') return error.message

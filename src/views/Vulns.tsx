@@ -578,12 +578,12 @@ export function Vulns({
         bodyClassName="p-0"
       >
         {list.loading && (
-          <div className="p-4">
+          <div className="p-4" aria-busy="true">
             <SkeletonList count={6} />
           </div>
         )}
 
-        {!list.loading && rows.length === 0 && (
+        {!list.loading && !list.error && rows.length === 0 && (
           <EmptyState
             icon={Bug}
             title={
