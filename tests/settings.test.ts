@@ -106,7 +106,7 @@ test('save outcome distinguishes online apply, restart and plain save', () => {
   const saved = settingsApplyNotice({ applied: 'saved', restart_reason: '本机没有运行中的宿主' })
   assert.equal(saved?.tone, 'info')
   assert.match(saved?.text ?? '', /本机没有运行中的宿主/)
-  // A product-only PUT must carry the model half or the server would clear it.
+  // Every save carries the model half, so a product-only PUT has one shape with the rest.
   assert.deepEqual(
     settingsModelPayload({ base_url: 'http://gw/v1', model: 'm', provider: 'openai', context_window: 0, max_tokens: 4096 }),
     { base_url: 'http://gw/v1', model: 'm', provider: 'openai', context_window: 0, max_tokens: 4096 },

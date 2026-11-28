@@ -87,7 +87,7 @@ test('an explicit value is shown in MiB and on the wire in bytes', async () => {
   await clickSave()
   assert.equal(calls.length, 1)
   assert.equal(calls[0].traffic_body_retention_bytes, 8192 * 1024 * 1024)
-  // The PUT applies the whole settings view, so the model half must ride along.
+  // Every save carries the model half, so the PUT has one shape with the rest.
   assert.equal(calls[0].base_url, 'http://gw/v1')
   assert.equal(calls[0].model, 'm')
   const after = JSON.stringify(renderer!.toJSON())

@@ -380,8 +380,8 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
       }
       if (clear) write.clear_api_key = true
       else if (draft.api_key.trim()) write.api_key = draft.api_key.trim()
-      // A PUT applies the whole settings view, so the model half rides along
-      // (same discipline as the proxy and capture cards).
+      // The model half rides along so this PUT has the same shape as every
+      // other save (the server would keep those fields if they were left out).
       const next = await api.saveSettings({ ...settingsModelPayload(settings.data), jev_write: write })
       settings.setData(next)
       baseline.current = { base_url: next.jev?.base_url || '', model: next.jev?.model || '' }

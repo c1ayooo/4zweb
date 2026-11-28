@@ -233,9 +233,10 @@ export function parseMCPServersDraft(text: string): MCPServersParse {
   return { value: out, warnings }
 }
 
-/** The model half of a PUT /api/settings body. A product-only save must carry
- *  it: the server applies the whole request view, so omitting the model fields
- *  would clear the gateway connection. */
+/** The model half of a PUT /api/settings body. The server keeps the model
+ *  fields a request leaves out (and rejects null), so a product-only save no
+ *  longer needs them; every card still sends them so that all saves have one
+ *  shape. */
 export function settingsModelPayload(
   view: Pick<SettingsView, 'base_url' | 'model' | 'provider' | 'context_window' | 'max_tokens'>,
 ): Pick<SettingsView, 'base_url' | 'model' | 'provider' | 'context_window' | 'max_tokens'> {

@@ -413,8 +413,8 @@ export function ExtensionsPanel({ settings }: { settings: AsyncState<SettingsVie
   }
   lock.current=true;setBusy(true);setError('');setApply(null)
   try{
-   // A PUT applies the whole request view, so the model half must ride along:
-   // sending only the product fields would clear the gateway connection.
+   // The model half rides along so this PUT has the same shape as every other
+   // save (the server would keep those fields if they were left out).
    const body: Partial<SettingsView> = { ...settingsModelPayload(data), mcp_servers: parsed.value }
    if(searchKey.trim()) body.search_tavily_key = searchKey.trim()
    if(clearKey) body.clear_search_key = true
@@ -585,8 +585,8 @@ export function TrafficRetentionPanel({ settings }: { settings: AsyncState<Setti
   }
   lock.current=true;setBusy(true);setError('');setFieldError('');setApply(null)
   try{
-   // A PUT applies the whole settings view, so the model half rides along; only
-   // this one traffic field is added on top of it.
+   // The model half rides along (same shape as every save); only this one
+   // traffic field is added on top of it.
    const next = await api.saveSettings({
     ...settingsModelPayload(data),
     traffic_body_retention_bytes: retentionBytesFromDraft(draft),

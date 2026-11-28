@@ -93,7 +93,7 @@ test('typing a key rotates it; routing values ride along; the model half rides t
   assert.equal(calls[0].jev_write.base_url, 'https://relay.example/v1')
   assert.equal(calls[0].jev_write.model, 'judge-1')
   assert.equal(calls[0].jev_write.clear_api_key, undefined)
-  // The PUT applies the whole settings view, so the model half rides along.
+  // Every save carries the model half, so the PUT has one shape with the rest.
   assert.equal(calls[0].base_url, 'http://gw/v1')
   // The refreshed projection replaces the drafts and clears the key field.
   assert.equal(input('JEV API Key').props.value, '')

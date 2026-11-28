@@ -78,9 +78,9 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
     if (problem) { setError(problem); return }
     lock.current = true; setBusy(true); setError(''); setApply(null)
     try {
-      // A PUT applies the whole settings view, so the model half rides along
-      // (same discipline as the capture card); the egress proxy is the one
-      // added field. It never echoes back — the refreshed projection decides.
+      // The model half rides along (same shape as every save); the egress
+      // proxy is the one added field. It never echoes back — the refreshed
+      // projection decides.
       const next = await api.saveSettings({
         ...settingsModelPayload(settings.data),
         node_proxy_write: { proxy: draft.trim() },

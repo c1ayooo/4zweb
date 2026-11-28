@@ -43,9 +43,9 @@ function draftProblem(draft: CaptureDraft): string {
  * issues certificates. The card keeps the honest read answers ("will HTTPS
  * appear in plaintext?", "which certificate is the browser asking about?") and
  * adds the write path with the same closed key set the scan's strict decoder
- * accepts. Saving rides PUT /api/settings with the model half (a product-only
- * save would clear the gateway), and the section is read at scan start, so the
- * response's restart notice is part of the contract, not an error.
+ * accepts. Saving rides PUT /api/settings with the model half (one shape for
+ * every save), and the section is read at scan start, so the response's
+ * restart notice is part of the contract, not an error.
  */
 export function TrafficCaptureCard({ capture, settings }: {
   capture?: TrafficCaptureSummary
@@ -102,9 +102,9 @@ function CaptureEditor({ capture, settings }: {
     if (lock.current || !settings.data) return
     lock.current = true; setBusy(true); setError(''); setApply(null)
     try {
-      // A PUT applies the whole settings view, so the model half rides along;
-      // the capture section is the one added field. It never echoes back —
-      // the refreshed projection is the source of truth.
+      // The model half rides along (same shape as every save); the capture
+      // section is the one added field. It never echoes back — the refreshed
+      // projection is the source of truth.
       const next = await api.saveSettings({
         ...settingsModelPayload(settings.data),
         traffic_capture_write: {
