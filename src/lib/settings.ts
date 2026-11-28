@@ -233,22 +233,6 @@ export function parseMCPServersDraft(text: string): MCPServersParse {
   return { value: out, warnings }
 }
 
-/** The model half of a PUT /api/settings body. The server keeps the model
- *  fields a request leaves out (and rejects null), so a product-only save no
- *  longer needs them; every card still sends them so that all saves have one
- *  shape. */
-export function settingsModelPayload(
-  view: Pick<SettingsView, 'base_url' | 'model' | 'provider' | 'context_window' | 'max_tokens'>,
-): Pick<SettingsView, 'base_url' | 'model' | 'provider' | 'context_window' | 'max_tokens'> {
-  return {
-    base_url: view.base_url,
-    model: view.model,
-    provider: view.provider || '',
-    context_window: view.context_window || 0,
-    max_tokens: view.max_tokens || 0,
-  }
-}
-
 /**
  * The save outcome notice. "online" means the running host accepted the change
  * without a restart; "restart" means it is restarting for it; "saved" without a

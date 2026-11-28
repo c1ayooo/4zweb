@@ -3,7 +3,7 @@ import { KeyRound, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
 import { Badge, Button, Callout, Field, Input, useConfirm } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
-import { settingsApplyNotice, settingsModelPayload } from '@/lib/settings'
+import { settingsApplyNotice } from '@/lib/settings'
 import type { AsyncState } from '@/lib/hooks'
 import type { SettingsView, TrafficCaptureSummary } from '@/lib/types'
 
@@ -102,11 +102,10 @@ function CaptureEditor({ capture, settings }: {
     if (lock.current || !settings.data) return
     lock.current = true; setBusy(true); setError(''); setApply(null)
     try {
-      // The model half rides along (same shape as every save); the capture
-      // section is the one added field. It never echoes back — the refreshed
-      // projection is the source of truth.
+      // Only the capture section is sent; the server keeps the model fields a
+      // request leaves out. It never echoes back — the refreshed projection is
+      // the source of truth.
       const next = await api.saveSettings({
-        ...settingsModelPayload(settings.data),
         traffic_capture_write: {
           capture_mode: draft.mode,
           decrypt_https: draft.decrypt,

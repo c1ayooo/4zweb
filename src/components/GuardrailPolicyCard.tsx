@@ -3,7 +3,7 @@ import { KeyRound, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
 import { Badge, Button, Callout, Field, Input } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
-import { settingsApplyNotice, settingsModelPayload } from '@/lib/settings'
+import { settingsApplyNotice } from '@/lib/settings'
 import type { AsyncState } from '@/lib/hooks'
 import {
   guardrailAllowPrefixesExplainText,
@@ -202,8 +202,9 @@ function DecisionEditor({ guardrail, settings }: { guardrail: SettingsGuardrailS
         model: draft.llm_model.trim(),
       }
       if (draft.llm_api_key.trim()) llm.api_key = draft.llm_api_key.trim()
+      // Only the decision section is sent; the server keeps the model fields
+      // a request leaves out.
       const next = await api.saveSettings({
-        ...settingsModelPayload(settings.data),
         guardrail_decision_write: {
           provider: draft.provider, mode: draft.mode,
           ...(draft.on_error ? { on_error: draft.on_error } : {}),
@@ -380,9 +381,9 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
       }
       if (clear) write.clear_api_key = true
       else if (draft.api_key.trim()) write.api_key = draft.api_key.trim()
-      // The model half rides along so this PUT has the same shape as every
-      // other save (the server would keep those fields if they were left out).
-      const next = await api.saveSettings({ ...settingsModelPayload(settings.data), jev_write: write })
+      // Only the jev section is sent; the server keeps the model fields a
+      // request leaves out.
+      const next = await api.saveSettings({ jev_write: write })
       settings.setData(next)
       baseline.current = { base_url: next.jev?.base_url || '', model: next.jev?.model || '' }
       setDraft({ base_url: baseline.current.base_url, model: baseline.current.model, api_key: '' })

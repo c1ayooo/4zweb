@@ -21,7 +21,6 @@ import {
   retentionStatusText,
   searchKeyStatus,
   settingsApplyNotice,
-  settingsModelPayload,
   TRAFFIC_RETENTION_MAX_MIB,
   TRAFFIC_RETENTION_MIN_MIB,
   type ConnectionNumberField,
@@ -413,9 +412,9 @@ export function ExtensionsPanel({ settings }: { settings: AsyncState<SettingsVie
   }
   lock.current=true;setBusy(true);setError('');setApply(null)
   try{
-   // The model half rides along so this PUT has the same shape as every other
-   // save (the server would keep those fields if they were left out).
-   const body: Partial<SettingsView> = { ...settingsModelPayload(data), mcp_servers: parsed.value }
+   // Only this save's own fields are sent; the server keeps the model fields
+   // a request leaves out.
+   const body: Partial<SettingsView> = { mcp_servers: parsed.value }
    if(searchKey.trim()) body.search_tavily_key = searchKey.trim()
    if(clearKey) body.clear_search_key = true
    const next = await api.saveSettings(body)
@@ -585,10 +584,9 @@ export function TrafficRetentionPanel({ settings }: { settings: AsyncState<Setti
   }
   lock.current=true;setBusy(true);setError('');setFieldError('');setApply(null)
   try{
-   // The model half rides along (same shape as every save); only this one
-   // traffic field is added on top of it.
+   // Only the retention field is sent; the server keeps the model fields a
+   // request leaves out.
    const next = await api.saveSettings({
-    ...settingsModelPayload(data),
     traffic_body_retention_bytes: retentionBytesFromDraft(draft),
    })
    settings.setData(next)

@@ -3,7 +3,7 @@ import { Globe, Network, TriangleAlert } from 'lucide-react'
 import { Badge, Button, Callout, Field, Input } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
-import { settingsApplyNotice, settingsModelPayload } from '@/lib/settings'
+import { settingsApplyNotice } from '@/lib/settings'
 import { useLoad, type AsyncState } from '@/lib/hooks'
 import type { NodeProxyView, SettingsView } from '@/lib/types'
 
@@ -78,11 +78,10 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
     if (problem) { setError(problem); return }
     lock.current = true; setBusy(true); setError(''); setApply(null)
     try {
-      // The model half rides along (same shape as every save); the egress
-      // proxy is the one added field. It never echoes back — the refreshed
-      // projection decides.
+      // Only the egress proxy is sent; the server keeps the model fields a
+      // request leaves out. It never echoes back — the refreshed projection
+      // decides.
       const next = await api.saveSettings({
-        ...settingsModelPayload(settings.data),
         node_proxy_write: { proxy: draft.trim() },
       })
       settings.setData(next)

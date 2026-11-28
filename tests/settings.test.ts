@@ -16,9 +16,8 @@ import {
   retentionStatusText,
   searchKeyStatus,
   settingsApplyNotice,
-  settingsModelPayload,
 } from '../src/lib/settings.ts'
-import type { MCPServerConfig, ProjectInfo, SettingsView } from '../src/lib/types.ts'
+import type { MCPServerConfig, ProjectInfo } from '../src/lib/types.ts'
 
 const project = { id: 'p', max_runs: null, round_timeout: '' } as ProjectInfo
 
@@ -106,11 +105,6 @@ test('save outcome distinguishes online apply, restart and plain save', () => {
   const saved = settingsApplyNotice({ applied: 'saved', restart_reason: '本机没有运行中的宿主' })
   assert.equal(saved?.tone, 'info')
   assert.match(saved?.text ?? '', /本机没有运行中的宿主/)
-  // Every save carries the model half, so a product-only PUT has one shape with the rest.
-  assert.deepEqual(
-    settingsModelPayload({ base_url: 'http://gw/v1', model: 'm', provider: 'openai', context_window: 0, max_tokens: 4096 }),
-    { base_url: 'http://gw/v1', model: 'm', provider: 'openai', context_window: 0, max_tokens: 4096 },
-  )
 })
 
 test('connection probe and search-key status say where the answer came from', () => {
@@ -129,13 +123,6 @@ test('connection probe and search-key status say where the answer came from', ()
   assert.ok(!noKey.includes('不可用'))
   assert.match(searchKeyStatus({ search_has_key: true, search_key_count: 2 }), /已保存 2 个/)
   assert.ok(!searchKeyStatus({ search_has_key: true, search_key_count: 1 }).includes('tvly'))
-})
-
-test('product save keeps the model half of the settings view intact', () => {
-  const view = { base_url: 'http://gw/v1', model: 'm', provider: 'anthropic', context_window: 8000, max_tokens: 1000, api_key_set: true, configured: true, path: 'x' } as SettingsView
-  assert.deepEqual(settingsModelPayload(view), {
-    base_url: 'http://gw/v1', model: 'm', provider: 'anthropic', context_window: 8000, max_tokens: 1000,
-  })
 })
 
 test('traffic retention edits MiB but defaults to 2 GiB and never shows 0', () => {

@@ -114,5 +114,8 @@ test('saving sends the whole decision with the llm subsection; an untouched key 
   assert.equal(write.llm.api_key, 'sk-new')
   assert.equal(write.llm.base_url, 'http://j/v1')
   assert.equal(write.llm.model, 'judge-1')
-  assert.equal(calls[0].base_url, 'http://gw/v1', 'the model half rides along')
+  // The server keeps the model fields a request leaves out: a decision save
+  // carries only guardrail_decision_write, not the page's model snapshot.
+  assert.ok(!('base_url' in calls[0]), 'a decision save must not carry base_url from the page snapshot')
+  assert.ok(!('model' in calls[0]), 'a decision save must not carry model from the page snapshot')
 })

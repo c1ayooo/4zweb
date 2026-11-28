@@ -79,7 +79,7 @@ test('a configured judge shows its status and never the key', async () => {
   assert.equal(input('JEV 模型').props.value, 'judge-1')
 })
 
-test('typing a key rotates it; routing values ride along; the model half rides too', async () => {
+test('typing a key rotates it; routing values ride along', async () => {
   await mount(settingsView())
   const calls: any[] = []
   api.saveSettings = async (body: any) => {
@@ -93,8 +93,10 @@ test('typing a key rotates it; routing values ride along; the model half rides t
   assert.equal(calls[0].jev_write.base_url, 'https://relay.example/v1')
   assert.equal(calls[0].jev_write.model, 'judge-1')
   assert.equal(calls[0].jev_write.clear_api_key, undefined)
-  // Every save carries the model half, so the PUT has one shape with the rest.
-  assert.equal(calls[0].base_url, 'http://gw/v1')
+  // A jev save carries only jev_write: the server keeps the model fields the
+  // request leaves out, so the page's model snapshot must not ride along.
+  assert.ok(!('base_url' in calls[0]), 'a jev save must not carry base_url from the page snapshot')
+  assert.ok(!('model' in calls[0]), 'a jev save must not carry model from the page snapshot')
   // The refreshed projection replaces the drafts and clears the key field.
   assert.equal(input('JEV API Key').props.value, '')
 })

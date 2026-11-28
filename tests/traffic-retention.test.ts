@@ -87,9 +87,11 @@ test('an explicit value is shown in MiB and on the wire in bytes', async () => {
   await clickSave()
   assert.equal(calls.length, 1)
   assert.equal(calls[0].traffic_body_retention_bytes, 8192 * 1024 * 1024)
-  // Every save carries the model half, so the PUT has one shape with the rest.
-  assert.equal(calls[0].base_url, 'http://gw/v1')
-  assert.equal(calls[0].model, 'm')
+  // A product save carries only its own field: the server keeps the model
+  // fields a request leaves out, and resending the page's model snapshot
+  // would silently roll back a model edited elsewhere.
+  assert.ok(!('base_url' in calls[0]), 'a retention save must not carry base_url from the page snapshot')
+  assert.ok(!('model' in calls[0]), 'a retention save must not carry model from the page snapshot')
   const after = JSON.stringify(renderer!.toJSON())
   assert.ok(after.includes('已设置 8,192 MiB（8 GiB）'), after)
   assert.ok(after.includes('重启'), after)
