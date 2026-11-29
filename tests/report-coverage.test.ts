@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   coverageStatusLabel,
   coverageView,
+  parseCoverageText,
   tallyFindingVerifications,
   verificationLabel,
 } from '../src/lib/report-coverage.ts'
@@ -23,9 +24,9 @@ test('verification labels follow the contract enum', () => {
 test('a row without verification is 未记录, not a guessed method', () => {
   assert.equal(verificationLabel(undefined), '未记录')
   assert.equal(verificationLabel(''), '未记录')
-  // A hand-edited value outside the enum stays visible as 未记录 rather than
-  // being silently renamed into one of the three.
-  assert.equal(verificationLabel('observed'), '未记录')
+  // A hand-edited value outside the enum is shown as-is: folding it into
+  // 未记录 would hide a bad value behind a benign word.
+  assert.equal(verificationLabel('observed'), 'observed')
 })
 
 test('coverage view keeps 未记录 and explicitly-empty apart', () => {
@@ -56,8 +57,15 @@ test('coverage view passes through the four lists and tool checks', () => {
 test('a damaged coverage record stays present with what it carries', () => {
   const view = coverageView({ examined: ['只有这一条'] } as never)
   assert.equal(view.present, true)
+  assert.equal(view.damaged, false)
   assert.deepEqual(view.examined, ['只有这一条'])
   assert.deepEqual(view.checks, [])
+})
+
+test('a record with none of the expected arrays is damaged, never explicitly none', () => {
+  const view = coverageView({ note: '手改过的文件' } as never)
+  assert.equal(view.present, true)
+  assert.equal(view.damaged, true)
 })
 
 test('check statuses get their display word, unknown ones stay raw', () => {
@@ -81,7 +89,17 @@ test('verification tally counts only legal values and keeps 未记录 separate',
       ['reproduced', '实际复现', 2],
       ['static', '静态确认', 1],
       ['not_attempted', '没尝试', 0],
-      ['', '未记录', 2],
+      // The hand-edited value shows up under its own raw key; 未记录 counts
+      // only the truly absent row and is always the last bucket.
+      ['observed', 'observed', 1],
+      ['', '未记录', 1],
     ],
   )
+})
+
+test('parseCoverageText separates a JSON object from damaged bytes', () => {
+  assert.deepEqual(parseCoverageText('{"examined":[]}'), { examined: [] })
+  assert.equal(parseCoverageText('"a string"'), null)
+  assert.equal(parseCoverageText('42'), null)
+  assert.throws(() => parseCoverageText('{not json'), SyntaxError)
 })

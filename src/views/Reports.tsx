@@ -25,6 +25,7 @@ import { ApiError, api } from '@/lib/api'
 import {
   coverageStatusLabel,
   coverageView,
+  parseCoverageText,
   tallyFindingVerifications,
   verificationLabel,
   type CoverageRecord,
@@ -705,12 +706,11 @@ function ReportSheetBody({ report, onOpenFact }: { report: ReportMeta; onOpenFac
   const coverage = useLoad<CoverageRecord | null>(async () => {
     if (report.status !== 'ready') return null
     try {
-      const text = await api.reportFileText(report.id, 'coverage.json')
-      const parsed = JSON.parse(text) as CoverageRecord
-      return parsed && typeof parsed === 'object' ? parsed : null
+      const record = parseCoverageText(await api.reportFileText(report.id, 'coverage.json'))
+      if (record === null) throw new Error('coverage.json 不是合法的覆盖记录')
+      return record
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return null
-      if (e instanceof SyntaxError) throw new Error('coverage.json 不是合法 JSON')
       throw e
     }
   }, [report.id, report.status])
@@ -723,10 +723,10 @@ function ReportSheetBody({ report, onOpenFact }: { report: ReportMeta; onOpenFac
     () => tallyFindingVerifications(findings.data ?? []).filter((t) => t.count > 0),
     [findings.data],
   )
-  const gradedFindings = useMemo(
-    () => (findings.data ?? []).filter((f) => f.severity || f.verdict === 'confirmed'),
-    [findings.data],
-  )
+  // Every finding row, not only the graded ones: each finding must show its
+  // verification method, and a candidate without a grade would otherwise be
+  // invisible here (the ticket's 每条 finding).
+  const findingRows = useMemo(() => findings.data ?? [], [findings.data])
 
   return (
     <ScrollArea className="min-h-0 flex-1">
@@ -789,13 +789,18 @@ function ReportSheetBody({ report, onOpenFact }: { report: ReportMeta; onOpenFac
                 {!coverage.loading && !coverage.error && !coverageDetail.present && (
                   <p className="text-[12px] leading-relaxed text-ink-3">未记录：这份报告没有覆盖记录。</p>
                 )}
-                {coverageDetail.present && <CoverageBody view={coverageDetail} />}
+                {coverageDetail.present && coverageDetail.damaged && (
+                  <p className="text-[12px] leading-relaxed text-ink-3">
+                    覆盖记录无法识别（不是合法的覆盖记录形状）；生成时的校验会拒绝这种文件，它可能在报告完成后被改动过。
+                  </p>
+                )}
+                {coverageDetail.present && !coverageDetail.damaged && <CoverageBody view={coverageDetail} />}
               </section>
             )}
-            {report.status === 'ready' && (findings.data?.length ?? 0) > 0 && (
-              <section className="space-y-2" aria-label="报告分级">
+            {report.status === 'ready' && findingRows.length > 0 && (
+              <section className="space-y-2" aria-label="报告结论">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h3 className="zrcin-section-title">分级</h3>
+                  <h3 className="zrcin-section-title">结论</h3>
                   {tally.map((t) => (
                     <span key={t.tier} className="inline-flex items-baseline gap-1 text-[12px]">
                       <span className="text-ink-3">{t.label}</span>
@@ -815,7 +820,7 @@ function ReportSheetBody({ report, onOpenFact }: { report: ReportMeta; onOpenFac
                   </div>
                 )}
                 <ul className="space-y-1">
-                  {gradedFindings.map((f, i) => (
+                  {findingRows.map((f, i) => (
                     <li key={f.fact || i} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-5">
                       <Badge size="sm" variant={severityVariant(f.severity)}>
                         {f.severity ? severityLabel(f.severity) : '未标注'}

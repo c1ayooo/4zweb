@@ -14,10 +14,25 @@ export const VERIFICATION_LABELS: Record<string, string> = {
   not_attempted: '没尝试',
 }
 
-/** One finding's verification method, or 未记录 when the row does not carry one. */
+/**
+ * One finding's verification method. Absent is 未记录 (an old report's row);
+ * a present value outside the enum is hand-edited data and is shown as-is —
+ * folding it into 未记录 would hide a bad value behind a benign word.
+ */
 export function verificationLabel(verification?: string): string {
-  const label = verification ? VERIFICATION_LABELS[verification] : undefined
-  return label ?? '未记录'
+  if (!verification) return '未记录'
+  return VERIFICATION_LABELS[verification] ?? verification
+}
+
+/**
+ * Parse one report's coverage.json text. `null` means the file parsed but is
+ * not an object — damaged data, the same thing the server-side validator
+ * refuses; a JSON syntax error throws, so the caller can offer a retry
+ * instead of reading the failure as an absence.
+ */
+export function parseCoverageText(text: string): CoverageRecord | null {
+  const parsed = JSON.parse(text) as unknown
+  return parsed && typeof parsed === 'object' ? (parsed as CoverageRecord) : null
 }
 
 /** One tool's check row inside `coverage.json`. */
@@ -40,12 +55,14 @@ export interface CoverageRecord {
  * How the report page renders coverage. `present=false` is 未记录 (the file is
  * gone — an old report, or an unreadable one); present with all four lists
  * empty is the record saying "explicitly none", and the two must not look the
- * same. A record that parses but has none of the expected arrays is damaged
- * data: kept as present with whatever lists it does carry, not silently
- * converted to 未记录.
+ * same. `damaged` marks a record that parses but carries none of the expected
+ * arrays — the generation-time validator refuses that shape, so seeing one
+ * means the file changed after the report finished; it is shown as
+ * unrecognisable, never as "explicitly none".
  */
 export interface CoverageView {
   present: boolean
+  damaged: boolean
   examined: string[]
   excluded: string[]
   unsupported: string[]
@@ -64,13 +81,18 @@ export function coverageStatusLabel(status: string): string {
 }
 
 export function coverageView(record: CoverageRecord | null): CoverageView {
-  if (!record) return { present: false, examined: [], excluded: [], unsupported: [], unresolved: [], checks: [] }
+  if (!record) {
+    return { present: false, damaged: false, examined: [], excluded: [], unsupported: [], unresolved: [], checks: [] }
+  }
   const strings = (rows?: string[]) => (Array.isArray(rows) ? rows.filter((r) => typeof r === 'string') : [])
   const checks = Array.isArray(record.checks)
     ? record.checks.filter((c) => c && typeof c === 'object' && typeof c.tool === 'string')
     : []
+  const damaged =
+    ![record.examined, record.excluded, record.unsupported, record.unresolved, record.checks].some(Array.isArray)
   return {
     present: true,
+    damaged,
     examined: strings(record.examined),
     excluded: strings(record.excluded),
     unsupported: strings(record.unsupported),
@@ -92,7 +114,9 @@ export function tallyFindingVerifications(findings: ReportFinding[]): Verificati
   const counts = new Map<string, number>()
   let unrecorded = 0
   for (const finding of findings) {
-    const key = finding.verification && VERIFICATION_LABELS[finding.verification] ? finding.verification : ''
+    // Only a truly absent value lands in the 未记录 bucket; an unknown value
+    // keeps its own raw key, like verificationLabel renders it.
+    const key = finding.verification || ''
     if (!key) {
       unrecorded++
       continue
@@ -105,10 +129,11 @@ export function tallyFindingVerifications(findings: ReportFinding[]): Verificati
     count: counts.get(key) ?? 0,
   }))
   // A value outside the known enum (only possible from hand-edited data) is
-  // shown as-is rather than dropped or folded into 未记录.
+  // shown as-is rather than dropped or folded into 未记录 — the same policy
+  // verificationLabel applies to a single row.
   for (const [key, count] of counts) {
     if (!(VERIFICATION_ORDER as readonly string[]).includes(key)) {
-      tally.push({ key, label: VERIFICATION_LABELS[key] ?? key, count })
+      tally.push({ key, label: key, count })
     }
   }
   if (unrecorded > 0) tally.push({ key: '', label: '未记录', count: unrecorded })
