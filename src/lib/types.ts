@@ -993,6 +993,67 @@ export interface RunHistoryPage {
   source: string
 }
 
+/** One node-side background session the run's journal attributed. */
+export interface RunBackgroundSession {
+  id: string
+  name?: string
+  command?: string
+  state?: string
+  shape?: string
+  started_at?: string
+  ended_at?: string
+  exit_code?: number
+  kill_cause?: string
+  output_bytes?: number
+}
+
+/** A journal-attributed session the node's registry no longer holds. */
+export interface RunBackgroundUnresolved {
+  id: string
+  name?: string
+}
+
+/** GET /api/runs/{id}/background — the run's background sessions: live registry joined with journal attribution. */
+export interface RunBackgroundResponse {
+  node: string
+  sessions: RunBackgroundSession[]
+  unresolved: RunBackgroundUnresolved[]
+}
+
+/** POST /api/runs/{id}/background/{sid}/output — one attach snapshot of recent output. */
+export interface RunBackgroundOutputResponse {
+  node: string
+  session: string
+  output: string
+}
+
+/** POST /api/runs/{id}/background/{sid}/{kill,keep} — one operator disposition. */
+export interface RunBackgroundDispositionResponse {
+  ok: boolean
+  session: string
+  node: string
+  /** Whether the disposition line landed in the run journal. */
+  recorded: boolean
+}
+
+/** GET /api/backgrounds — one alive attributed session, with the run that left it. */
+export interface ProjectBackgroundRow {
+  run_id: string
+  intent_id?: string
+  session: RunBackgroundSession
+}
+
+export interface ProjectBackgroundNodeFailure {
+  node: string
+  reason: string
+}
+
+/** GET /api/backgrounds — the pause disposition's data source. */
+export interface ProjectBackgroundsResponse {
+  sessions: ProjectBackgroundRow[]
+  nodes_failed: ProjectBackgroundNodeFailure[]
+}
+
 /**
  * What a retry would do, before it is committed (api retry-preview).
  *

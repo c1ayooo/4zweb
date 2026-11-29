@@ -11,6 +11,7 @@ import { WorkspaceSidebar } from '@/components/WorkspaceSidebar'
 import { RunEvidenceView } from '@/components/RunEvidenceView'
 import { RunReview } from '@/components/RunReview'
 import { GuardrailCard } from '@/components/GuardrailCard'
+import { RunBackgroundPanel } from '@/components/RunBackground'
 import { RunEvaluator } from '@/components/RunEvaluator'
 import { RunCommandsPanel, RunHistoryPanel } from '@/components/RunNativeSession'
 import { TokenBreakdownCard } from '@/components/TokenBreakdownCard'
@@ -839,6 +840,24 @@ export function Runs({
                   <div className="max-h-[38vh] space-y-4 overflow-y-auto overscroll-contain px-3 py-2">
                     <RunCommandsPanel runID={current.id} sessionID={current.session_id} />
                     <RunHistoryPanel runID={current.id} sessionID={current.session_id} />
+                  </div>
+                </RememberedRunDetails>
+              )}
+
+              {/* Node-side background sessions the run left behind: what is
+                  still running on the target after the turn ended. One host
+                  dial, loaded on demand like the native session reads. */}
+              {current.session_id && (
+                <RememberedRunDetails
+                  key={`background-${current.id}`}
+                  memoryKey={`runs.background.${current.id}`}
+                  className="shrink-0 border-b border-hairline bg-surface-2/20"
+                >
+                  <summary className="cursor-pointer select-none px-3 py-2 text-[12px] text-ink-2 transition-colors hover:bg-surface-2/60">
+                    后台会话（节点进程）
+                  </summary>
+                  <div className="max-h-[38vh] space-y-4 overflow-y-auto overscroll-contain px-3 py-2">
+                    <RunBackgroundPanel runID={current.id} />
                   </div>
                 </RememberedRunDetails>
               )}
