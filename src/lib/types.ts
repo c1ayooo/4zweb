@@ -2332,6 +2332,18 @@ export interface SettingsView {
 /** The node's scanner egress proxy, per the operator's cyber.yaml
  *  (`cyberhub.proxy`). `env_override` mirrors CYBER_PROXY: the scanner
  *  prefers the environment over the file, so the console must say so. */
+/**
+ * The node's egress RIGHT NOW (`GET /api/proxy/current`): the engine's own
+ * `proxy current` output, credentials masked server-side. `unavailable` is a
+ * failed read with its reason — it must never render as a direct connection.
+ */
+export interface EgressCurrent {
+  state: 'connected' | 'unavailable'
+  output?: string
+  error?: string
+  checked_at: string
+}
+
 export interface NodeProxyView {
   configured: boolean
   /** The stored URL as written; empty = direct egress. */
