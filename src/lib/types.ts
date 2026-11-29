@@ -993,6 +993,33 @@ export interface RunHistoryPage {
   source: string
 }
 
+/** One node-side background session the run's journal attributed. */
+export interface RunBackgroundSession {
+  id: string
+  name?: string
+  command?: string
+  state?: string
+  shape?: string
+  started_at?: string
+  ended_at?: string
+  exit_code?: number
+  kill_cause?: string
+  output_bytes?: number
+}
+
+/** A journal-attributed session the node's registry no longer holds. */
+export interface RunBackgroundUnresolved {
+  id: string
+  name?: string
+}
+
+/** GET /api/runs/{id}/background — the run's background sessions: live registry joined with journal attribution. */
+export interface RunBackgroundResponse {
+  node: string
+  sessions: RunBackgroundSession[]
+  unresolved: RunBackgroundUnresolved[]
+}
+
 /**
  * What a retry would do, before it is committed (api retry-preview).
  *
