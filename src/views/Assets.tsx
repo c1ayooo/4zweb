@@ -84,6 +84,23 @@ export function Assets() {
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setImportOpen(true)}>
             <Upload className="h-3.5 w-3.5" /> 导入
           </Button>
+          {/* 搜索与围栏筛选收进同一行：此前搜索在正文、围栏 chip 在页头，
+              中间隔整条页头，同一张表的两个筛选条件互相看不见。 */}
+          <div className="relative w-[210px] max-w-full">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
+            <Input
+              aria-label="筛选域名或主机"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="筛选域名、IP 或主机"
+              className="h-8 pl-8 text-[12px]"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
           <ToggleGroup
             value={view}
             onValueChange={(value) => setView(value as 'table' | 'graph')}
@@ -118,22 +135,6 @@ export function Assets() {
         <AssetGraphPanel current={location.pathname} />
       ) : (
         <div className="space-y-3">
-          <div className="relative max-w-xl">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
-            <Input
-              aria-label="筛选域名或主机"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="筛选域名、IP 或主机"
-              className="h-8 pl-8 text-[12px]"
-              inputMode="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
-
           {table.error && (
             <Callout tone="destructive">
               {table.error}

@@ -186,7 +186,9 @@ export function Knowledge() {
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain @2xl:flex-row @2xl:overflow-hidden">
-          <aside className="flex h-[min(42vh,22rem)] min-h-[280px] w-full shrink-0 flex-col border-b border-hairline @2xl:h-auto @2xl:min-h-0 @2xl:w-[280px] @2xl:border-b-0 @2xl:border-r @3xl:w-[320px] @5xl:w-[360px]">
+          {/* 分栏成立（@2xl）前 aside 不设高度上限：窄屏下列表自然展开、
+              随外层容器滚动，不再出现「42vh 内部滚 + 页面滚」的嵌套。 */}
+          <aside className="flex w-full shrink-0 flex-col border-b border-hairline @2xl:h-[min(42vh,22rem)] @2xl:min-h-[280px] @2xl:w-[280px] @2xl:border-b-0 @2xl:border-r @3xl:w-[320px] @5xl:w-[360px]">
             <div className="min-h-0 flex-1 overflow-auto overscroll-contain p-2 [scrollbar-color:var(--ink-3)_transparent] [scrollbar-width:thin]">
               {(list.loading || drafts.loading) && <SkeletonList count={5} />}
               {errorCallout}

@@ -33,7 +33,9 @@ test('the approvals page carries both queues on one screen', () => {
   )
   assert.match(html, /审批/)
   assert.match(html, /工具与命令/)
-  assert.match(html, /资产待审/)
+  // 资产待审队列渲染为 FencePendingCard 自带的卡框与标题（不再套外层
+  // Panel 造成双标题）。
+  assert.match(html, /待审资产/)
   // The operator-facing contract stays on the page: an approval releases the
   // intercepted call or admits the asset — it is not an authorization edit.
   assert.match(html, /不改变授权边界/)

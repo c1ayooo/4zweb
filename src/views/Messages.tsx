@@ -450,9 +450,11 @@ function MessagesView({ board }: { board: AsyncState<BoardResponse> }) {
 
           {/* The single 下发 entry: the same component as the graph's right dock,
               condensed to a chat bar so it does not cover the conversation. */}
+          {/* 输入区上限：分栏以下 30dvh（矮窗口不再吃掉近一半高度），
+              分栏以上固定 16rem，对话区保底可读。 */}
           <div
             ref={composerRef}
-            className="max-h-[min(46dvh,16rem)] shrink-0 overflow-y-auto overscroll-contain @3xl:max-h-[46dvh]"
+            className="max-h-[30dvh] shrink-0 overflow-y-auto overscroll-contain @3xl:max-h-[16rem]"
           >
             <ChatComposer
               compact

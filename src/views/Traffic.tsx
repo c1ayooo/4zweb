@@ -73,9 +73,14 @@ export function Traffic() {
               </span>
             </div>
           )}
-          <p className="text-[12px] leading-relaxed text-ink-3">
-            记录经过 harness 出口且已开启捕获的 HTTP／HTTPS。HTTPS 明文需要 MITM 与证书信任；绕过代理的程序、隧道内部和其他 TCP 流量不一定可见。正文默认只保留最多 4 KiB 的预览（标记「仅预览」）；宿主配置 traffic.body_storage=disk 后才会保存完整正文（单条上限 8 MiB、磁盘预算 2 GiB），超过限制的正文标记「已截断」。
-          </p>
+          {/* 长说明是参考资料不是主路径：收进 details，小屏不再吃掉
+              五行高度、把筛选后的列表压到不足两行。 */}
+          <details className="text-[12px] leading-relaxed text-ink-3">
+            <summary className="cursor-pointer select-none hover:text-ink">记录范围与正文保留说明</summary>
+            <p className="mt-1">
+              记录经过 harness 出口且已开启捕获的 HTTP／HTTPS。HTTPS 明文需要 MITM 与证书信任；绕过代理的程序、隧道内部和其他 TCP 流量不一定可见。正文默认只保留最多 4 KiB 的预览（标记「仅预览」）；宿主配置 traffic.body_storage=disk 后才会保存完整正文（单条上限 8 MiB、磁盘预算 2 GiB），超过限制的正文标记「已截断」。
+            </p>
+          </details>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative max-w-xl flex-1 min-w-56">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />

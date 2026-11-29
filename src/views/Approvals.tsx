@@ -22,9 +22,9 @@ export function Approvals() {
         <Panel title="工具与命令" bodyClassName="p-3">
           <GuardrailCard autoLoad />
         </Panel>
-        <Panel title="资产待审" bodyClassName="p-3">
-          <FencePendingCard />
-        </Panel>
+        {/* 资产待审：FencePendingCard 自带卡框与标题「待审资产（N）」，
+            不再套外层 Panel——双标题双圆角违反单层卡片约定。 */}
+        <FencePendingCard />
       </div>
     </Page>
   )
