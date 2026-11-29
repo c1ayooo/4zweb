@@ -207,6 +207,18 @@ export interface NodeInfo {
   /** The local node's own host sample; every other node's lives in remote. */
   resources?: NodeResources
   health?: NodeHealth
+  /** Where this node's default egress landed (docs/nodes.md §7.6). */
+  routing?: RoutingView
+}
+
+/** One node's row in the delivery summary (docs/nodes.md §7.6). */
+export interface RoutingView {
+  /** pending | delivered | inherited | failed. */
+  state: string
+  /** The node's own egress, credentials masked; inherited rows carry it. */
+  egress?: string
+  /** The engine's original failure text on a failed row. */
+  error?: string
 }
 
 /** One host sample from the node's heartbeat (docs/14 §7.3). */
@@ -353,10 +365,10 @@ export interface RemoteNode {
   last_seen_at?: string
   last_error?: string
   tunnel?: { up: boolean; bytes_in?: number; bytes_out?: number; since?: string }
-  /** The operator changed the node default egress proxy and this node's scan
-   *  still runs the previous one: it takes no work until its launcher has
-   *  restarted scan for it (when the node is idle). */
-  proxy_pending?: boolean
+  /** Where this node's default egress landed (docs/nodes.md §7.6): pending
+   *  takes no dispatch, inherited carries the node's own masked egress,
+   *  failed carries the reason. */
+  routing?: RoutingView
 }
 
 export interface RemoteNodesResponse {
@@ -2226,15 +2238,24 @@ export interface SettingsView {
 }
 
 /** The node's scanner egress proxy, per the operator's cyber.yaml
- *  (`cyberhub.proxy`). `env_override` mirrors CYBER_PROXY: the scanner
- *  prefers the environment over the file, so the console must say so. */
+ *  (`cyberhub.proxy`). The delivery summary is what says where it landed:
+ *  saving pushes it to every online node over the native traffic namespace,
+ *  so no restart is ever involved. */
 export interface NodeProxyView {
   configured: boolean
   /** The stored URL as written; empty = direct egress. */
   proxy?: string
-  env_override?: string
-  source?: string
   reason?: string
+  /** Where the saved value landed per node; nodes without a record (offline,
+   *  never onboarded) are absent. */
+  delivery?: NodeProxyDelivery
+}
+
+/** The per-node delivery outcome, grouped by state. */
+export interface NodeProxyDelivery {
+  delivered?: { node: string }[]
+  inherited?: { node: string; egress?: string }[]
+  failed?: { node: string; reason?: string }[]
 }
 
 /** What the harness proxy does to traffic, per the operator's cyber.yaml. */
