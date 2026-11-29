@@ -254,7 +254,10 @@ export function Reports({
         className="mb-3"
         extra={
           <span className="text-[11px] text-ink-3">
-            {verdict.kind === 'ok' ? '生成前先看这次会写进什么' : verdict.kind === 'running' ? '报告生成中' : verdict.kind === 'unavailable' ? '不可用' : '读取中'}
+            {/* A manual precheck read that failed must demote the panel: the
+                polled verdict on screen predates the failure and would
+                otherwise contradict the 预检不可用 callout above it. */}
+            {precheckIssue ? '上次读数 · 可能已过期' : verdict.kind === 'ok' ? '生成前先看这次会写进什么' : verdict.kind === 'running' ? '报告生成中' : verdict.kind === 'unavailable' ? '不可用' : '读取中'}
           </span>
         }
       >
@@ -352,6 +355,20 @@ export function Reports({
           </div>
         )}
       </Panel>
+
+      {/* Above the list, not after it: a stale ?report= link used to put this
+          warning behind up to 100 rows, off-screen at the very page end. */}
+      {openedMissing && (
+        <Callout tone="warning" className="mb-3" data-testid="report-not-found">
+          <div className="font-medium">没有找到这份报告</div>
+          <p className="mt-1 text-[12px] leading-relaxed">
+            链接里的 {openedID} 不在当前报告列表：可能已被删除，或属于另一个项目。不会自动打开别人的报告。
+          </p>
+          <Button size="xs" variant="outline" className="mt-2" onClick={() => showReport(null, true)}>
+            回到报告列表
+          </Button>
+        </Callout>
+      )}
 
       <Panel
         title="报告列表"
@@ -457,18 +474,6 @@ export function Reports({
           </ul>
         )}
       </Panel>
-
-      {openedMissing && (
-        <Callout tone="warning" className="mb-3" data-testid="report-not-found">
-          <div className="font-medium">没有找到这份报告</div>
-          <p className="mt-1 text-[12px] leading-relaxed">
-            链接里的 {openedID} 不在当前报告列表：可能已被删除，或属于另一个项目。不会自动打开别人的报告。
-          </p>
-          <Button size="xs" variant="outline" className="mt-2" onClick={() => showReport(null, true)}>
-            回到报告列表
-          </Button>
-        </Callout>
-      )}
 
       {/* The open sheet follows the list's current status, not the snapshot it
           was opened with: `stale` is recomputed on every read, so a preview left

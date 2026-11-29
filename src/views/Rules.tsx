@@ -30,8 +30,8 @@ import { Page, Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import { fmtBytes, severityLabel, severityVariant } from '@/lib/format'
 import { useDebounced, useLoad, usePoll } from '@/lib/hooks'
-import { RULE_BADGE, nodeState, nodeStatus, ruleKey } from '@/lib/rule-state'
-import type { Rule } from '@/lib/types'
+import { RULE_BADGE, nodeState, nodeStatus, visibleRules } from '@/lib/rule-state'
+import type { Rule, RuleUploadFile, RuleUploadReport } from '@/lib/types'
 
 type Kind = 'poc' | 'finger'
 type Source = 'all' | 'builtin' | 'instance'
@@ -81,6 +81,15 @@ function contentRef(rule: Rule) {
   return { kind: rule.kind, source: rule.origin, path: rule.path, name: rule.kind === 'poc' ? rule.id : rule.name }
 }
 
+// One uploaded file's verdict, as the rail shows it. The server explains
+// every entry it did not import; the badge only colors what it already said.
+const UPLOAD_LABEL: Record<RuleUploadFile['action'], string> = {
+  imported: '已导入', skipped: '跳过', conflict: '冲突', failed: '失败',
+}
+const UPLOAD_BADGE: Record<RuleUploadFile['action'], 'success' | 'warning' | 'danger' | 'muted'> = {
+  imported: 'success', skipped: 'muted', conflict: 'warning', failed: 'danger',
+}
+
 export function Rules() {
   const confirm = useConfirm()
   const [kind, setKind] = useState<Kind>('poc')
@@ -94,6 +103,9 @@ export function Rules() {
   const [openDetail, setOpenDetail] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [importPath, setImportPath] = useState('')
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [uploadCategory, setUploadCategory] = useState('')
+  const [uploadReport, setUploadReport] = useState<RuleUploadReport | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -116,8 +128,14 @@ export function Rules() {
   const searching = query.trim() !== ''
   const hasPrev = offset > 0
   const hasNext = offset + PAGE_SIZE < matched
-  const current = rules.find(rule => ruleKey(rule) === selected) ?? rules[0]
-  const currentKey = current ? ruleKey(current) : ''
+  // Every rendered row needs its own key and selection identity. Duplicate
+  // keys leave detached DOM rows behind on a kind/source/page switch: they
+  // have no backing rule in the new list, so they show nothing and their
+  // clicks open nothing. Nameless rows are hidden for the same reason.
+  const rows = visibleRules(rules)
+  const selectedRow = rows.find(row => row.key === selected) ?? rows[0]
+  const current = selectedRow?.rule
+  const currentKey = selectedRow?.key ?? ''
   const detailOpen = currentKey !== '' && openDetail === currentKey
   const verdict = current ? nodeState(current) : null
   const page = Math.floor(offset / PAGE_SIZE) + 1
@@ -195,6 +213,31 @@ export function Rules() {
     await act(() => api.deleteRule(path, revision), '已删除。')
   }
 
+  // One upload, planned on the server: every entry comes back with an
+  // explicit verdict. A conflict keeps the file selected, because the
+  // operator resolves it by re-sending the same file with overwrite.
+  async function runUpload(overwrite = false) {
+    if (!uploadFile) {
+      setError('选择要上传的规则文件或压缩包')
+      return
+    }
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const res = await api.uploadRules(uploadFile, { category: uploadCategory.trim() || undefined, overwrite })
+      setUploadReport(res)
+      setOffset(0)
+      reload()
+      if (res.conflicts > 0) return
+      setUploadFile(null)
+      setUploadCategory('')
+      setNotice(`导入 ${res.imported}，跳过 ${res.skipped}${res.errors?.length ? `：${res.errors.join('；')}` : ''}`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function runImport() {
     if (!importPath.trim()) {
       setError('需要规则文件或目录的路径')
@@ -230,8 +273,11 @@ export function Rules() {
         </Button>
       )}
     >
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="min-w-0 space-y-3 xl:col-span-2">
+      {/* Split at lg, not xl: with a 100-row page the detail rail sat below
+          the whole list until 1280px, so "select a row → read it" crossed
+          thousands of pixels on every laptop-width viewport. */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
           {/* One h-8 toolbar: kind, source, search. */}
           <div className="flex flex-wrap items-center gap-2">
             <Chip active={kind === 'poc'} onClick={() => switchKind('poc')}>POC</Chip>
@@ -286,10 +332,10 @@ export function Rules() {
           )}
 
           <Panel title="规则" bodyClassName="p-0">
-            {list.loading && rules.length === 0 && (
+            {list.loading && rows.length === 0 && (
               <div className="p-4" aria-busy="true"><SkeletonList count={5} /></div>
             )}
-            {!list.loading && !list.error && rules.length === 0 && (
+            {!list.loading && !list.error && rows.length === 0 && (
               searching ? (
                 <EmptyState
                   icon={Search}
@@ -306,12 +352,11 @@ export function Rules() {
                 />
               )
             )}
-            {rules.length > 0 && (
+            {rows.length > 0 && (
               <ul role="list" className="divide-y divide-hairline" aria-label="规则列表">
-                {rules.map((rule) => {
-                  const key = ruleKey(rule)
+                {rows.map(({ rule, key }) => {
                   const state = nodeState(rule)
-                  const active = ruleKey(current) === key
+                  const active = currentKey === key
                   return (
                     <li key={key}>
                       <button
@@ -364,10 +409,17 @@ export function Rules() {
           )}
         </div>
 
-        {/* Right rail: flush with the page's right edge on wide screens, a full-width
-            stacked row below xl. max-w + auto margin keep the form from stretching
-            across a very wide third column without changing the narrow layout. */}
-        <div className="min-w-0 w-full space-y-3 xl:ml-auto xl:max-w-[28rem]">
+        {/* Right rail: pinned beside the scrolling rule list on wide screens, a
+            full-width stacked row below xl. The page body owns the scroll, so
+            sticky alone is not enough — self-start stops the grid stretching
+            the rail to the list's height (a stretched sticky box has nowhere
+            to stick), and the height cap lets a long rule body scroll inside
+            the rail instead of pushing the import form out of the viewport.
+            top-0 is measured against the scroll container's content box, which
+            already sits below pageBodyPad: the resting position is exactly the
+            rail's initial line, so pinning never shifts it. max-w + auto
+            margin keep it flush with the page's right edge. */}
+        <div className="zrcin-scroll min-w-0 w-full space-y-3 lg:sticky lg:top-0 lg:ml-auto lg:max-w-[28rem] lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
           {draft ? (
             <Panel title={draft.path ? '编辑规则' : '新增规则'} bodyClassName="space-y-3">
               {kind === 'finger' && !draft.path && (
@@ -462,6 +514,13 @@ export function Rules() {
                     </pre>
                   )}
                   <div className="flex flex-wrap items-center justify-end gap-2">
+                    {/* Destructive leads the cluster: it must not sit beside the
+                        primary action it can be mistaken for at speed. */}
+                    {current.origin === 'instance' && (
+                      <Button size="sm" variant="ghost" className="mr-2 text-ink-2 hover:text-destructive" disabled={busy} onClick={remove} aria-label="删除规则">
+                        <Trash2 className="h-3.5 w-3.5" />删除
+                      </Button>
+                    )}
                     {current.origin === 'instance' && (
                       <Button size="sm" variant="outline" disabled={busy || !content.data} onClick={startEdit}>
                         <SquarePen className="h-3.5 w-3.5" />编辑
@@ -472,16 +531,59 @@ export function Rules() {
                         <FilePlus2 className="h-3.5 w-3.5" />另存为本实例规则
                       </Button>
                     )}
-                    {current.origin === 'instance' && (
-                      <Button size="sm" variant="ghost" disabled={busy} onClick={remove} aria-label="删除规则">
-                        <Trash2 className="h-3.5 w-3.5" />删除
-                      </Button>
-                    )}
                   </div>
                 </div>
               )}
             </Panel>
           ) : null}
+
+          <Panel title="上传规则" bodyClassName="space-y-3">
+            <Field label="文件" hint="单个 .yaml / .yml 最大 2 MiB；.zip / .tar.gz 最大 64 MiB，解压后 256 MiB">
+              <Input
+                type="file"
+                accept=".yaml,.yml,.zip,.tar.gz,.tgz"
+                onChange={(e) => { setUploadFile(e.target.files?.[0] ?? null); setUploadReport(null) }}
+                disabled={busy}
+                aria-label="规则文件"
+                className="text-[12px]"
+              />
+            </Field>
+            <Field label="指纹分类" hint="指纹文件落 fingers/ 下的一层目录；留空用压缩包内目录，默认 custom">
+              <Input
+                value={uploadCategory}
+                onChange={(e) => setUploadCategory(e.target.value)}
+                placeholder="custom"
+                className="font-mono text-[12px]"
+                disabled={busy}
+                aria-label="上传分类"
+              />
+            </Field>
+            {uploadReport && uploadReport.files.length > 0 && (
+              <ul role="list" data-testid="rule-upload-report" className="space-y-1.5" aria-label="上传结果">
+                {uploadReport.files.map((f, i) => (
+                  <li key={i} className="flex items-start gap-2 text-[12px] leading-5">
+                    <Badge size="sm" variant={UPLOAD_BADGE[f.action]} className="shrink-0">{UPLOAD_LABEL[f.action]}</Badge>
+                    <span className="min-w-0 zrcin-break">
+                      <span className="font-mono text-ink-2">{f.source}</span>
+                      {f.target && f.target !== f.source && <> → <span className="font-mono text-ink-3">{f.target}</span></>}
+                      {f.reason && <span className="text-ink-3">（{f.reason}）</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex justify-end gap-2">
+              {uploadReport && uploadReport.conflicts > 0 && uploadFile && (
+                <Button size="sm" data-testid="rule-upload-overwrite" onClick={() => runUpload(true)} disabled={busy} aria-busy={busy}>
+                  {busy ? '覆盖中…' : '覆盖冲突并重传'}
+                </Button>
+              )}
+              <Button size="sm" variant="outline" data-testid="rule-upload" onClick={() => runUpload(false)} disabled={busy || !uploadFile} aria-busy={busy}>
+                {busy ? <Spinner size="sm" className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
+                {busy ? '上传中…' : '上传'}
+              </Button>
+            </div>
+          </Panel>
 
           <Panel title="按路径导入" bodyClassName="space-y-3">
             <Field label="文件或目录" hint="相对 <data> 目录，或绝对路径；目录会递归导入">

@@ -1,7 +1,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { SquareTerminal } from 'lucide-react'
 import { Button, Callout, EmptyState, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SkeletonList } from '@cyber/ui'
-import { Page } from '@/components/Page'
+import { cn } from '@cyber/theme'
+import { Page, pageBodyPad, pageGutter } from '@/components/Page'
 import { api } from '@/lib/api'
 import { useLoad } from '@/lib/hooks'
 
@@ -74,7 +75,7 @@ function TerminalPage({ mode }: { mode: 'shell' | 'repl' }) {
         ) : undefined
       }
     >
-      <div className="flex h-full min-h-0 flex-col gap-3 pb-1">
+      <div className={cn('flex h-full min-h-0 flex-col gap-3', pageBodyPad, pageGutter)}>
         {list.error && (
           <Callout tone="destructive">
             {list.error}
@@ -90,7 +91,10 @@ function TerminalPage({ mode }: { mode: 'shell' | 'repl' }) {
           </div>
         )}
 
-        {!list.loading && !node && (
+        {/* The empty state must yield to the error state: when the nodes call
+            fails, node is empty too, and showing "no nodes available" next to
+            the failure sent the operator hunting the host instead of the API. */}
+        {!list.loading && !list.error && !node && (
           <div className="zrcin-panel rounded-xl">
             <EmptyState
               icon={SquareTerminal}

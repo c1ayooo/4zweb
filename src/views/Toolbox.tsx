@@ -165,7 +165,7 @@ export function Toolbox() {
 
           {runtime.loading ? (
             <SkeletonList count={3} />
-          ) : filtered.length > 0 ? (
+          ) : runtime.error ? null : filtered.length > 0 ? (
             <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
               {filtered.map(command => (
                 <article key={command.name} className="zrcin-inset min-w-0 rounded-lg p-3 transition-colors hover:border-ink-3/30">
@@ -199,7 +199,7 @@ export function Toolbox() {
           <Panel title={`项目调用排行 · ${rows.length} 种`} className="xl:col-span-2">
             {data.loading ? (
               <SkeletonList count={4} />
-            ) : rows.length === 0 ? (
+            ) : data.error ? null : rows.length === 0 ? (
               <EmptyState
                 icon={Trophy}
                 title={(data.data?.runs_scanned ?? 0) === 0 ? '还没有运行日志' : '这些日志里没有工具调用'}
@@ -296,7 +296,7 @@ export function Toolbox() {
             </p>
             {data.loading ? (
               <SkeletonList count={3} />
-            ) : arsenal.length === 0 ? (
+            ) : data.error ? null : arsenal.length === 0 ? (
               <EmptyState icon={Package} title="没有检测到工具文件" description="安装到实例或用户 arsenal 目录后刷新查看。" />
             ) : (
               <div className="divide-y divide-hairline">

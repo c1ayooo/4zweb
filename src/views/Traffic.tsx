@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Network, RefreshCw, Search, ShieldOff } from 'lucide-react'
 import { Badge, Button, Callout, EmptyState, Input, SkeletonList } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, Panel } from '@/components/Page'
+import { Page, Panel, pageGutter } from '@/components/Page'
 import { api, projectID } from '@/lib/api'
 import { fmtTime } from '@/lib/format'
 import { useDebounced, useLoad, usePoll } from '@/lib/hooks'
@@ -63,8 +63,8 @@ export function Traffic() {
         </Button>
       }
     >
-      <div className="flex h-full min-h-0 flex-col">
-        <div className="shrink-0 space-y-2 border-b border-hairline p-3 sm:px-5">
+      <div className={cn('flex h-full min-h-0 flex-col', pageGutter)}>
+        <div className="shrink-0 space-y-2 border-b border-hairline py-3">
           {policy.data?.fence_mode === 'unfenced' && (
             <div className="flex items-center gap-2 rounded-lg border border-hairline bg-surface-2/40 px-3 py-2 text-[12px] text-ink-2">
               <ShieldOff className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
@@ -73,9 +73,14 @@ export function Traffic() {
               </span>
             </div>
           )}
-          <p className="text-[12px] leading-relaxed text-ink-3">
-            记录经过 harness 出口且已开启捕获的 HTTP／HTTPS。HTTPS 明文需要 MITM 与证书信任；绕过代理的程序、隧道内部和其他 TCP 流量不一定可见。正文默认只保留最多 4 KiB 的预览（标记「仅预览」）；宿主配置 traffic.body_storage=disk 后才会保存完整正文（单条上限 8 MiB、磁盘预算 2 GiB），超过限制的正文标记「已截断」。
-          </p>
+          {/* 长说明是参考资料不是主路径：收进 details，小屏不再吃掉
+              五行高度、把筛选后的列表压到不足两行。 */}
+          <details className="text-[12px] leading-relaxed text-ink-3">
+            <summary className="cursor-pointer select-none hover:text-ink">记录范围与正文保留说明</summary>
+            <p className="mt-1">
+              记录经过 harness 出口且已开启捕获的 HTTP／HTTPS。HTTPS 明文需要 MITM 与证书信任；绕过代理的程序、隧道内部和其他 TCP 流量不一定可见。正文默认只保留最多 4 KiB 的预览（标记「仅预览」）；宿主配置 traffic.body_storage=disk 后才会保存完整正文（单条上限 8 MiB、磁盘预算 2 GiB），超过限制的正文标记「已截断」。
+            </p>
+          </details>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative max-w-xl flex-1 min-w-56">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
@@ -236,7 +241,7 @@ export function Traffic() {
               <EmptyState compact icon={Network} title="选择一条流量" description="左侧选择一条请求，查看请求头、响应头与正文预览。" />
             )}
             {current && (
-              <div className="space-y-4">
+              <div className="@container space-y-4">
                 {page && selected && !rows.some(row => row.ref === selected) && (
                   <Callout>当前选中记录已移出本页列表，详情保持不变。</Callout>
                 )}
@@ -252,7 +257,7 @@ export function Traffic() {
                     <Download className="h-3.5 w-3.5" /> 下载原始记录
                   </a>
                 </div>
-                <dl className="zrcin-inset grid grid-cols-1 gap-x-4 gap-y-1.5 rounded-lg p-3 font-mono text-[11px] leading-5 text-ink-3 sm:grid-cols-2">
+                <dl className="zrcin-inset grid grid-cols-1 gap-x-4 gap-y-1.5 rounded-lg p-3 font-mono text-[11px] leading-5 text-ink-3 @md:grid-cols-2">
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>运行</dt><dd className="zrcin-break min-w-0 text-ink-2">{current.record.run_id}</dd></div>
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>意图</dt><dd className="zrcin-break min-w-0 text-ink-2">{current.record.intent_id || '—'}</dd></div>
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>会话</dt><dd className="zrcin-break min-w-0 text-ink-2">{current.record.session_id || '未提供'}</dd></div>
@@ -261,7 +266,6 @@ export function Traffic() {
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>调用</dt><dd className="zrcin-break min-w-0 text-ink-2">{current.record.operation?.call_id || '未提供'}</dd></div>
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>字节</dt><dd className="zrcin-break min-w-0 text-ink-2">请求 {typeof current.record.request_bytes === 'number' ? `${current.record.request_bytes.toLocaleString()} B` : '未记录'} · 响应 {typeof current.record.response_bytes === 'number' ? `${current.record.response_bytes.toLocaleString()} B` : '未记录'}</dd></div>
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>正文</dt><dd className={`zrcin-break min-w-0 ${currentFlags?.partial ? 'text-warning' : 'text-ink-2'}`}>{currentFlags?.partial ? capturePreviewBadge(currentFlags) : '已保存完整正文'}</dd></div>
-                  <div className="flex min-w-0 items-baseline gap-1.5"><dt>规则判定</dt><dd className="zrcin-break min-w-0 text-ink-2">{current.record.guardrail_action ? `${current.record.guardrail_action}${current.record.guardrail_rule_id ? ` · 规则 ${current.record.guardrail_rule_id}` : ''}` : '未判定'}</dd></div>
                 </dl>
                 <VerdictCard
                   action={current.record.guardrail_action}

@@ -64,7 +64,7 @@ export function GuardrailPolicyCard({
     <Panel
       title="守门策略"
       extra={<Badge variant="outline" size="sm">决策可改 · scope/prefixes 只读 · cyber.yaml</Badge>}
-      bodyClassName="space-y-3"
+      bodyClassName="@container space-y-3"
       data-testid="guardrail-policy"
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -91,7 +91,7 @@ export function GuardrailPolicyCard({
         </Callout>
       )}
 
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[12px] leading-relaxed sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[12px] leading-relaxed @md:grid-cols-2">
         <div className="flex min-w-0 items-baseline gap-1.5">
           <dt className="shrink-0 text-ink-3">裁判</dt>
           <dd className="zrcin-break min-w-0 text-ink-2">{guardrailProviderLabel(guardrail.provider)}</dd>
@@ -230,7 +230,7 @@ function DecisionEditor({ guardrail, settings }: { guardrail: SettingsGuardrailS
         <span className="text-[12px] font-medium text-ink-2">裁判决策</span>
         <span className="text-[11px] text-ink-3">guardrail · scan 启动时读取；scope 与 allow_prefixes 仍在 cyber.yaml 手改</span>
       </div>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 @lg:grid-cols-3">
         <Field label="裁判来源（provider）">
           <select
             value={draft.provider}
@@ -289,7 +289,7 @@ function DecisionEditor({ guardrail, settings }: { guardrail: SettingsGuardrailS
             provider={draft.provider} 走 OpenAI 兼容的 <code className="rounded bg-surface-2 px-1 font-mono text-[11px]">/chat/completions</code>
             ：任何模型都能当裁判，不需要 JEV。判定提示词刻意偏向放行——只有明确且不可逆的破坏才判 BLOCK，不确定一律放行并记录。
           </p>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 @md:grid-cols-2">
             <Field label="裁判 Base URL">
               <Input
                 value={draft.llm_base_url}
@@ -414,7 +414,7 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
         </Callout>
       )}
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 @md:grid-cols-2">
         <Field label="Base URL" hint="留空 = 引擎默认端点">
           <Input
             value={draft.base_url}

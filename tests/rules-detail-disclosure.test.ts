@@ -136,9 +136,27 @@ test('picking a row opens the details it selected', async () => {
   assert.match(markup(), /id: activemq-login/)
 })
 
-test('the right rail stays full width when stacked and right-aligned on wide screens', async () => {
+test('the right rail stays full width when stacked, then pins itself at lg', async () => {
   const src = await readFile(fileURLToPath(new URL('../src/views/Rules.tsx', import.meta.url)), 'utf8')
-  assert.match(src, /grid-cols-1 gap-4 xl:grid-cols-3/, 'narrow screens keep the single-column stack')
-  assert.match(src, /w-full space-y-3 xl:ml-auto xl:max-w-\[28rem\]/, 'the form rail is right-aligned at xl')
+  // The split moved xl → lg (2026-11-29 review): with a 100-row list the
+  // detail rail sat below the whole list until 1280px, so "select a row →
+  // read it" crossed thousands of pixels on every laptop-width viewport.
+  assert.match(src, /grid-cols-1 gap-4 lg:grid-cols-3/, 'narrow screens keep the single-column stack')
   assert.match(src, /justify-end/, 'form actions align with the right edge')
+  // Read the rail's own class string, not the surrounding prose: a sticky
+  // keyword in a comment proves nothing. The page body owns the scroll, so
+  // without sticky the rail scrolls away with the 473-row list; sticky
+  // without self-start is inert because the grid stretches a default-aligned
+  // item to the list's height, leaving it no room to stick. The cap +
+  // overflow keep an expanded rule body from pushing the import form below
+  // the viewport. Every one of them is lg-only — below lg it is a stacked
+  // row that scrolls with the page.
+  const rail = /<div className="([^"]*lg:sticky[^"]*)"/.exec(src)?.[1] ?? ''
+  assert.ok(rail, 'the rail element carries the sticky classes')
+  assert.match(rail, /w-full space-y-3/, 'full width below lg')
+  assert.match(rail, /lg:ml-auto lg:max-w-\[28rem\]/, 'right-aligned at lg')
+  assert.match(rail, /lg:sticky lg:top-0/, 'pinned to the scroll container content box: the resting position is the rail initial line')
+  assert.match(rail, /lg:self-start/, 'a stretched grid item cannot stick')
+  assert.match(rail, /lg:max-h-\[calc\(100dvh-7rem\)\] lg:overflow-y-auto/, 'a long body scrolls inside the rail')
+  assert.ok(!/(?:^|\s)sticky\b/.test(rail), 'no unprefixed sticky: narrow screens keep the stacked scroll')
 })

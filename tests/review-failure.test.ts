@@ -71,3 +71,25 @@ test('every surface that shows a review failure uses the derived label', () => {
   assert.doesNotMatch(read('views/ProjectState.tsx'), /复核未通过，可原地重试\/续跑/)
   assert.match(read('components/graph/GraphLegend.tsx'), /复核未通过（判定 \/ 没跑完）/)
 })
+
+const viewSource = (path: string) => readFileSync(fileURLToPath(new URL(`../src/${path}`, import.meta.url)), 'utf8')
+
+test('review_failed is its own roster group, not folded into 失败', () => {
+  const view = viewSource('views/ProjectState.tsx')
+  // Folding review_failed into the failed group read "the run broke" when the
+  // real state is "a verifier said no" — a different next move for the operator.
+  assert.match(view, /review_failed: '复核未通过'/)
+  assert.match(view, /case 'review_failed':\s*\n\s*return 'review_failed'/)
+  // 失败 / 已停止 and 已停止 were two groups with the same label; 人工停止
+  // keeps them apart.
+  assert.match(view, /failed: '失败'/)
+  assert.match(view, /held: '人工停止'/)
+})
+
+test('the state tab is 意图, not a second 执行者', () => {
+  // 运行 group's 执行者 tab opens the worker roster; the state group's tab with
+  // the same name opened the intent roster — two tabs, one name, two objects.
+  const tabs = viewSource('views/StateCenter.tsx')
+  assert.match(tabs, /id: 'state', label: '意图'/)
+  assert.doesNotMatch(tabs, /label: '执行者'/)
+})

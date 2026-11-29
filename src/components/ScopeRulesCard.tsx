@@ -173,9 +173,9 @@ export function ScopeRulesCard({ project, onSaved, onDirty }: {
           refused and the asset enters the pending-approval flow. It is not a
           choice — a record fallback would be an unfenced project and a block
           fallback would remove the approval path the fence exists for. */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
         <span className="text-[12px] font-medium text-ink">范围外动作</span>
-        <span className="text-[12px] text-ink-2">{FALLBACK_ACTION_LABELS[draft.default_action] ?? '范围外拒绝 · 待审'}</span>
+        <Badge variant="outline" size="sm">{FALLBACK_ACTION_LABELS[draft.default_action] ?? '范围外拒绝 · 待审'}</Badge>
       </div>
     </div>
     {draft.rules.length === 0 && (
@@ -186,12 +186,15 @@ export function ScopeRulesCard({ project, onSaved, onDirty }: {
     )}
     {draft.rules.length > 0 && (
       <div className="space-y-2">
-        <div className="grid grid-cols-[minmax(0,7rem)_minmax(0,8rem)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-start gap-2 px-1 text-[11px] font-medium text-ink-3">
+        {/* Below @min-[30rem] the five-column template compresses 主机/路径 to
+            unusable widths (half-width cards are ~550px, a phone ~290px):
+            rows fold into two stacked two-column rows and the header hides. */}
+        <div className="hidden grid-cols-[minmax(0,7rem)_minmax(0,8rem)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-start gap-2 px-1 text-[11px] font-medium text-ink-3 @min-[30rem]:grid">
           <span>动作</span><span>方法</span><span>主机</span><span>路径前缀</span><span />
         </div>
         {draft.rules.map((rule, index) => {
           const rowError = rowErrors[index] ?? null
-          return <div key={index} className="grid grid-cols-[minmax(0,7rem)_minmax(0,8rem)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-start gap-2">
+          return <div key={index} className="grid grid-cols-2 items-start gap-2 @min-[30rem]:grid-cols-[minmax(0,7rem)_minmax(0,8rem)_minmax(0,1fr)_minmax(0,1fr)_2rem]">
             <Select value={rule.action} disabled={busy}
               onValueChange={next => update(current => {
                 const rules = [...current.rules]
@@ -226,11 +229,11 @@ export function ScopeRulesCard({ project, onSaved, onDirty }: {
                 rules[index] = { ...rules[index], path_prefix: e.target.value }
                 return { ...current, rules }
               })} />
-            <Button size="xs" variant="ghost" disabled={busy} aria-label={`删除规则 ${index + 1}`}
+            <Button size="xs" variant="ghost" className="col-span-2 justify-self-end @min-[30rem]:col-span-1" disabled={busy} aria-label={`删除规则 ${index + 1}`}
               onClick={() => update(current => ({ ...current, rules: current.rules.filter((_, i) => i !== index) }))}>
               ×
             </Button>
-            {rowError && <div className="col-span-5 text-[11px] text-warning">{rowError}</div>}
+            {rowError && <div className="col-span-2 text-[11px] text-warning @min-[30rem]:col-span-5">{rowError}</div>}
           </div>
         })}
       </div>

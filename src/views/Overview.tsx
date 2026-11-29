@@ -259,7 +259,7 @@ function OverviewView({
       }
       scroll={false}
     >
-      <div className={cn('mx-auto flex h-full min-h-0 w-full max-w-[1680px] flex-col gap-5 overflow-y-auto overscroll-contain', pageBodyPad, pageGutter)}>
+      <div className={cn('@container mx-auto flex h-full min-h-0 w-full max-w-[1680px] flex-col gap-5 overflow-y-auto overscroll-contain', pageBodyPad, pageGutter)}>
         {(startNote || stopped || board?.reviews || dataError) && (
           <div className="flex shrink-0 flex-col gap-3">
             {startNote && (
@@ -354,10 +354,15 @@ function OverviewView({
               onOpenGoal={onOpenGoal}
             />
 
-            <div className="grid shrink-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              {/* 目标进度 and 阻塞原因 pair up from 1024px so all four first-screen
-                  blocks fit one row; below that they stack in the same order. */}
-              <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            {/* Split on the container, not the viewport: the rail eats 216-228px at
+                lg, so a viewport breakpoint split the row exactly where the
+                content got narrower (the 1280 cliff: left cards -45%, the
+                composer -610px). @5xl measures the real column width. */}
+            <div className="grid shrink-0 items-start gap-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+              {/* 目标进度 and 阻塞原因 pair up once the left column reaches
+                  @2xl so all four first-screen blocks fit one row; below that
+                  they stack in the same order. */}
+              <div className="@container grid min-w-0 gap-4 @2xl:grid-cols-2">
                 <GoalsPanel
                   goals={openGoals}
                   paused={paused}
@@ -432,7 +437,7 @@ function OverviewView({
                   <span>指挥官上下文 {decider?.context_percent ?? '—'}%</span>
                   <span>交接未回执 {decider?.handoff_missing ?? 0} 轮{decider?.handoff_released ? '（已释放压力）' : ''}</span>
                   <span>非交接轮无动作 {decider?.no_action_rounds ?? 0} 轮</span>
-                  <span>待复核 {board.facts.reviewable_unverified ?? 0} · 笔记 {board.facts.notes ?? 0}</span>
+                  <span>未核验（可复核）{board.facts.reviewable_unverified ?? 0} · 笔记 {board.facts.notes ?? 0}</span>
                 </div>
                 {(board.handoff_warnings?.length ?? 0) > 0 && (
                   <Callout tone="warning" icon={<CircleAlert className="h-4 w-4" />}>
@@ -558,6 +563,9 @@ function StanceStrip({
   const allMet = status.goalsTotal > 0 && status.goalsMet >= status.goalsTotal
   const pending = Math.max(0, board.intents.pending - (board.intents.held ?? 0))
   const blocked = (board.operator_frontier ?? board.frontier ?? []).filter((f) => !f.ready).length
+  // 静默 run（>5 分钟无脉搏）不再只藏在默认折叠的诊断区：数量直接进
+  // 「在跑执行」的 hint，首屏一眼可见。
+  const quietRuns = (board.running_intents ?? []).filter((it) => (it.pulse?.idle_seconds ?? 0) >= QUIET_SECONDS)
   const limit = project?.max_runs_effective
   const dec = board.decider
   const phase = phaseOf(dec)
@@ -616,7 +624,7 @@ function StanceStrip({
           icon={<Target aria-hidden="true" className="size-3.5" />}
           value={fmtInt(blocked)}
           tone={blocked > 0 ? 'caution' : 'muted'}
-          hint={blocked > 0 ? '详见阻塞原因' : '当前列表无阻塞'}
+          hint={blocked > 0 ? '详见待派与阻塞' : '当前列表无阻塞'}
           onOpen={onNavigate ? () => onNavigate('graph') : undefined}
           openTitle="去图谱看被挡的前提"
         />
@@ -626,7 +634,7 @@ function StanceStrip({
           icon={<Activity aria-hidden="true" className={cn('size-3.5', board.runs.running > 0 && 'text-info')} />}
           value={`${fmtInt(board.runs.running)}/${limit ? fmtInt(limit) : '∞'}`}
           tone={board.runs.running > 0 ? 'default' : 'muted'}
-          hint="当前 / 并发上限"
+          hint={quietRuns.length ? `${quietRuns.length} 个静默 >5m · 当前 / 并发上限` : '当前 / 并发上限'}
           onOpen={onNavigate ? () => onNavigate('runs') : undefined}
           openTitle="去运行页看在跑的 run"
         />
@@ -1397,7 +1405,7 @@ function FrontierPanel({
     <Panel
       title={
         <span className="flex items-center gap-1.5">
-          <Target className="h-3.5 w-3.5 text-ink-3" /> 阻塞原因
+          <Target className="h-3.5 w-3.5 text-ink-3" /> 待派与阻塞
           {blocked > 0 && (
             <Badge size="sm" variant="warning" title="当前列表中前提未就绪、挂起、停放或上轮失败的意图">
               {blocked} 被挡
@@ -1500,7 +1508,7 @@ function FrontierPanel({
             const changedText = frontierPremiseChangedText(f)
             const body = (
               <div className="min-w-0">
-                <div className="truncate text-[12.5px] text-ink">{f.title}</div>
+                <div className="truncate text-[12.5px] text-ink" title={f.title}>{f.title}</div>
                 {markers.length > 0 && (
                   <div className="mt-1 flex flex-wrap items-center gap-1">
                     {markers.map((marker) => (
@@ -1607,7 +1615,7 @@ function FactsDisclosure({
     >
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
         <Network className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
-        <span className="zrcin-section-title">最近事实</span>
+        <span className="zrcin-section-title">最近结论</span>
         <span className="zrcin-nums font-mono text-[11px] text-ink-3">{items.length}</span>
         <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-ink-3 transition-transform" />
       </summary>
@@ -1616,7 +1624,7 @@ function FactsDisclosure({
           <EmptyState
             compact
             icon={Network}
-            title="还没有事实"
+            title="还没有结论"
             description="执行者按交接契约写下结论后，项目图谱会把它们列在这里。"
             action={
               <Button size="xs" variant="outline" onClick={onOpen}>
@@ -1629,7 +1637,7 @@ function FactsDisclosure({
             {items.map((f) => {
               const body = (
                 <div className="min-w-0">
-                  <div className="truncate text-[12.5px] text-ink">{f.title}</div>
+                  <div className="truncate text-[12.5px] text-ink" title={f.title}>{f.title}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-3">
                     <span className="zrcin-break font-mono">{f.id}</span>
                     <span>证据 {f.evidence ?? 0}</span>
@@ -1657,7 +1665,7 @@ function FactsDisclosure({
                     <ListRow
                       data-testid="overview-fact-link"
                       onClick={() => onOpenNode(`f:${f.id}`)}
-                      title="在图谱中打开这条事实"
+                      title="在图谱中打开这条结论"
                       leading={
                         <Badge variant={kindVariant(f.kind)} size="sm" className="mt-0.5 shrink-0">
                           {f.kind}

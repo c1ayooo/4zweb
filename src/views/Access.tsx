@@ -22,8 +22,8 @@ import { BrowserOccupancy } from '@/components/BrowserOccupancy'
 import { api } from '@/lib/api'
 import { useConsoleLocation, usePoll, type AsyncState } from '@/lib/hooks'
 import { createRequestGate } from '@/lib/requests'
-import { canOperateBrowser } from '@/lib/access'
-import { fmtTime } from '@/lib/format'
+import { canOperateBrowser, MATERIAL_MAX_BYTES } from '@/lib/access'
+import { fmtBytes, fmtTime } from '@/lib/format'
 import { navigate } from '@/lib/navigation'
 import { findAuthorization } from '@/lib/record-links'
 import { authorizationOverlap, authorizationOverlapNote } from '@/lib/authorization-overlap'
@@ -122,7 +122,7 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
   function readMaterial(file?: File) {
     if (!file) return
     void fileReads.run(async () => {
-      if (file.size > 2 * 1024 * 1024) throw new Error('材料超过 2 MiB')
+      if (file.size > MATERIAL_MAX_BYTES) throw new Error(`材料超过 ${fmtBytes(MATERIAL_MAX_BYTES)}`)
       return file.text()
     }, {
       start: () => { setMaterial(''); setError(''); setReading(true) }, value: setMaterial,
@@ -229,6 +229,63 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
           </p>
         </Panel>
 
+        {(error || list.error || waiting.error) && (          <div role="alert">
+            <Callout tone="destructive">
+              {error || list.error || waiting.error}
+              <Button size="xs" variant="outline" className="ml-2" onClick={refresh}>
+                重试
+              </Button>
+            </Callout>
+          </div>
+        )}
+
+        <section aria-label="等待人工处理" className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="zrcin-section-title">人工操作请求</h2>
+            <Badge size="sm" variant={pending.length > 0 ? 'warning' : 'muted'}>
+              <span className="zrcin-nums font-mono">{pending.length}</span>
+            </Badge>
+            <span className="ml-auto text-[11px] leading-4 text-ink-3">
+              需要扫码 / 验证码时，执行者会带着现场来申请
+            </span>
+          </div>
+          {waiting.loading ? (
+            <SkeletonList count={1} />
+          ) : waiting.error && !waiting.data ? (
+            <Callout tone="warning">
+              暂时无法确认人工请求，请刷新重试。
+            </Callout>
+          ) : pending.length === 0 ? (
+            <div className="zrcin-panel flex items-start gap-3 rounded-xl px-4 py-5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium leading-5 text-ink">当前没有人工操作请求</p>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-ink-2">
+                  无需提前登录或准备材料，可以直接派发意图。
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-3 @5xl:grid-cols-2">
+              {pending.map(item => (
+                <OperatorCard
+                  key={item.request.id}
+                  item={item}
+                  entries={entries}
+                  disabled={!!busy}
+                  onPrepare={() => prepare(item)}
+                  onComplete={refresh}
+                />
+              ))}
+            </div>
+          )}
+          {completed && (
+            <p className="text-[11px] leading-4 text-ink-3">
+              人工回执已提交，等待原意图恢复，无需重复提交。
+            </p>
+          )}
+        </section>
+
         {focusedID && (
           <Panel
             data-testid="access-authorization"
@@ -308,63 +365,6 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
             )}
           </Panel>
         )}
-
-        {(error || list.error || waiting.error) && (          <div role="alert">
-            <Callout tone="destructive">
-              {error || list.error || waiting.error}
-              <Button size="xs" variant="outline" className="ml-2" onClick={refresh}>
-                重试
-              </Button>
-            </Callout>
-          </div>
-        )}
-
-        <section aria-label="等待人工处理" className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="zrcin-section-title">人工操作请求</h2>
-            <Badge size="sm" variant={pending.length > 0 ? 'warning' : 'muted'}>
-              <span className="zrcin-nums font-mono">{pending.length}</span>
-            </Badge>
-            <span className="ml-auto text-[11px] leading-4 text-ink-3">
-              需要扫码 / 验证码时，执行者会带着现场来申请
-            </span>
-          </div>
-          {waiting.loading ? (
-            <SkeletonList count={1} />
-          ) : waiting.error && !waiting.data ? (
-            <Callout tone="warning">
-              暂时无法确认人工请求，请刷新重试。
-            </Callout>
-          ) : pending.length === 0 ? (
-            <div className="zrcin-panel flex items-start gap-3 rounded-xl px-4 py-5">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-              <div className="min-w-0">
-                <p className="text-[13px] font-medium leading-5 text-ink">当前没有人工操作请求</p>
-                <p className="mt-0.5 text-[12px] leading-relaxed text-ink-2">
-                  无需提前登录或准备材料，可以直接派发意图。
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="grid gap-3 @5xl:grid-cols-2">
-              {pending.map(item => (
-                <OperatorCard
-                  key={item.request.id}
-                  item={item}
-                  entries={entries}
-                  disabled={!!busy}
-                  onPrepare={() => prepare(item)}
-                  onComplete={refresh}
-                />
-              ))}
-            </div>
-          )}
-          {completed && (
-            <p className="text-[11px] leading-4 text-ink-3">
-              人工回执已提交，等待原意图恢复，无需重复提交。
-            </p>
-          )}
-        </section>
 
         {/* Secondary: a closed request is not work waiting on the operator, so it
             sits below 待你处理 — but an inconsistent pair is still shown, because
@@ -509,7 +509,10 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
                       </Select>
                     </Field>
                     {!browser && (
-                      <Field label={mode === 'state' ? '状态 JSON（cookies / origins）' : '请求 JSON（method / url / headers / body）'}>
+                      <Field
+                        label={mode === 'state' ? '状态 JSON（cookies / origins）' : '请求 JSON（method / url / headers / body）'}
+                        hint={`文件不超过 ${fmtBytes(MATERIAL_MAX_BYTES)}；也可以直接把内容粘贴到下面。`}
+                      >
                         <input
                           aria-label="选择登录材料文件"
                           type="file"

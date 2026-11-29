@@ -1,5 +1,5 @@
-// 证据/发现 group (docs/34 §1.2): 证据 / HTTP 流量 / 资产 share one page. A
-// container, not a rewrite: each child keeps its own <Page> header and logic.
+// 证据/发现 group: 证据 / HTTP 流量 share one page. A container, not a
+// rewrite: each child keeps its own <Page> header and logic.
 
 import { TabBar, type TabItem } from '@/components/TabBar'
 import { EvidenceView } from './Evidence'

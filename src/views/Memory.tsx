@@ -53,6 +53,8 @@ export function Memory() {
     <Page
       title="指挥官记忆"
       subtitle={state.data?.path ?? 'state.md'}
+      // 笔记是逐行阅读的文本；超宽屏限制编辑器宽度，保持可读量度。
+      className="mx-auto w-full max-w-[72rem]"
       actions={
         <Button size="sm" onClick={save} disabled={busy || !dirty || !state.data || !!conflict}>
           {busy ? <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" /> : <Save className="h-3.5 w-3.5" />}
@@ -104,6 +106,9 @@ export function Memory() {
             </span>
           }
         >
+          <p className="mb-2.5 text-[12px] leading-relaxed text-ink-2">
+            笔记保存判断与未决线索，事实用 ID 引用。保存时核对版本；他人先写入时会给出 409 并保留草稿，写入者和轮次可沿回执追溯。
+          </p>
           <Textarea
             aria-label="指挥官记忆内容"
             disabled={busy}
@@ -116,9 +121,6 @@ export function Memory() {
             className="zrcin-mono min-h-[420px] text-[13px] leading-relaxed"
           />
           <div className="mt-2.5 space-y-1">
-            <p className="text-[12px] leading-relaxed text-ink-2">
-              笔记保存判断与未决线索，事实用 ID 引用。保存时核对版本；写入者和轮次可沿回执追溯。
-            </p>
             {!!state.data.stale_fact_refs?.length && <p className="text-[12px] text-warning">引用已变化，使用判断前请核对：{state.data.stale_fact_refs.join('、')}</p>}
             {note && (
               <p role="status" aria-live="polite" className="text-[11px] leading-4 text-ink-3">

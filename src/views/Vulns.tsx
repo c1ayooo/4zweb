@@ -150,6 +150,9 @@ export function Vulns({
   // 行内复核：点击只是排一次真实的复核 run，不是改状态，所以按 id 记录请求
   // 在途/已接受；已接受的显示「已排队」，在跑完之前状态仍是未复核。
   const [verifyRows, setVerifyRows] = useState<Record<string, 'busy' | 'queued'>>({})
+  // Row-scoped failure text: a failed 复核 printed its callout at the very
+  // top of the page while the button sat in row 50 — invisible feedback.
+  const [verifyRowErrors, setVerifyRowErrors] = useState<Record<string, string>>({})
   const [verifyError, setVerifyError] = useState('')
   // 头部「一键复核」只在列表收窄到一个项目时出现：批量接口是项目作用域的，
   // 实例级总库没有 /p/<id> 前缀。
@@ -283,10 +286,10 @@ export function Vulns({
     const id = v.id
     if (verifyRows[id] || !v.project_id || reviewsDisabled) return
     if (reviewsPaused) {
-      setVerifyError('复核已暂停：点顶部「继续复核」后再复核；项目暂停不影响复核')
+      setVerifyRowErrors((cur) => ({ ...cur, [id]: '复核已暂停：点顶部「继续复核」后再复核；项目暂停不影响复核' }))
       return
     }
-    setVerifyError('')
+    setVerifyRowErrors((cur) => ({ ...cur, [id]: '' }))
     setVerifyRows((cur) => ({ ...cur, [id]: 'busy' }))
     try {
       await api.verifyFactInProject(v.project_id, v.source_id)
@@ -301,7 +304,7 @@ export function Vulns({
         delete next[id]
         return next
       })
-      setVerifyError(`复核「${v.title}」失败：${e instanceof Error ? e.message : String(e)}`)
+      setVerifyRowErrors((cur) => ({ ...cur, [id]: `复核「${v.title}」失败：${e instanceof Error ? e.message : String(e)}` }))
     }
   }
 
@@ -460,11 +463,8 @@ export function Vulns({
         ) : undefined
       }
     >
-      {reviewsDisabled && (
-        <Callout tone="warning" className="mb-3" icon={<ShieldOff className="h-4 w-4" />}>
-          <span className="zrcin-break">{REVIEWS_DISABLED_NOTE}</span>
-        </Callout>
-      )}
+      {/* 「复核已关闭」的常驻说明只在页头徽标（title 携带全文），不再在
+          页首重复一条 Callout 把列表推下去；回执类提示一律可关闭。 */}
       {list.error && (
         <Callout tone="destructive" className="mb-3">
           {list.error}
@@ -473,8 +473,8 @@ export function Vulns({
           </Button>
         </Callout>
       )}
-      {batchNote && <Callout tone="info" className="mb-3">{batchNote}</Callout>}
-      {reviewNote && <Callout tone="info" className="mb-3">{reviewNote}</Callout>}
+      {batchNote && <Callout tone="info" className="mb-3" onDismiss={() => setBatchNote('')}>{batchNote}</Callout>}
+      {reviewNote && <Callout tone="info" className="mb-3" onDismiss={() => setReviewNote('')}>{reviewNote}</Callout>}
       {verifyError && <Callout tone="destructive" className="mb-3">{verifyError}</Callout>}
 
       {/* 筛选工具条：12px、控件 h-8，放不下就换行，绝不横向滚动。 */}
@@ -748,6 +748,11 @@ export function Vulns({
                         </Button>
                         {reviewsDisabled && (
                           <span className="text-[11px] leading-4 text-ink-3">复核已关闭</span>
+                        )}
+                        {verifyRowErrors[v.id] && (
+                          <span className="max-w-[16rem] text-right text-[11px] leading-4 text-destructive">
+                            {verifyRowErrors[v.id]}
+                          </span>
                         )}
                       </>
                     )}

@@ -220,6 +220,26 @@ export function healthLabel(state: NodeHealth['state']): string {
   return '未知'
 }
 
+/**
+ * nodeDot picks the row dot's one color: online green, offline red, degraded
+ * resources yellow. Every node row speaks this language, collapsed or not;
+ * lifecycle states keep their own quieter marks. `error`/`warning` cover the
+ * local host presentation, which says 未就绪/模型不可用 in the same language.
+ */
+export function nodeDot(
+  status: RemoteStatusKind | 'error' | 'warning' | 'idle',
+  health: NodeHealth['state'] | '',
+): 'success' | 'warning' | 'error' | 'pending' | 'idle' {
+  if (status === 'online') {
+    if (health === 'degraded') return 'warning'
+    if (health === 'abnormal') return 'error'
+    return 'success'
+  }
+  if (status === 'offline' || status === 'error') return 'error'
+  if (status === 'reconnecting' || status === 'warning' || status === 'destroying') return 'warning'
+  return 'idle'
+}
+
 /** formatUptime renders seconds as "3h 12m" / "8m"; empty when unknown. */
 export function formatUptime(seconds: number | undefined): string {
   if (!seconds || seconds <= 0) return ''
@@ -254,6 +274,13 @@ export function nodeResourceRows(res: NodeResources | undefined, scanLabel = 'sc
   return rows
 }
 
+/** RingDetail is what a ring's hover tooltip shows: the concrete values plus
+ * one line on what the counter means. Null when the counter is unavailable. */
+export interface RingDetail {
+  value: string
+  note: string
+}
+
 export interface ResourceRings {
   /** Busy fractions 0-1; null when the counter is unavailable. */
   cpu: number | null
@@ -263,13 +290,26 @@ export interface ResourceRings {
   diskSub: string
   /** The scan process's RSS as a formatted string; empty when unknown. */
   scanRSS: string | null
+  /** Hover detail per ring (CPU / memory / disk); null = no sample. */
+  detail: { cpu: RingDetail | null; mem: RingDetail | null; disk: RingDetail | null }
+}
+
+/** cpuValue keeps the one-decimal precision under 10% that the rows use. */
+function cpuValue(res: NodeResources): string | null {
+  if (res.cpu_percent == null) return null
+  return `${res.cpu_percent < 10 ? res.cpu_percent.toFixed(1) : Math.round(res.cpu_percent)}%`
 }
 
 /** resourceRings computes the ring fractions from one sample. */
 export function resourceRings(res: NodeResources | undefined): ResourceRings {
-  if (!res) return { cpu: null, mem: null, disk: null, memSub: '', diskSub: '', scanRSS: null }
+  if (!res)
+    return {
+      cpu: null, mem: null, disk: null, memSub: '', diskSub: '', scanRSS: null,
+      detail: { cpu: null, mem: null, disk: null },
+    }
   const memFrac = res.mem_total ? (res.mem_used ?? 0) / res.mem_total : null
   const diskFrac = res.disk_total ? (res.disk_total - (res.disk_free ?? 0)) / res.disk_total : null
+  const cpu = cpuValue(res)
   return {
     cpu: res.cpu_percent != null ? res.cpu_percent / 100 : null,
     mem: memFrac,
@@ -277,6 +317,21 @@ export function resourceRings(res: NodeResources | undefined): ResourceRings {
     memSub: res.mem_total ? `${formatBytes(res.mem_used ?? 0)} / ${formatBytes(res.mem_total)}` : '',
     diskSub: res.disk_total ? `${formatBytes(res.disk_free ?? 0)} 剩余` : '',
     scanRSS: res.scan_rss ? formatBytes(res.scan_rss) : null,
+    detail: {
+      cpu: cpu ? { value: cpu, note: '整机 CPU 占用的百分比，来自最近一次心跳采样。' } : null,
+      mem: memFrac != null
+        ? {
+            value: `${formatBytes(res.mem_used ?? 0)} / ${formatBytes(res.mem_total)}`,
+            note: '物理内存占用；持续高位会拖慢扫描与终端响应。',
+          }
+        : null,
+      disk: res.disk_total
+        ? {
+            value: `已用 ${formatBytes(res.disk_total - (res.disk_free ?? 0))} / ${formatBytes(res.disk_total)}，剩余 ${formatBytes(res.disk_free ?? 0)}`,
+            note: '磁盘空间占用（环形显示已用百分比）；剩余过低会导致证据与报告写入失败。',
+          }
+        : null,
+    },
   }
 }
 

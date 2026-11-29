@@ -15,14 +15,16 @@ export function Approvals() {
       title="审批"
       subtitle="集中处理本项目的待审批事项：被拦的工具与命令、范围外待审的资产。批准只解除被拦的那一次调用或那一台主机，不改变授权边界。"
       actions={<CheckCheck className="h-4 w-4 text-ink-3" aria-hidden="true" />}
+      // 两个审批队列都是窄列表；超宽屏上拉满整幅只会把行拉长，加阅读上限居中。
+      className="mx-auto w-full max-w-[72rem]"
     >
       <div className="space-y-3 pb-4">
         <Panel title="工具与命令" bodyClassName="p-3">
           <GuardrailCard autoLoad />
         </Panel>
-        <Panel title="资产待审" bodyClassName="p-3">
-          <FencePendingCard />
-        </Panel>
+        {/* 资产待审：FencePendingCard 自带卡框与标题「待审资产（N）」，
+            不再套外层 Panel——双标题双圆角违反单层卡片约定。 */}
+        <FencePendingCard />
       </div>
     </Page>
   )

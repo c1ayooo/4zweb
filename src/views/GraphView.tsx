@@ -52,6 +52,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Skeleton,
   useConfirm,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
@@ -789,7 +790,9 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
     ) : view === 'runtime' ? (
       <ExecutionEnv tab={tab as RuntimeTab} onTab={selectTab} />
     ) : view === 'policy' ? (
-      <PolicyPanel project={project!} />
+      // The project row arrives with the projects list, one render after a
+      // deep link or a refresh on this view; the panel reads project.id first.
+      project ? <PolicyPanel project={project} /> : <Skeleton className="h-36 w-full rounded-xl" />
     ) : null
 
   // One verdict for the buttons, from the backend action contract

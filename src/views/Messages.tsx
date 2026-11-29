@@ -21,7 +21,6 @@ import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { WorkspaceSidebar } from '@/components/WorkspaceSidebar'
 import { ChatComposer } from '@/components/ChatComposer'
 import { DeliveryEvidence, type EvidenceContext } from '@/components/DeliveryEvidence'
-import { FencePendingCard } from '@/components/FencePendingCard'
 import { OperatorInstructionsCard } from '@/components/OperatorInstructions'
 import { SenderAvatar } from '@/components/SenderAvatar'
 import { alignRecords, type Alignment } from '@/lib/alignment'
@@ -35,6 +34,7 @@ import {
   readFactNotice,
 } from '@/lib/api'
 import { fmtBytes, fmtTime } from '@/lib/format'
+import { navigate } from '@/lib/navigation'
 import { usePoll, type AsyncState } from '@/lib/hooks'
 import { useLatestScroll } from '@/lib/latest-scroll'
 import { useSessionState } from '@/lib/session-state'
@@ -284,9 +284,13 @@ function MessagesView({ board }: { board: AsyncState<BoardResponse> }) {
                 ))}
               </ul>
             </Panel>
-            <div className="flex min-h-0 shrink flex-col gap-3 overflow-y-auto overscroll-contain">
+            {/* 分栏成立时（@3xl）这一栈自己滚；更窄时外层页面容器统一滚，
+                不再出现「外层滚、栈里也滚」的双滚动条。 */}
+            <div className="flex min-h-0 shrink flex-col gap-3 @3xl:overflow-y-auto @3xl:overscroll-contain">
+              {/* 待审资产的裁决地在审批页：这里只保留一行入口与计数，
+                  不再渲染第二份队列（决策动作去 Approvals 做一次）。 */}
+              <FencePendingLink />
               <CommunicationBacklog status={communication.data} error={communication.error} people={people} onRetry={() => communication.reload()} />
-              <FencePendingCard onChanged={() => messages.reload()} />
               <OperatorInstructionsCard />
             </div>
           </div>
@@ -446,9 +450,11 @@ function MessagesView({ board }: { board: AsyncState<BoardResponse> }) {
 
           {/* The single 下发 entry: the same component as the graph's right dock,
               condensed to a chat bar so it does not cover the conversation. */}
+          {/* 输入区上限：分栏以下 30dvh（矮窗口不再吃掉近一半高度），
+              分栏以上固定 16rem，对话区保底可读。 */}
           <div
             ref={composerRef}
-            className="max-h-[min(46dvh,16rem)] shrink-0 overflow-y-auto overscroll-contain @3xl:max-h-[46dvh]"
+            className="max-h-[30dvh] shrink-0 overflow-y-auto overscroll-contain @3xl:max-h-[16rem]"
           >
             <ChatComposer
               compact
@@ -817,6 +823,31 @@ function AlignedFooter({
         </div>
       )}
     </section>
+  )
+}
+
+/** 通信侧栏的待审资产入口：审批中心（Approvals）是这一队列的裁决地，
+ *  这里不再渲染第二份可操作的清单，只报数量并链接过去。空队列不出卡。 */
+function FencePendingLink() {
+  const pending = usePoll(() => api.fencePending(), 8000)
+  const count = pending.data?.pending.length ?? 0
+  if (pending.data && count === 0) return null
+  return (
+    <Panel title="待审资产" bodyClassName="p-3" data-testid="fence-pending-card">
+      <div className="flex items-center gap-2">
+        {pending.data ? (
+          <Badge size="sm" variant="warning" className="zrcin-nums font-mono">{count}</Badge>
+        ) : (
+          <span className="text-[11px] text-ink-3">{pending.loading ? '读取待审队列…' : ''}</span>
+        )}
+        {pending.error && (
+          <span role="alert" className="min-w-0 break-all text-[11px] text-destructive">读取失败：{pending.error}</span>
+        )}
+        <Button size="xs" variant="outline" className="ml-auto shrink-0" onClick={() => navigate('?view=approvals')}>
+          去审批
+        </Button>
+      </div>
+    </Panel>
   )
 }
 

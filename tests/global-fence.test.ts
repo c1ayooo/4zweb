@@ -14,6 +14,7 @@ import {
   hitSourceLabel,
   needsEnableConfirm,
   normalizeClientFence,
+  withAllowDomainAdded,
   withCommandAdded,
   withCommandRemoved,
   withCommandUpdated,
@@ -65,6 +66,37 @@ test('saving drops placeholder ids and keeps real ones', () => {
   const wire = forSave(fence)
   assert.deepEqual(wire.commands.map((r) => r.id), ['gf-1', ''])
   assert.deepEqual(wire.domains.map((r) => r.id), ['gf-2', ''])
+})
+
+// The default-allow list rides the same wire object as the two deny lists
+// (fork patch 37). A normalizer that rebuilds the object field by field and
+// forgets it makes the page read every stored row as absent: the panel said
+// 已停用 / 还没有放行域名 while the instance was forwarding those hosts
+// (2026-11-29, 26 tool-source rows; settings.json and GET /api/fence agreed).
+test('the default-allow list survives the client shape', () => {
+  const rows = [{ id: 'allow-tool-pypi', host: 'pypi.org', desc: '工具源 · PyPI' }]
+  const fence = normalizeClientFence({ enabled_allow_domains: true, allow_domains: rows })
+  assert.equal(fence.enabled_allow_domains, true)
+  assert.deepEqual(fence.allow_domains, rows)
+  // A control plane without the list: off and empty, never undefined.
+  assert.equal(normalizeClientFence({}).enabled_allow_domains, false)
+  assert.deepEqual(normalizeClientFence({}).allow_domains, [])
+})
+
+// An allow row added in the page carries the same placeholder id as the deny
+// rows; left in place it would become the row's permanent server id.
+test('saving drops placeholder ids on allow rows too', () => {
+  const stored = {
+    ...emptyGlobalFence(),
+    enabled_allow_domains: true,
+    allow_domains: [{ id: 'allow-tool-pypi', host: 'pypi.org' }],
+  }
+  const wire = forSave(withAllowDomainAdded(stored, { id: '', host: 'goproxy.cn' }))
+  assert.deepEqual(wire.allow_domains?.map((r) => r.id), ['allow-tool-pypi', ''])
+  // A caller holding no list must not send an empty one: the server would
+  // read it as "clear the stored rows".
+  const legacy = { enabled_commands: false, commands: [], enabled_domains: false, domains: [] }
+  assert.equal('allow_domains' in forSave(legacy), false)
 })
 
 test('a list is armed only when enabled and non-empty', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, ArrowUpRight, ChevronDown, Download, FolderKanban, Pencil, Play, Plus, RefreshCw, Search, SearchX, Trash2, TriangleAlert, Upload, X } from 'lucide-react'
+import { Activity, ArrowUpRight, ChevronDown, Download, Eye, FolderKanban, Play, Plus, RefreshCw, Search, SearchX, Trash2, TriangleAlert, Upload, X } from 'lucide-react'
 import { cn } from '@cyber/theme'
 import {
   Badge,
@@ -259,6 +259,17 @@ export function Projects({
             would misread as data loss. */}
         <VulnLibraryQuarantineNotice quarantine={quarantine} />
 
+        {/* The import button lives in the page header actions, so its failure
+            report must sit at the same height — at the list's end it was
+            off-screen whenever the grid had any length. */}
+        {transferError && (
+          <div role="alert">
+            <Callout tone="destructive" icon={<TriangleAlert className="h-4 w-4" />}>
+              {transferError}
+            </Callout>
+          </div>
+        )}
+
         <section aria-labelledby="project-list-heading" aria-busy={loading || refreshing}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex min-h-6 items-baseline gap-2.5">
@@ -295,7 +306,7 @@ export function Projects({
               <EmptyState icon={SearchX} title="没有匹配的项目" description="可尝试其他项目名称、ID 或授权边界。" />
             </Panel>
           ) : (
-            <ul role="list" className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @7xl:grid-cols-3" aria-label="项目列表">
+            <ul role="list" className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @7xl:grid-cols-3" aria-label="项目列表">
               {visibleProjects.map((p, index) => {
                 const open = p.id === current
                 return (
@@ -358,6 +369,16 @@ export function Projects({
                         <Button
                           size="icon-sm"
                           variant="ghost"
+                          className="text-ink-2 hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setDeleting(p)}
+                          aria-label={`删除项目「${p.name}」`}
+                          title="删除项目"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
                           onClick={() => void exportProject(p)}
                           disabled={exporting === p.id}
                           aria-label={`导出项目「${p.name}」`}
@@ -372,17 +393,7 @@ export function Projects({
                           aria-label={`查看项目「${p.name}」的起点、终点与内置约束`}
                           title="查看起点、终点与内置约束（在项目的「项目文档」页改）"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          className="text-ink-2 hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => setDeleting(p)}
-                          aria-label={`删除项目「${p.name}」`}
-                          title="删除项目"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5" />
                         </Button>
                         {!open && (
                           <Button size="sm" variant="secondary" className="ml-1 gap-1.5" aria-label={`打开项目「${p.name}」`} onClick={() => gotoProject(p.id)}>
@@ -397,14 +408,6 @@ export function Projects({
             </ul>
           )}
         </section>
-
-        {transferError && (
-          <div role="alert">
-            <Callout tone="destructive" icon={<TriangleAlert className="h-4 w-4" />}>
-              {transferError}
-            </Callout>
-          </div>
-        )}
 
         <details className="group rounded-lg border border-hairline bg-surface-1 px-4 py-3 open:space-y-2">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-caption font-medium text-ink-2 [&::-webkit-details-marker]:hidden">

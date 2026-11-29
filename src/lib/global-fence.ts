@@ -25,18 +25,30 @@ export const HIT_ACTION_LABELS: Record<string, string> = {
 }
 
 export function emptyGlobalFence(): GlobalFence {
-  return { enabled_commands: false, commands: [], enabled_domains: false, domains: [] }
+  return {
+    enabled_commands: false,
+    commands: [],
+    enabled_domains: false,
+    domains: [],
+    enabled_allow_domains: false,
+    allow_domains: [],
+  }
 }
 
 /** The wire omits empty arrays and false switches (Go's omitempty), so a stored
- *  empty fence arrives as `{}`. Fill the two arrays once at the edge; every
- *  component below can then read them without guards. */
+ *  empty fence arrives as `{}`. Fill the lists once at the edge; every
+ *  component below can then read them without guards. The default-allow list
+ *  is part of the same wire object: a shape rebuilt without it reads every
+ *  stored allow row as absent, and the panel then says 已停用 while the
+ *  instance is forwarding those hosts. */
 export function normalizeClientFence(raw: Partial<GlobalFence> | undefined): GlobalFence {
   return {
     enabled_commands: raw?.enabled_commands ?? false,
     commands: raw?.commands ?? [],
     enabled_domains: raw?.enabled_domains ?? false,
     domains: raw?.domains ?? [],
+    enabled_allow_domains: raw?.enabled_allow_domains ?? false,
+    allow_domains: raw?.allow_domains ?? [],
   }
 }
 
@@ -72,13 +84,18 @@ function newID(): string {
 }
 
 /** The wire shape: a client-side placeholder id is dropped so the server can
- *  assign the stable one. Saved rows keep their id verbatim. */
+ *  assign the stable one. Saved rows keep their id verbatim. A fence that
+ *  never carried the default-allow list sends no list at all: the server reads
+ *  an absent key as "keep the stored rows" and an empty array as "clear them". */
 export function forSave(fence: GlobalFence): GlobalFence {
   const clean = (id: string) => (id.startsWith('draft-') ? '' : id)
   return {
     ...fence,
     commands: fence.commands.map((row) => ({ ...row, id: clean(row.id) })),
     domains: fence.domains.map((row) => ({ ...row, id: clean(row.id) })),
+    ...(fence.allow_domains
+      ? { allow_domains: fence.allow_domains.map((row) => ({ ...row, id: clean(row.id) })) }
+      : {}),
   }
 }
 

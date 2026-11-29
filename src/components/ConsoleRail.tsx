@@ -52,10 +52,13 @@ function SkipLink() {
  *  On desktop the rail can collapse to a 64px icon strip (紧凑模式). The width
  *  animates, the choice persists in localStorage, and the drawer is unaffected —
  *  a small screen has no width to save, so the collapse toggle only exists on
- *  the aside. Compact mode trades the wordmark, the section title, the project
- *  picker and the footer for one more column of page width; every remaining
- *  control keeps an accessible name, and SideNav rows expose their label
- *  through a tooltip on hover and focus.
+ *  the aside. The brand row is one persistent element across both states: its
+ *  wordmark is sized in px (63.5px ↔ 48px) with a CSS width transition, so the
+ *  logo shrinks monotonically with the folding rail — no remount, no icon swap,
+ *  no grow-then-shrink midpoint. Compact mode additionally trades the section
+ *  title, the project picker and the footer for one more column of page width;
+ *  every remaining control keeps an accessible name, and SideNav rows expose
+ *  their label through a tooltip on hover and focus.
  *
  * The drawer is a Radix dialog, which already supplies the platform modal
  * semantics (focus containment, inert background, Esc/dismiss, focus return to
@@ -104,14 +107,11 @@ export function ConsoleRail({ title, active, context, children, footer }: {
     </Button>
   )
 
-  // The drawer renders the expanded contents but never the collapse toggle: it
-  // has no narrow state to toggle into.
-  const expandedContents = (withToggle: boolean) => <>
-    <div className="zrcin-rail-brand flex shrink-0 items-center gap-2 px-5 pb-4 pt-6">
+  // The drawer always renders the expanded layout and never the collapse
+  // toggle: it has no narrow state to toggle into.
+  const drawerContents = <>
+    <div className="zrcin-rail-brand flex shrink-0 items-center px-5 pb-4 pt-6">
       <Brand />
-      {/* The toggle rides the row end: the full wordmark and the control keep
-          the row's width between them instead of a token gap. */}
-      {withToggle && <div className="ml-auto">{collapseToggle}</div>}
     </div>
     <div className="mx-3 mb-2 border-t border-hairline px-2.5 pt-3 text-caption font-medium text-ink-3">{title}</div>
     {context && <div className="mx-3 mb-3 shrink-0">{context}</div>}
@@ -120,15 +120,32 @@ export function ConsoleRail({ title, active, context, children, footer }: {
     <div className="m-3 mt-auto shrink-0 border-t border-hairline pt-3">{footer}</div>
   </>
 
-  // Compact rail: the same wordmark scales down to the strip width (no icon
-  // swap, so the brand reads identically in both states), and the arbitrary
-  // context/footer blocks are dropped rather than squeezed — the toggle and the
-  // labelled nav icons keep the rail usable at 64px.
-  const compactContents = <>
-    <div className="zrcin-rail-brand flex shrink-0 flex-col items-center gap-2.5 px-2 pb-3 pt-6">
-      <Brand compact />
-      {collapseToggle}
+  // The desktop brand row is rendered once for both states: only its classes
+  // change, so the wordmark img survives the fold and its width transition
+  // runs. Expanded, the toggle rides the row end; compact, it sits under the
+  // scaled-down wordmark.
+  const brandRow = (
+    <div className={cn(
+      'zrcin-rail-brand flex shrink-0 items-center gap-2 pb-4 pt-6',
+      collapsed ? 'flex-col items-center gap-2.5 px-2' : 'px-5',
+    )}>
+      <Brand compact={collapsed} />
+      <div className={collapsed ? 'shrink-0' : 'ml-auto shrink-0'}>{collapseToggle}</div>
     </div>
+  )
+
+  const expandedRest = <>
+    <div className="mx-3 mb-2 border-t border-hairline px-2.5 pt-3 text-caption font-medium text-ink-3">{title}</div>
+    {context && <div className="mx-3 mb-3 shrink-0">{context}</div>}
+    {children}
+    <ThemeRailToggle />
+    <div className="m-3 mt-auto shrink-0 border-t border-hairline pt-3">{footer}</div>
+  </>
+
+  // Compact rail: the arbitrary context/footer blocks are dropped rather than
+  // squeezed — the toggle and the labelled nav icons keep the rail usable at
+  // 64px.
+  const compactRest = <>
     {children}
     <ThemeRailToggle compact />
   </>
@@ -148,7 +165,8 @@ export function ConsoleRail({ title, active, context, children, footer }: {
         )}
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        {collapsed ? compactContents : expandedContents(true)}
+        {brandRow}
+        {collapsed ? compactRest : expandedRest}
       </aside>
     </RailCompactContext.Provider>
   )
@@ -164,7 +182,7 @@ export function ConsoleRail({ title, active, context, children, footer }: {
         }}>
           <SheetTitle className="sr-only">{title}导航</SheetTitle>
           <SheetDescription className="sr-only">选择页面；按 Escape 或关闭按钮返回工作区。</SheetDescription>
-          {expandedContents(false)}
+          {drawerContents}
         </SheetContent>
       </Sheet>
     </header>

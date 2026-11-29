@@ -16,14 +16,8 @@ export function Decisions({ board }: { board?: BoardResponse }) {
     <Page
       title="决策"
       subtitle="局部意图自行推进；这里记录需要全局判断的原因、实际动作与用量。暂停或调用失败时，待处理事件会保留。"
-      meta={
-        d?.enabled ? (
-          <>
-            <span className="zrcin-nums font-mono text-[11px] text-ink-3">{fmtInt(d.rounds)} 轮</span>
-            <span className="zrcin-nums font-mono text-[11px] text-ink-3">{fmtInt(d.tokens_total)} tokens</span>
-          </>
-        ) : undefined
-      }
+      // 决策记录是逐行阅读的文字；超宽屏限制行宽居中，保持可读量度。
+      className="mx-auto w-full max-w-[72rem]"
       actions={
         <Button size="sm" variant="outline" disabled={list.loading} onClick={() => list.reload()}>
           刷新

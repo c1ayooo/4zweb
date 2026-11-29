@@ -180,7 +180,7 @@ function SettingsTabs({ tab, onTab }: { tab: SettingsTab; onTab: (tab: SettingsT
     variant="ghost"
     className="min-w-0 gap-2 px-3.5"
     onClick={() => onTab(item.id)}
-   ><Icon className="size-4 shrink-0" aria-hidden="true" />{item.label}</Button>
+   ><Icon className="size-4 shrink-0" aria-hidden="true" /><span className="@max-[22rem]:hidden">{item.label}</span></Button>
   ))}
  </div>
 }
@@ -448,7 +448,7 @@ export function TrafficRetentionPanel({ settings }: { settings: AsyncState<Setti
  }
  const storedBytes = data?.traffic_body_retention_bytes
  return <Panel
-  title="流量捕获"
+  title="捕获保留上限"
   extra={<Badge variant="outline" size="sm">scan 节点 · 所有项目共享</Badge>}
   bodyClassName="@container space-y-3"
   data-testid="traffic-retention"
@@ -496,8 +496,6 @@ export function TrafficRetentionPanel({ settings }: { settings: AsyncState<Setti
    <div className="flex flex-wrap items-center gap-2 @md:pt-[26px]">
     <Button
      type="button"
-     size="sm"
-     variant="secondary"
      onClick={() => void save()}
      disabled={busy || !data || !dirty}
      aria-busy={busy}
@@ -651,7 +649,7 @@ function AccountPanel() {
   }
  }
 
- return <Panel title="账号与安全" extra={<Badge variant="outline" size="sm">单管理员 · 修改需当前密码</Badge>} bodyClassName="grid items-start gap-6 @min-[60rem]:grid-cols-2">
+ return <Panel title="账号与安全" extra={<Badge variant="outline" size="sm">单管理员 · 修改需当前密码</Badge>} bodyClassName="grid items-start gap-6 @3xl:grid-cols-2">
   <form noValidate onSubmit={rename} className="space-y-4">
    <SettingsField id={id('rename-user')} label="新用户名" hintID={id('rename-user-hint')} hint="3–32 位字母、数字、下划线或连字符。">
     <Input id={id('rename-user')} aria-label="新用户名" aria-describedby={id('rename-user-hint')} type="text" autoComplete="username" spellCheck={false} autoCapitalize="none" enterKeyHint="next" value={newName} onChange={e=>{setNewName(e.target.value); setRenameError(''); setRenameNotice('')}} placeholder="新的登录用户名" />
@@ -771,7 +769,7 @@ function RuntimeConcurrencyPanel({ runtime }: { runtime: AsyncState<RuntimeSetti
      />
     </SettingsField>
     <div className="flex flex-wrap items-center gap-2 @md:pt-[26px]">
-     <Button type="button" size="sm" variant="secondary" onClick={() => void save()} disabled={busy || !runtime.data || !dirty} aria-busy={busy}>
+     <Button type="button" onClick={() => void save()} disabled={busy || !runtime.data || !dirty} aria-busy={busy}>
       {busy && <Spinner size="sm" className="h-3.5 w-3.5" />}
       {busy ? '保存中…' : '保存并发'}
      </Button>

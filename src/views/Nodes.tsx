@@ -9,8 +9,8 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { Check, Copy, RefreshCw, SquareTerminal } from 'lucide-react'
 import { Badge, Button, Callout, EmptyState, SkeletonList, StatusDot } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, Panel } from '@/components/Page'
-import { NodeCards, type NodeCardsData } from '@/components/NodeCards'
+import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
+import { NodeCards, ResourceRingsRow } from '@/components/NodeCards'
 import { NodeDeployRail, type DeployMode } from '@/components/NodeDeployRail'
 import { RowMenu } from '@/components/NodeRowMenu'
 import { api } from '@/lib/api'
@@ -30,12 +30,12 @@ import {
   formatBytes,
   formatSince,
   groupNodes,
+  nodeDot,
   pendingEnrollments,
   recipeLabel,
   remoteSessions,
   remoteStatus,
   sessionOf,
-  type ResourceRings,
 } from '@/lib/remote-nodes'
 import type { DeployJob, EnrollmentView, NodeInfo, SshDeployRequest } from '@/lib/types'
 
@@ -48,19 +48,10 @@ const NodeTerminal = lazy(() =>
 const STATUS_TONE: Record<string, string> = {
   online: 'text-success',
   reconnecting: 'text-warning',
-  destroying: 'text-destructive',
+  destroying: 'text-warning',
   destroyed: 'text-ink-3',
-  offline: 'text-ink-3',
+  offline: 'text-destructive',
   unknown: 'text-ink-3',
-}
-
-const STATUS_DOT: Record<string, 'online' | 'warning' | 'pending' | 'idle'> = {
-  online: 'online',
-  reconnecting: 'warning',
-  destroying: 'pending',
-  destroyed: 'idle',
-  offline: 'idle',
-  unknown: 'idle',
 }
 
 function CopyCommandButton({ text, disabled }: { text: string; disabled?: boolean }) {
@@ -224,7 +215,7 @@ export function Nodes() {
         </Button>
       }
     >
-      <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain py-1 @4xl:flex-row @4xl:overflow-hidden">
+      <div className={cn('flex h-full min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain @4xl:flex-row @4xl:overflow-hidden', pageBodyPad, pageGutter)}>
         <div className="min-w-0 flex-none space-y-4 @4xl:flex-1 @4xl:overflow-y-auto @4xl:pr-1">
           <p role="status" aria-live="polite" className="sr-only">
             执行节点共 {nodes.length} 个，其中远程 {groups.remote.length} 个、待回连 {pending.length} 条{notice ? `；${notice}` : ''}
@@ -254,12 +245,12 @@ export function Nodes() {
               <EmptyState
                 icon={SquareTerminal}
                 title="没有执行节点"
-                description="右侧接入一台远程节点，或检查本机 Hub 与 scan。"
+                description="在执行环境接入一台远程节点，或检查本机 Hub 与 scan。"
               />
             </Panel>
           )}
 
-          <div className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-4 @5xl:grid-cols-2">
             {deployRows.length > 0 && (
               <Panel
                 title="部署中"
@@ -386,12 +377,15 @@ export function Nodes() {
         <div
           className={cn(
             'min-w-0 flex-none pb-1 @4xl:w-96 @4xl:shrink-0 @4xl:max-h-full @4xl:overflow-y-auto @4xl:pr-1',
-            terminal ? 'flex h-[420px] flex-col gap-2 @4xl:h-auto' : '',
           )}
         >
-          {terminal ? (
-            <>
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl">
+          {/* The terminal no longer replaces the deploy rail: an SSH deploy is a
+              long-running job whose step list, log and failure reason were all
+              unmounted the moment a terminal opened. Both now stack, and the
+              rail scrolls (@4xl:overflow-y-auto above). */}
+          {terminal && (
+            <div className="flex flex-col gap-2 pb-1">
+              <div className="flex h-[min(420px,55dvh)] min-h-[200px] flex-col overflow-hidden rounded-xl">
                 <Suspense
                   fallback={
                     <div className="zrcin-panel flex h-full min-h-[200px] flex-col gap-3 rounded-xl p-4">
@@ -406,9 +400,9 @@ export function Nodes() {
               <p className="zrcin-break px-1 font-mono text-[11px] leading-4 text-ink-3">
                 终端运行在所选 scan 节点；关闭面板不会停止节点。
               </p>
-            </>
-          ) : (
-            <Panel title="部署" bodyClassName="p-3">
+            </div>
+          )}
+          <Panel title="部署" bodyClassName="p-3">
               {remote.error && !enrollments.data && !remote.data ? (
                 <Callout tone="warning">无法读取接入状态：{remote.error}</Callout>
               ) : null}
@@ -465,7 +459,6 @@ export function Nodes() {
                 }}
               />
             </Panel>
-          )}
         </div>
       </div>
     </Page>
@@ -515,7 +508,7 @@ function NodeGroup({
           return (
             <li key={n.id} className={cn('group px-3 py-2 transition-colors', terminal === n.id ? 'bg-primary/[0.09] shadow-[inset_2px_0_0_var(--primary)]' : 'hover:bg-surface-2')}>
               <div className="flex items-center gap-2.5">
-                <StatusDot status={STATUS_DOT[status.kind]} />
+                <StatusDot status={nodeDot(status.kind, cards.health.state)} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="zrcin-break font-mono text-[13px] font-medium leading-5 text-ink">
@@ -528,8 +521,11 @@ function NodeGroup({
                       </span>
                     </span>
                   </div>
-                  <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-2">{resourceSummary(cards.rings)}</p>
-                  {n.endpoint && <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
+                  {/* 三环默认可见：状态颜色之外，资源占用一眼可读；悬停看具体数值。 */}
+                  <div className="mt-2">
+                    <ResourceRingsRow rings={cards.rings} size={44} className="justify-start gap-x-5" />
+                  </div>
+                  {n.endpoint && <p className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button
@@ -585,12 +581,20 @@ function LocalGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, onC
           return (
             <li key={n.id} className="group px-3 py-2 hover:bg-surface-2">
               <div className="flex items-center gap-2.5">
-                <StatusDot status={runtime.status === 'online' ? 'online' : runtime.status === 'warning' ? 'warning' : 'idle'} />
+                <StatusDot status={nodeDot(runtime.status, cards.health.state)} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="zrcin-break font-mono text-[13px] font-medium leading-5 text-ink">{n.name || n.id}</span>
                     <span className="hidden flex-wrap items-center gap-x-2.5 gap-y-1 group-hover:flex group-focus-within:flex">
-                      <span className={cn('text-xs', runtime.status === 'online' ? 'text-success' : runtime.status === 'warning' ? 'text-warning' : 'text-ink-3')}>
+                      <span
+                        className={cn(
+                          'text-xs',
+                          runtime.status === 'online' && 'text-success',
+                          runtime.status === 'warning' && 'text-warning',
+                          runtime.status === 'error' && 'text-destructive',
+                          runtime.status === 'idle' && 'text-ink-3',
+                        )}
+                      >
                         {runtime.label}
                       </span>
                       {n.capabilities?.includes('scan-capture') && (
@@ -601,8 +605,11 @@ function LocalGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, onC
                       {n.project_default && <span className="text-[11px] text-ink-3">项目默认</span>}
                     </span>
                   </div>
-                  <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-2">{resourceSummary(cards.rings)}</p>
-                  {n.endpoint && <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
+                  {/* 三环默认可见：状态颜色之外，资源占用一眼可读；悬停看具体数值。 */}
+                  <div className="mt-2">
+                    <ResourceRingsRow rings={cards.rings} size={44} className="justify-start gap-x-5" />
+                  </div>
+                  {n.endpoint && <p className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button
@@ -642,11 +649,4 @@ function LocalGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, onC
 function osArch(os?: string, arch?: string): string {
   if (!os && !arch) return ''
   return [os, arch].filter(Boolean).join('/')
-}
-
-/** 资源占用的一行摘要。没有采样就明说，不用 0% 谎报。 */
-function resourceSummary(rings: ResourceRings): string {
-  const pct = (v: number | null) => (v == null ? '—' : `${Math.round(Math.min(1, Math.max(0, v)) * 100)}%`)
-  if (rings.cpu == null && rings.mem == null && rings.disk == null) return '资源暂无采样，等待首次心跳'
-  return `CPU ${pct(rings.cpu)} · 内存 ${pct(rings.mem)} · 磁盘 ${pct(rings.disk)}`
 }

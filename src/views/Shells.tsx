@@ -21,7 +21,7 @@ import {
   useConfirm,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, Panel } from '@/components/Page'
+import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { api } from '@/lib/api'
 import { useLoad, usePoll } from '@/lib/hooks'
 import { describeShellResult, encodeShellWrite, outputPreview, protocolLabel, shellNodeLabel, shellStatusView } from '@/lib/shells'
@@ -54,7 +54,7 @@ export function Shells() {
         </div>
       }
     >
-      <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain py-1 @4xl:flex-row @4xl:overflow-hidden">
+      <div className={cn('flex h-full min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain @4xl:flex-row @4xl:overflow-hidden', pageBodyPad, pageGutter)}>
         <div className="min-w-0 flex-none space-y-3 @4xl:flex-1 @4xl:overflow-y-auto @4xl:pr-1">
           {shells.error && <Callout tone="destructive">{shells.error}</Callout>}
           {shells.loading && (
@@ -116,7 +116,10 @@ export function Shells() {
           )}
         </div>
 
-        <div className="min-w-0 flex-none pb-1 @4xl:w-[30rem]">
+        {/* The split container clips overflow at @4xl, so the detail rail must
+            own its scroll: without it a long result log is cut off with no way
+            to reach it (the left rail already scrolls the same way). */}
+        <div className="min-w-0 flex-none pb-1 @4xl:w-[30rem] @4xl:max-h-full @4xl:overflow-y-auto @4xl:pl-1">
           {registering ? (
             <RegisterPanel
               onClose={() => setRegistering(false)}
@@ -137,7 +140,7 @@ export function Shells() {
             />
           ) : (
             <Panel bodyClassName="p-4">
-              <EmptyState icon={ShieldAlert} title="选择一个壳" description="左侧列表里的每个壳都能执行命令、管理文件、自删除。" />
+              <EmptyState icon={ShieldAlert} title="选择一个壳" description="列表里的每个壳都能执行命令、管理文件、自删除。" />
             </Panel>
           )}
         </div>
@@ -274,7 +277,8 @@ function ShellDetail({ shell, onChanged, onForgotten }: { shell: ShellView; onCh
         <Button size="xs" variant="outline" disabled={busy} onClick={() => void run({ kind: 'info' }, '信息')}>
           信息
         </Button>
-        <Button size="xs" variant="outline" disabled={busy || shell.status === 'removed'} onClick={() => void remove()}>
+        {/* 自删除作用于目标本体且不可逆：用破坏色与台账删除区分开。 */}
+        <Button size="xs" variant="destructive" disabled={busy || shell.status === 'removed'} onClick={() => void remove()}>
           <Trash2 className="h-3 w-3" aria-hidden="true" />
           自删除
         </Button>

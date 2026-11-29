@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Badge, Callout, Skeleton } from '@cyber/ui'
-import { Panel } from '@/components/Page'
+import { Page, Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import { AuditTrail } from '@/components/AuditTrail'
 import { ScopeRulesCard } from '@/components/ScopeRulesCard'
@@ -63,65 +63,72 @@ export function PolicyPanel({ project, onDirty }: {
   const fence = policy ? FENCE_LABELS[policy.fence_mode] : null
 
   return (
-    <div className="space-y-4">
-      {error && <Callout tone="destructive">{error}</Callout>}
-      {loading && !policy && <Skeleton className="h-36 w-full rounded-xl" />}
+    // This view renders its own Page like every other panel: GraphView's
+    // container clips overflow, so without Page the audit list and rule editor
+    // were unreachable below the fold (no header, no gutter, no scroll).
+    <Page title="策略" subtitle="围栏状态、机器可匹配的测试范围与保底审计。">
+      <div className="space-y-5">
+        {error && <Callout tone="destructive">{error}</Callout>}
+        {loading && !policy && <Skeleton className="h-36 w-full rounded-xl" />}
 
-      {fence && (
-        <Panel title="范围与拦截">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Badge variant={fence.tone}>{fence.label}</Badge>
-            <span className="text-[12px] text-ink-3">{fence.hint}</span>
-          </div>
-          <ScopeRulesCard
-            project={project}
-            onSaved={reload}
-            onDirty={onDirty ?? (() => {})}
-          />
-        </Panel>
-      )}
+        {fence && (
+          // Section heading, not a Panel: ScopeRulesCard is already a card and
+          // cards stay flat (no card inside card).
+          <section aria-label="范围与拦截" className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={fence.tone}>{fence.label}</Badge>
+              <span className="text-[12px] text-ink-3">{fence.hint}</span>
+            </div>
+            <ScopeRulesCard
+              project={project}
+              onSaved={reload}
+              onDirty={onDirty ?? (() => {})}
+            />
+          </section>
+        )}
 
-      {policy?.audit.guaranteed && (
-        <Panel title="命令审计（保底）">
-          <p className="mb-2 text-[12px] text-ink-3">执行端内置规则，始终开启，不可被项目配置关闭。</p>
-          <Callout tone="info">
-            高危命令（破坏类、凭据外传类等）始终审计并入库，reason 带内置标记。项目策略只能把它升级为
-            挂审/拒绝，不能降低——关掉围栏只放行流量，不影响审计强度。待审批的工具调用在
-            「访问与交接」收件箱处理。
-          </Callout>
-          <div className="mt-3">
-            <AuditTrail projectId={project.id} />
-          </div>
-        </Panel>
-      )}
+        {policy?.audit.guaranteed && (
+          <Panel title="命令审计（保底）">
+            <p className="mb-2 text-[12px] text-ink-3">执行端内置规则，始终开启，不可被项目配置关闭。</p>
+            <Callout tone="info">
+              高危命令（破坏类、凭据外传类等）始终审计并入库，reason 带内置标记。项目策略只能把它升级为
+              挂审/拒绝，不能降低——关掉围栏只放行流量，不影响审计强度。待审批的工具调用在
+              「访问与交接」收件箱处理。
+            </Callout>
+            <div className="mt-3">
+              <AuditTrail projectId={project.id} />
+            </div>
+          </Panel>
+        )}
 
-      {policy?.capture && (
-        <Panel title="流量捕获（主机级）">
-          <p className="mb-2 text-[12px] text-ink-3">
-            一个捕获实例服务全部项目；修改请到「设置 → 流量捕获」。
-          </p>
-          <dl className="grid gap-x-6 gap-y-1.5 text-[12px] sm:grid-cols-[9rem_1fr]">
-            <dt className="text-ink-3">捕获模式</dt>
-            <dd className="text-ink">
-              {policy.capture.capture_mode || 'relay'}（relay 透传时不做 MITM，只记录元数据）
-            </dd>
-            <dt className="text-ink-3">HTTPS 解密</dt>
-            <dd className="text-ink">{policy.capture.decrypt_https ? '开启' : '关闭'}</dd>
-            {policy.capture.ca_fingerprint && (
-              <>
-                <dt className="text-ink-3">CA 指纹</dt>
-                <dd className="break-all font-mono text-[11px] text-ink">{policy.capture.ca_fingerprint}</dd>
-              </>
-            )}
-            {policy.capture.reason && (
-              <>
-                <dt className="text-ink-3">说明</dt>
-                <dd className="text-ink-3">{policy.capture.reason}</dd>
-              </>
-            )}
-          </dl>
-        </Panel>
-      )}
-    </div>
+        {policy?.capture && (
+          <Panel title="流量捕获（主机级）">
+            <p className="mb-2 text-[12px] text-ink-3">
+              一个捕获实例服务全部项目；修改请到「设置 → 流量捕获」。
+            </p>
+            <dl className="grid gap-x-6 gap-y-1.5 text-[12px] sm:grid-cols-[9rem_1fr]">
+              <dt className="text-ink-3">捕获模式</dt>
+              <dd className="text-ink">
+                {policy.capture.capture_mode || 'relay'}（relay 透传时不做 MITM，只记录元数据）
+              </dd>
+              <dt className="text-ink-3">HTTPS 解密</dt>
+              <dd className="text-ink">{policy.capture.decrypt_https ? '开启' : '关闭'}</dd>
+              {policy.capture.ca_fingerprint && (
+                <>
+                  <dt className="text-ink-3">CA 指纹</dt>
+                  <dd className="break-all font-mono text-[11px] text-ink">{policy.capture.ca_fingerprint}</dd>
+                </>
+              )}
+              {policy.capture.reason && (
+                <>
+                  <dt className="text-ink-3">说明</dt>
+                  <dd className="text-ink-3">{policy.capture.reason}</dd>
+                </>
+              )}
+            </dl>
+          </Panel>
+        )}
+      </div>
+    </Page>
   )
 }

@@ -70,3 +70,16 @@ test('a node whose egress change has not applied yet says so on its card', () =>
     data: { ...applied, tone: 'warning' as const, label: '降级' }, ariaLabel: 'verify-node 的详情卡片',
   })).includes('变更待生效'))
 })
+
+// 复现：环形图曾被减配成只有百分比，具体数值与说明只能去别处找。环的
+// 无障碍标签必须携带悬停详情里的同一份具体数值（CPU 精确到一位小数、
+// 内存的已用/总量、磁盘的剩余量），缺采样的环明说而不是报 0。
+test('each ring carries its concrete values for the hover detail and assistive tech', () => {
+  const cards = nodeCardData({ id: 'scan_6032', name: 'verify-node', transport: 'aop' } as NodeInfo, session)
+  const html = renderToStaticMarkup(React.createElement(NodeCards, {
+    data: { ...cards, tone: 'warning' as const, label: '降级' }, ariaLabel: 'verify-node 的详情卡片',
+  }))
+  assert.ok(html.includes('CPU 使用率 38%，38%'), 'the cpu ring carries the percent')
+  assert.ok(html.includes('6.0 GB / 16 GB'), 'the memory ring carries used/total')
+  assert.ok(html.includes('剩余 4.0 GB'), 'the disk ring carries what is left')
+})

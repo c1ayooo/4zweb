@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Badge, Button, Callout, Field, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner, Switch } from '@cyber/ui'
+import { Badge, Button, Callout, Field, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Spinner, Switch, useConfirm } from '@cyber/ui'
 import { Panel } from './Page'
 import { api } from '@/lib/api'
 import { EGRESS_PROXY_SCHEMES, type EgressProxyScheme, type ProjectInfo } from '@/lib/types'
@@ -90,6 +90,7 @@ export function ProxyCard({ project, onSaved, onDirty }: {
   onSaved: () => void
   onDirty: (id: string, dirty: boolean) => void
 }) {
+  const confirm = useConfirm()
   const baseline = useRef(draftFromProject(project))
   const [draft, setDraft] = useState(baseline.current)
   const [busy, setBusy] = useState(false)
@@ -135,7 +136,15 @@ export function ProxyCard({ project, onSaved, onDirty }: {
   }
 
   async function clear() {
-    if (lock.current) return
+    // clear() writes proxy:null immediately (not through the draft), so one
+    // mis-click used to wipe the stored endpoint with no way back.
+    const ok = await confirm({
+      title: `清除「${project.name}」的出网代理？`,
+      description: '清除后该项目回到节点默认代理，随下一执行回合生效。',
+      confirmLabel: '清除',
+      destructive: true,
+    })
+    if (!ok) return
     lock.current = true
     setBusy(true)
     try {

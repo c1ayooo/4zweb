@@ -84,6 +84,23 @@ export function Assets() {
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setImportOpen(true)}>
             <Upload className="h-3.5 w-3.5" /> 导入
           </Button>
+          {/* 搜索与围栏筛选收进同一行：此前搜索在正文、围栏 chip 在页头，
+              中间隔整条页头，同一张表的两个筛选条件互相看不见。 */}
+          <div className="relative w-[210px] max-w-full">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
+            <Input
+              aria-label="筛选域名或主机"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="筛选域名、IP 或主机"
+              className="h-8 pl-8 text-[12px]"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
           <ToggleGroup
             value={view}
             onValueChange={(value) => setView(value as 'table' | 'graph')}
@@ -118,22 +135,6 @@ export function Assets() {
         <AssetGraphPanel current={location.pathname} />
       ) : (
         <div className="space-y-3">
-          <div className="relative max-w-xl">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
-            <Input
-              aria-label="筛选域名或主机"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="筛选域名、IP 或主机"
-              className="h-8 pl-8 text-[12px]"
-              inputMode="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
-
           {table.error && (
             <Callout tone="destructive">
               {table.error}
@@ -165,20 +166,20 @@ export function Assets() {
                 role="region"
                 aria-label="资产表"
                 tabIndex={0}
-                className="zrcin-scroll max-h-[min(640px,72vh)] overflow-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                className="zrcin-scroll @container max-h-[min(640px,72vh)] overflow-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
               >
                 <table className="w-full min-w-0 border-separate border-spacing-0 text-[12px]">
                   <caption className="sr-only">每行一个域名或网段：主机、URL、请求、围栏、漏洞、测试与最近活动</caption>
                   <thead className="sticky top-0 z-10 bg-surface-2 text-left text-[11px] font-medium text-ink-3">
                     <tr>
                       <th scope="col" className="border-b border-hairline px-3 py-2 font-medium">域名 / 网段</th>
-                      <th scope="col" className="hidden w-[64px] border-b border-hairline px-3 py-2 text-right font-medium sm:table-cell">主机</th>
-                      <th scope="col" className="hidden w-[64px] border-b border-hairline px-3 py-2 text-right font-medium sm:table-cell">URL</th>
-                      <th scope="col" className="hidden w-[160px] border-b border-hairline px-3 py-2 font-medium md:table-cell">请求 · 状态</th>
+                      <th scope="col" className="hidden w-[64px] border-b border-hairline px-3 py-2 text-right font-medium @xl:table-cell">主机</th>
+                      <th scope="col" className="hidden w-[64px] border-b border-hairline px-3 py-2 text-right font-medium @xl:table-cell">URL</th>
+                      <th scope="col" className="hidden w-[160px] border-b border-hairline px-3 py-2 font-medium @3xl:table-cell">请求 · 状态</th>
                       <th scope="col" className="w-[88px] border-b border-hairline px-3 py-2 font-medium">围栏</th>
-                      <th scope="col" className="hidden w-[64px] border-b border-hairline px-3 py-2 text-right font-medium sm:table-cell">漏洞</th>
+                      <th scope="col" className="hidden w-[64px] border-b border-hairline px-3 py-2 text-right font-medium @xl:table-cell">漏洞</th>
                       <th scope="col" className="w-[88px] border-b border-hairline px-3 py-2 font-medium">测试</th>
-                      <th scope="col" className="hidden w-[120px] border-b border-hairline px-3 py-2 font-medium lg:table-cell">最近活动</th>
+                      <th scope="col" className="hidden w-[120px] border-b border-hairline px-3 py-2 font-medium @4xl:table-cell">最近活动</th>
                       <th scope="col" className="w-10 border-b border-hairline px-2 py-2"><span className="sr-only">打开</span></th>
                     </tr>
                   </thead>
@@ -250,9 +251,9 @@ function AssetTableRow({ row, onOpen }: { row: AssetRow; onOpen: () => void }) {
         <span className="zrcin-break font-mono text-[13px] font-medium text-ink">{row.key}</span>
         <span className="ml-2 text-[11px] text-ink-3">{kindLabel(row.kind)}</span>
       </td>
-      <td className="zrcin-nums hidden px-3 py-2.5 text-right font-mono text-[11px] text-ink-2 sm:table-cell">{row.host_count}</td>
-      <td className="zrcin-nums hidden px-3 py-2.5 text-right font-mono text-[11px] text-ink-2 sm:table-cell">{row.urls}</td>
-      <td className="hidden px-3 py-2.5 text-[11px] text-ink-2 md:table-cell">
+      <td className="zrcin-nums hidden px-3 py-2.5 text-right font-mono text-[11px] text-ink-2 @xl:table-cell">{row.host_count}</td>
+      <td className="zrcin-nums hidden px-3 py-2.5 text-right font-mono text-[11px] text-ink-2 @xl:table-cell">{row.urls}</td>
+      <td className="hidden px-3 py-2.5 text-[11px] text-ink-2 @3xl:table-cell">
         <span className="zrcin-nums font-mono">{row.requests}</span>
         {statuses && <span className="ml-2 font-mono text-[11px] text-ink-3">{statuses}</span>}
       </td>
@@ -261,7 +262,7 @@ function AssetTableRow({ row, onOpen }: { row: AssetRow; onOpen: () => void }) {
           {FENCE_LABELS[fenceStateOf(row)]}
         </Badge>
       </td>
-      <td className="zrcin-nums hidden px-3 py-2.5 text-right font-mono text-[11px] text-ink-2 sm:table-cell">
+      <td className="zrcin-nums hidden px-3 py-2.5 text-right font-mono text-[11px] text-ink-2 @xl:table-cell">
         {row.vulns > 0 ? <span className="text-warning">{row.vulns}</span> : 0}
       </td>
       <td className="px-3 py-2.5">
@@ -269,7 +270,7 @@ function AssetTableRow({ row, onOpen }: { row: AssetRow; onOpen: () => void }) {
           {tested.label}
         </Badge>
       </td>
-      <td className="hidden px-3 py-2.5 font-mono text-[11px] text-ink-3 lg:table-cell">
+      <td className="hidden px-3 py-2.5 font-mono text-[11px] text-ink-3 @4xl:table-cell">
         {row.last_seen ? fmtTime(row.last_seen) : '—'}
       </td>
       <td className="px-2 py-2.5">
