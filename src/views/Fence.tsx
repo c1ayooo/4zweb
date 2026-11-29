@@ -154,10 +154,10 @@ export function Fence() {
         summary ? (
           <span className="flex flex-wrap items-center gap-2 text-[11px] text-ink-3">
             <Badge size="sm" variant={summary.commandsArmed ? 'destructive' : 'muted'}>
-              命令 {summary.commandsArmed ? '生效中' : '未生效'} · {summary.commands}
+              命令 {summary.commandsArmed ? '判定中' : '已停用'} · {summary.commands}
             </Badge>
             <Badge size="sm" variant={summary.domainsArmed ? 'destructive' : 'muted'}>
-              域名 {summary.domainsArmed ? '生效中' : '未生效'} · {summary.domains}
+              域名 {summary.domainsArmed ? '判定中' : '已停用'} · {summary.domains}
             </Badge>
           </span>
         ) : undefined
@@ -260,7 +260,7 @@ function AllowDomainList({
   const rows = fence.allow_domains ?? []
   return (
     <Panel
-      title="默认放行域名"
+      title="默认放行域名（仅域名判定）"
       extra={
         <span className="flex items-center gap-2 text-[11px] text-ink-3">
           <Button size="xs" variant="outline" disabled={busy} onClick={() => void onPreset()}>
@@ -643,8 +643,10 @@ function AuditPanel({ version }: { version: number }) {
       )}
       {hits.data && (hits.data.hits ?? []).length > 0 && (
         <>
-          <div className="zrcin-scroll max-h-[min(520px,58vh)] overflow-auto overscroll-contain [scrollbar-width:thin]">
-            <table className="w-full min-w-[720px] border-separate border-spacing-0 text-[11.5px]">
+          {/* 窄容器降级为行卡（UI DESIGN §7.2）：表格在 @3xl 以下不再硬撑
+              720px 横向滚动，改为每条命中一张卡。 */}
+          <div className="zrcin-scroll max-h-[min(520px,58vh)] overflow-auto overscroll-contain [scrollbar-width:thin] @container">
+            <table className="hidden w-full min-w-[720px] border-separate border-spacing-0 text-[11.5px] @3xl:table">
               <thead className="sticky top-0 z-10 bg-surface-2 text-left text-[11px] font-medium text-ink-3">
                 <tr>
                   <th scope="col" className="border-b border-hairline px-3 py-1.5 font-medium">时间</th>
@@ -662,6 +664,11 @@ function AuditPanel({ version }: { version: number }) {
                 ))}
               </tbody>
             </table>
+            <ul role="list" aria-label="命中记录" className="divide-y divide-hairline @3xl:hidden">
+              {(hits.data.hits ?? []).map((hit, index) => (
+                <AuditCard key={`${hit.project_id}-${hit.run_id}-${hit.rule_id}-${hit.at}-${index}`} hit={hit} />
+              ))}
+            </ul>
           </div>
           <p className="border-t border-hairline px-3 py-1.5 text-[11px] text-ink-3">
             共 {hits.data.total} 条{hits.data.total > hits.data.hits.length ? `，显示最近 ${hits.data.hits.length} 条` : ''}
@@ -691,6 +698,28 @@ function AuditRow({ hit }: { hit: FenceHit }) {
         <Badge size="sm" variant={review ? 'warning' : 'destructive'}>{hitActionLabel(hit)}</Badge>
       </td>
     </tr>
+  )
+}
+
+/** 审计表的窄容器形态：一行一卡，信息顺序与表格列一致。 */
+function AuditCard({ hit }: { hit: FenceHit }) {
+  const review = hit.action === 'review'
+  return (
+    <li className="space-y-1 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="zrcin-nums whitespace-nowrap font-mono text-[11px] text-ink-3">{fmtTime(hit.at)}</span>
+        <span className="zrcin-break min-w-0 truncate text-[11px] text-ink-2">{hit.project || hit.project_id}</span>
+        <Badge size="sm" variant={hit.source === 'global' ? 'primary' : 'secondary'} className="ml-auto shrink-0">
+          {hitSourceLabel(hit.source)}
+        </Badge>
+        <Badge size="sm" variant={review ? 'warning' : 'destructive'} className="shrink-0">{hitActionLabel(hit)}</Badge>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-2">
+        <span>{hitKindLabel(hit.kind)}</span>
+        <span className="zrcin-break min-w-0 truncate font-mono text-ink-3" title={hitRuleText(hit)}>{hitRuleText(hit)}</span>
+      </div>
+      <p className="zrcin-break font-mono text-[11px] text-ink-2" title={hit.content}>{hit.content}</p>
+    </li>
   )
 }
 

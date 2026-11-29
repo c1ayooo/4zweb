@@ -314,13 +314,13 @@ function TasksTable({
             keeps cell borders painted while the header moves over the rows. */}
         <thead className="sticky top-0 z-10 bg-surface-2 text-left text-[11px] font-medium text-ink-3">
           <tr>
-            <th scope="col" className="w-[104px] border-b border-hairline px-2.5 py-2 font-medium @sm:w-[130px]">
+            <th scope="col" className="w-[76px] border-b border-hairline px-2.5 py-2 font-medium @sm:w-[130px]">
               项目
             </th>
             <th scope="col" className="border-b border-hairline px-2.5 py-2 font-medium">
               运行
             </th>
-            <th scope="col" className="w-[84px] border-b border-hairline px-2.5 py-2 font-medium">
+            <th scope="col" className="w-[72px] border-b border-hairline px-2.5 py-2 font-medium @sm:w-[84px]">
               状态
             </th>
             <th scope="col" className="hidden w-[96px] border-b border-hairline px-2.5 py-2 text-right font-medium @sm:table-cell">
@@ -719,6 +719,10 @@ export function Fleet() {
                     >
                       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
                       <span className="truncate font-mono text-ink-2">{node.id}</span>
+                      {/* 离线与未探测必须文字可见：颜色点 + hover title 不够，
+                          副标题承诺的「节点状态」在窄屏里不能只靠悬停兑现。 */}
+                      {!known && <span className="shrink-0 text-ink-3">未探测</span>}
+                      {known && !health.online && <span className="shrink-0 text-destructive">离线</span>}
                       {node.health?.capabilities?.includes('scan-capture') && (
                         <span className="shrink-0 rounded bg-warning/15 px-1 font-mono text-[11px] text-warning" title="capture 配方：无扫描引擎，隐式派发不会落到该节点">capture</span>
                       )}

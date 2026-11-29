@@ -563,6 +563,9 @@ function StanceStrip({
   const allMet = status.goalsTotal > 0 && status.goalsMet >= status.goalsTotal
   const pending = Math.max(0, board.intents.pending - (board.intents.held ?? 0))
   const blocked = (board.operator_frontier ?? board.frontier ?? []).filter((f) => !f.ready).length
+  // 静默 run（>5 分钟无脉搏）不再只藏在默认折叠的诊断区：数量直接进
+  // 「在跑执行」的 hint，首屏一眼可见。
+  const quietRuns = (board.running_intents ?? []).filter((it) => (it.pulse?.idle_seconds ?? 0) >= QUIET_SECONDS)
   const limit = project?.max_runs_effective
   const dec = board.decider
   const phase = phaseOf(dec)
@@ -631,7 +634,7 @@ function StanceStrip({
           icon={<Activity aria-hidden="true" className={cn('size-3.5', board.runs.running > 0 && 'text-info')} />}
           value={`${fmtInt(board.runs.running)}/${limit ? fmtInt(limit) : '∞'}`}
           tone={board.runs.running > 0 ? 'default' : 'muted'}
-          hint="当前 / 并发上限"
+          hint={quietRuns.length ? `${quietRuns.length} 个静默 >5m · 当前 / 并发上限` : '当前 / 并发上限'}
           onOpen={onNavigate ? () => onNavigate('runs') : undefined}
           openTitle="去运行页看在跑的 run"
         />

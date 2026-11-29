@@ -463,11 +463,8 @@ export function Vulns({
         ) : undefined
       }
     >
-      {reviewsDisabled && (
-        <Callout tone="warning" className="mb-3" icon={<ShieldOff className="h-4 w-4" />}>
-          <span className="zrcin-break">{REVIEWS_DISABLED_NOTE}</span>
-        </Callout>
-      )}
+      {/* 「复核已关闭」的常驻说明只在页头徽标（title 携带全文），不再在
+          页首重复一条 Callout 把列表推下去；回执类提示一律可关闭。 */}
       {list.error && (
         <Callout tone="destructive" className="mb-3">
           {list.error}
@@ -476,8 +473,8 @@ export function Vulns({
           </Button>
         </Callout>
       )}
-      {batchNote && <Callout tone="info" className="mb-3">{batchNote}</Callout>}
-      {reviewNote && <Callout tone="info" className="mb-3">{reviewNote}</Callout>}
+      {batchNote && <Callout tone="info" className="mb-3" onDismiss={() => setBatchNote('')}>{batchNote}</Callout>}
+      {reviewNote && <Callout tone="info" className="mb-3" onDismiss={() => setReviewNote('')}>{reviewNote}</Callout>}
       {verifyError && <Callout tone="destructive" className="mb-3">{verifyError}</Callout>}
 
       {/* 筛选工具条：12px、控件 h-8，放不下就换行，绝不横向滚动。 */}
