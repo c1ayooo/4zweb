@@ -13,6 +13,9 @@ export interface RouteKeyRow {
   cooldownLabel: string
   /** 该号的最近错误（tracker），列表行 title 用 */
   lastError: string
+  /** 操作员手动指定：'' | 'manual'（手动）| 'strict'（严格钉住）。与 state 正交——
+   *  当前号同时被手动指定时两个徽章都显示。 */
+  pin: '' | 'manual' | 'strict'
 }
 
 export interface RouteGroup {
@@ -61,6 +64,7 @@ export function keyRow(view: LlmRouteView, k: LlmRouteKey): RouteKeyRow {
     state,
     cooldownLabel: cooling ? hhmm(cooling) : '',
     lastError: view.run.tracker?.[k.id]?.last_error ?? '',
+    pin: view.pinned === k.id ? (view.strict_pin ? 'strict' : 'manual') : '',
   }
 }
 
@@ -123,23 +127,30 @@ export function moveKey(view: LlmRouteView, keyID: string, dir: -1 | 1): LlmRout
   if (i >= 0 && j >= 0 && j < keys.length && keys[i].connection_id === keys[j].connection_id) {
     ;[keys[i], keys[j]] = [keys[j], keys[i]]
   }
-  return { connections: view.connections.map((c) => ({ ...c })), keys, pinned: view.pinned ?? '' }
+  return { connections: view.connections.map((c) => ({ ...c })), keys, pinned: view.pinned ?? '', strict_pin: view.strict_pin ?? false }
 }
 
 /** 停用/恢复：只翻转该号，其余原样。 */
 export function toggleKey(view: LlmRouteView, keyID: string, disabled: boolean): LlmRouteWrite {
   const keys = view.keys.map((k) => (k.id === keyID ? { ...k, disabled } : { ...k }))
   // 停用被指定的号时服务端会清 pinned；写体同步带上，避免一次多余的往返。
-  const pinned = view.pinned === keyID && disabled ? '' : view.pinned ?? ''
-  return { connections: view.connections.map((c) => ({ ...c })), keys, pinned }
+  const clearing = view.pinned === keyID && disabled
+  return {
+    connections: view.connections.map((c) => ({ ...c })),
+    keys,
+    pinned: clearing ? '' : view.pinned ?? '',
+    // strict_pin 必须配 pinned（服务端校验）：pinned 被清时严格钉住一并失效。
+    strict_pin: clearing ? false : view.strict_pin ?? false,
+  }
 }
 
 /** 追加一个号：挂在它所属连接的块尾（连续性）；新号必须带 secret。 */
 export function appendKey(
   view: LlmRouteView,
   entry: { connectionId: string; label: string; apiKey: string },
+  avoid?: ReadonlySet<string>,
 ): LlmRouteWrite {
-  const id = nextKeyID(view)
+  const id = nextKeyID(view, avoid)
   const keys: LlmRouteWrite['keys'] = view.keys.map((k) => ({
     id: k.id, connection_id: k.connection_id, label: k.label, disabled: k.disabled,
   }))
@@ -151,25 +162,30 @@ export function appendKey(
     }
   }
   keys.splice(at, 0, { id, connection_id: entry.connectionId, label: entry.label, api_key: entry.apiKey })
-  return { connections: view.connections.map((c) => ({ ...c })), keys, pinned: view.pinned ?? '' }
+  return { connections: view.connections.map((c) => ({ ...c })), keys, pinned: view.pinned ?? '', strict_pin: view.strict_pin ?? false }
 }
 
-/** 新号 id：k + 十进制序号，避开已占用的。 */
-export function nextKeyID(view: LlmRouteView): string {
+/** 新号 id：k + 十进制序号，避开已占用与历史上出现过的（删除不复用）。 */
+export function nextKeyID(view: LlmRouteView, avoid?: ReadonlySet<string>): string {
   let n = view.keys.length + 1
   const taken = new Set(view.keys.map((k) => k.id))
-  while (taken.has(`k${n}`)) n++
+  while (taken.has(`k${n}`) || avoid?.has(`k${n}`)) n++
   return `k${n}`
 }
 
 /** 删除一个号（管理弹窗用）：新连接在弹窗草稿里，这里只处理已保存的文档。 */
 export function removeKey(view: LlmRouteView, keyID: string): LlmRouteWrite {
   const keys = view.keys.filter((k) => k.id !== keyID)
-  const pinned = view.pinned === keyID ? '' : view.pinned ?? ''
-  return { connections: view.connections.map((c) => ({ ...c })), keys, pinned }
+  const clearing = view.pinned === keyID
+  return {
+    connections: view.connections.map((c) => ({ ...c })),
+    keys,
+    pinned: clearing ? '' : view.pinned ?? '',
+    strict_pin: clearing ? false : view.strict_pin ?? false,
+  }
 }
 
-/** 追加一条连接 + 它的第一个号（管理弹窗用）。 */
+/** 追加一条连接 + 它的第一个号（设置卡与页头面板共用）。 */
 export function appendConnection(
   view: LlmRouteView,
   entry: {
@@ -177,12 +193,15 @@ export function appendConnection(
     baseURL: string
     provider: string
     model: string
+    contextWindow?: number
+    maxTokens?: number
     keyLabel: string
     apiKey: string
   },
+  avoid?: ReadonlySet<string>,
 ): LlmRouteWrite {
-  const id = nextConnectionID(view)
-  const keyID = nextKeyID(view)
+  const id = nextConnectionID(view, avoid)
+  const keyID = nextKeyID(view, avoid)
   return {
     connections: [
       ...view.connections.map((c) => ({ ...c })),
@@ -192,21 +211,112 @@ export function appendConnection(
         base_url: entry.baseURL,
         provider: entry.provider,
         model: entry.model,
+        ...(entry.contextWindow !== undefined ? { context_window: entry.contextWindow } : {}),
+        ...(entry.maxTokens !== undefined ? { max_tokens: entry.maxTokens } : {}),
       },
     ],
     keys: [
-      ...view.keys.map((k) => ({ ...k })),
+      ...view.keys.map((k) => ({ id: k.id, connection_id: k.connection_id, label: k.label, disabled: k.disabled })),
       { id: keyID, connection_id: id, label: entry.keyLabel, api_key: entry.apiKey },
     ],
     pinned: view.pinned ?? '',
+    strict_pin: view.strict_pin ?? false,
   }
 }
 
-function nextConnectionID(view: LlmRouteView): string {
+function nextConnectionID(view: LlmRouteView, avoid?: ReadonlySet<string>): string {
   let n = view.connections.length + 1
   const taken = new Set(view.connections.map((c) => c.id))
-  while (taken.has(`conn-${n}`)) n++
+  while (taken.has(`conn-${n}`) || avoid?.has(`conn-${n}`)) n++
   return `conn-${n}`
+}
+
+/** 修改一个号：备注；Key 留空 = 保留已存值（写体不带 api_key 字段）。 */
+export function updateKeyBody(
+  view: LlmRouteView,
+  keyID: string,
+  patch: { label?: string; apiKey?: string },
+): LlmRouteWrite {
+  const keys = view.keys.map((k) => {
+    if (k.id !== keyID) return { id: k.id, connection_id: k.connection_id, label: k.label, disabled: k.disabled }
+    return {
+      id: k.id,
+      connection_id: k.connection_id,
+      label: patch.label?.trim() ? patch.label.trim() : k.label,
+      ...(patch.apiKey?.trim() ? { api_key: patch.apiKey.trim() } : {}),
+      disabled: k.disabled,
+    }
+  })
+  return { connections: view.connections.map((c) => ({ ...c })), keys, pinned: view.pinned ?? '', strict_pin: view.strict_pin ?? false }
+}
+
+/** 修改一家的连接字段：对它名下所有号生效（号行不变）。数值缺省 = 不带该字段。 */
+export function updateConnectionBody(
+  view: LlmRouteView,
+  connectionID: string,
+  patch: { label?: string; baseURL?: string; provider?: string; model?: string; contextWindow?: number; maxTokens?: number },
+): LlmRouteWrite {
+  const connections = view.connections.map((c) => {
+    if (c.id !== connectionID) return { ...c }
+    return {
+      ...c,
+      label: patch.label?.trim() || c.label,
+      base_url: patch.baseURL?.trim() || c.base_url,
+      provider: patch.provider !== undefined ? patch.provider.trim() : c.provider,
+      model: patch.model?.trim() || c.model,
+      ...(patch.contextWindow !== undefined ? { context_window: patch.contextWindow } : {}),
+      ...(patch.maxTokens !== undefined ? { max_tokens: patch.maxTokens } : {}),
+    }
+  })
+  return { connections, keys: view.keys.map((k) => ({ id: k.id, connection_id: k.connection_id, label: k.label, disabled: k.disabled })), pinned: view.pinned ?? '', strict_pin: view.strict_pin ?? false }
+}
+
+/** 链的起始态：还没有任何号时，把当前生效连接（GET /api/settings）作为
+ *  第一行预填进文档。keys[0] 不带 api_key——服务端让它继承当前生效的 Key；
+ *  家字段照常带上（PUT /api/llm-route 接管后的唯一保存路径）。 */
+export function startView(
+  settings: {
+    base_url: string
+    model: string
+    provider?: string
+    context_window?: number
+    max_tokens?: number
+    configured: boolean
+  },
+  keyLabel = '主号',
+  connectionLabel = '默认',
+): LlmRouteView {
+  return {
+    connections: [{
+      id: 'conn-1',
+      label: connectionLabel,
+      base_url: settings.base_url,
+      provider: settings.provider,
+      model: settings.model,
+      ...(settings.context_window !== undefined ? { context_window: settings.context_window } : {}),
+      ...(settings.max_tokens !== undefined ? { max_tokens: settings.max_tokens } : {}),
+    }],
+    keys: [{ id: 'k1', connection_id: 'conn-1', label: keyLabel, hint: '' }],
+    run: {},
+    managed: false,
+    current: { configured: settings.configured },
+  }
+}
+
+/** 卡片顶部只读行的文案：当前生效「备注 · 家 · 模型」。current.key_id 不在
+ *  链上（尚未接管或刚被清空）时退回 GET 里的 current 字段。 */
+export function currentLine(view: LlmRouteView): string {
+  const key = view.keys.find((k) => k.id === view.current.key_id)
+  if (key) {
+    const conn = view.connections.find((c) => c.id === key.connection_id)
+    return [key.label, conn?.label ?? key.connection_id, conn?.model ?? view.current.model ?? '']
+      .filter(Boolean)
+      .join(' · ')
+  }
+  if (view.current.label || view.current.model || view.current.base_url) {
+    return [view.current.label, view.current.model].filter(Boolean).join(' · ')
+  }
+  return '未接管'
 }
 
 /** 页头触发器的文案：当前号名 + 备用数。 */

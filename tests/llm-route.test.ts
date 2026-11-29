@@ -1,25 +1,32 @@
 // 工单 08 的接缝：账号链纯函数 + 组件真渲染。
-// 纯函数：分组、状态判定、写体构造（点行/上移/停用/新增各自的 PUT 请求体）。
+// 纯函数：分组、状态判定、写体构造（点行/上移/停用/新增/编辑各自的 PUT 请求体）。
 // 渲染：RouteList 直接喂文档（不经 Portal、不发请求）；LlmRouteSwitcher 在
-// 未托管时渲染为空——单号部署的页头与从前一致。
+// 未托管时渲染为空——单号部署的页头与从前一致；RouteChainCard 覆盖设置卡的
+// 链态（只读当前生效行、行内家·模型）与起始态（预填第一行，添加前不保存）。
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createTestServer } from './helpers/vite.ts'
-import type { LlmRouteView } from '../src/lib/types.ts'
+import type { LlmRouteView, SettingsView } from '../src/lib/types.ts'
+import type { AsyncState } from '../src/lib/hooks.ts'
 
 let server: Awaited<ReturnType<typeof createTestServer>>
 let RouteList: React.ComponentType<any>
 let LlmRouteSwitcher: React.ComponentType<any>
+let RouteChainCard: React.ComponentType<any>
+let ConfirmProvider: React.ComponentType<any>
 let lib: typeof import('../src/lib/llm-route.ts')
 
 before(async () => {
   server = await createTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
   lib = await server.ssrLoadModule('/src/lib/llm-route.ts')
-  RouteList = (await server.ssrLoadModule('/src/components/LlmRouteSwitcher.tsx')).RouteList
-  LlmRouteSwitcher = (await server.ssrLoadModule('/src/components/LlmRouteSwitcher.tsx')).LlmRouteSwitcher
+  const switcher = await server.ssrLoadModule('/src/components/LlmRouteSwitcher.tsx')
+  RouteList = switcher.RouteList
+  LlmRouteSwitcher = switcher.LlmRouteSwitcher
+  RouteChainCard = (await server.ssrLoadModule('/src/components/RouteChainCard.tsx')).RouteChainCard
+  ConfirmProvider = (await server.ssrLoadModule('@cyber/ui')).ConfirmProvider
 })
 
 after(async () => {
@@ -155,4 +162,185 @@ test('严格钉住开关只在手动指定时出现，开启时显示后果说�
 test('未托管时页头入口不渲染', () => {
   const html = renderToStaticMarkup(React.createElement(LlmRouteSwitcher))
   assert.equal(html, '')
+})
+
+// ---- 设置卡（RouteChainCard）的新写体与渲染 ----
+
+// GET /api/settings 的最小形态：家字段全部来自这里。
+function settings(over: Partial<SettingsView> = {}): SettingsView {
+  return {
+    base_url: 'https://gw.example.com/v1',
+    api_key_set: true,
+    model: 'zrcin-mono',
+    provider: 'openai',
+    context_window: 200000,
+    max_tokens: 8192,
+    configured: true,
+    path: '/root/.cyber/cyber.yaml',
+    ...over,
+  } as SettingsView
+}
+
+function state<T>(data: T, over: Partial<AsyncState<T>> = {}): AsyncState<T> {
+  return {
+    data, error: undefined, loading: false, refreshing: false,
+    reload() {}, setData() {},
+    ...over,
+  }
+}
+
+// 链为空的最小文档（起始态卡用它）。
+function emptyView(): LlmRouteView {
+  return { connections: [], keys: [], run: {}, managed: false, current: { configured: false } }
+}
+
+test('编辑号：改备注；Key 留空 = 保留（写体不带 api_key），填了才带', () => {
+  // 只改备注：api_key 字段整个缺席，服务端保留已存值。
+  const relabel = lib.updateKeyBody(view(), 'a2', { label: 'A2 备号' })
+  const a2 = relabel.keys.find((k) => k.id === 'a2')
+  assert.equal(a2?.label, 'A2 备号')
+  assert.equal('api_key' in (a2 ?? {}), false)
+  // 换 Key：带上新 secret，且不是回显（读面本就没有 api_key）。
+  const withKey = lib.updateKeyBody(view(), 'a2', { label: 'A2', apiKey: ' sk-new-a2 ' })
+  const fresh = withKey.keys.find((k) => k.id === 'a2')
+  assert.equal(fresh?.api_key, 'sk-new-a2')
+  // 其他号原样、pinned/strict_pin 照抄当前态。
+  assert.equal(withKey.keys.length, 3)
+  assert.equal(withKey.keys.filter((k) => k.id !== 'a2').every((k) => !('api_key' in k)), true)
+  assert.equal(withKey.pinned, '')
+})
+
+test('编辑家：字段对名下所有号生效（号行不变），其他家不受影响', () => {
+  const body = lib.updateConnectionBody(view(), 'conn-a', {
+    label: 'A 家改名', baseURL: 'https://a2.example.com/v1', model: 'model-a2', provider: 'anthropic',
+    contextWindow: 128000, maxTokens: 4096,
+  })
+  const a = body.connections.find((c) => c.id === 'conn-a')
+  assert.deepEqual(
+    { label: a?.label, base_url: a?.base_url, model: a?.model, provider: a?.provider, context_window: a?.context_window, max_tokens: a?.max_tokens },
+    { label: 'A 家改名', base_url: 'https://a2.example.com/v1', model: 'model-a2', provider: 'anthropic', context_window: 128000, max_tokens: 4096 },
+  )
+  // B 家一个字段都没动；keys 数组原样（顺序与归属不变）。
+  const b = body.connections.find((c) => c.id === 'conn-b')
+  assert.equal(b?.label, 'B 家')
+  assert.equal(b?.model, 'model-b')
+  assert.deepEqual(body.keys.map((k) => k.id), ['a1', 'a2', 'b1'])
+})
+
+test('编辑家：数值缺省 = 不带该字段；协议显式传空串 = 清空', () => {
+  const body = lib.updateConnectionBody(view(), 'conn-b', { label: 'B 家', baseURL: 'https://b.example.com/v1', model: 'model-b', provider: '' })
+  const b: any = body.connections.find((c) => c.id === 'conn-b')
+  assert.equal(b.provider, '')
+  assert.equal('context_window' in b, false)
+  assert.equal('max_tokens' in b, false)
+})
+
+test('起始态文档：首号继承当前 Key（不带 api_key），家字段取自 settings', () => {
+  const v = lib.startView(settings())
+  assert.deepEqual(v.keys.map((k) => k.id), ['k1'])
+  assert.equal('api_key' in v.keys[0], false) // 服务端让它继承当前生效 Key
+  assert.equal(v.keys[0].label, '主号')
+  assert.deepEqual(v.connections[0], {
+    id: 'conn-1', label: '默认', base_url: 'https://gw.example.com/v1', provider: 'openai',
+    model: 'zrcin-mono', context_window: 200000, max_tokens: 8192,
+  })
+  assert.equal(v.current.configured, true)
+})
+
+test('起始态：添加第二个号才生成首个 PUT，且首号仍不带 api_key', () => {
+  const draft = lib.startView(settings())
+  // 挂到已有家（起始态只有默认家）。
+  const existing = lib.appendKey(draft, { connectionId: 'conn-1', label: 'A2', apiKey: 'sk-2' })
+  assert.deepEqual(existing.keys.map((k) => k.id), ['k1', 'k2'])
+  assert.equal('api_key' in existing.keys[0], false)
+  assert.equal(existing.keys[1].api_key, 'sk-2')
+  // 新建家：连接与首号一起进写体。
+  const fresh = lib.appendConnection(draft, {
+    label: 'B 家', baseURL: 'https://b.example.com/v1', provider: '', model: 'model-b',
+    contextWindow: 100000, maxTokens: 4096, keyLabel: 'B1', apiKey: 'sk-b1',
+  })
+  assert.deepEqual(fresh.connections.map((c) => c.id), ['conn-1', 'conn-2'])
+  assert.equal(fresh.connections[1].model, 'model-b')
+  assert.equal(fresh.keys[0].connection_id, 'conn-1')
+  assert.equal('api_key' in fresh.keys[0], false)
+  assert.equal(fresh.keys[1].connection_id, 'conn-2')
+  assert.equal(fresh.keys[1].api_key, 'sk-b1')
+})
+
+test('删除不复用 id：nextKeyID/appendConnection 避开历史上出现过的 id', () => {
+  const v = view()
+  // 链上 3 个号 → 下一个是 k4；传 avoid（页面上出现过的 id）后跳过已占用的。
+  assert.equal(lib.nextKeyID(v), 'k4')
+  assert.equal(lib.nextKeyID(v, new Set(['k4', 'k5'])), 'k6')
+  const afterAdd = lib.appendKey(v, { connectionId: 'conn-a', label: 'A3', apiKey: 'sk-3' })
+  assert.equal(lib.nextKeyID({ ...v, keys: afterAdd.keys }, new Set(['k4'])), 'k5')
+  // 连接同理：2 家 → conn-3，avoid 命中后顺延。
+  const seen = new Set(['conn-3'])
+  const fresh = lib.appendConnection(v, {
+    label: 'C 家', baseURL: 'https://c.example.com/v1', provider: '', model: 'model-c',
+    keyLabel: 'C1', apiKey: 'sk-c1',
+  }, seen)
+  assert.equal(fresh.connections[2].id, 'conn-4')
+})
+
+test('下移同样只在本家块内：块尾号不动，块内号可以下移', () => {
+  const downA1 = lib.moveKey(view(), 'a1', 1)
+  assert.deepEqual(downA1.keys.map((k) => k.id), ['a2', 'a1', 'b1'])
+  const downA2 = lib.moveKey(view(), 'a2', 1)
+  assert.deepEqual(downA2.keys.map((k) => k.id), ['a1', 'a2', 'b1']) // a2 是 A 家块尾：不动
+})
+
+test('当前生效行文案：链上号 → 备注 · 家 · 模型；不在链上 → 回退 current；未接管', () => {
+  assert.equal(lib.currentLine(view()), 'A1 主号 · A 家 · model-a')
+  const orphan = view({ current: { key_id: '', label: '外部 Key', model: 'model-x', configured: true } })
+  assert.equal(lib.currentLine(orphan), '外部 Key · model-x')
+  const bare = view({ current: { key_id: '', configured: false } })
+  assert.equal(lib.currentLine(bare), '未接管')
+})
+
+test('设置卡链态渲染：只读当前生效行、每行带家·模型、徽章与 aria-current', () => {
+  const v = view()
+  const html = renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null,
+      React.createElement(RouteChainCard, { route: state(v), settings: state(settings()) })),
+  )
+  // 顶部只读行（data-testid + 文案），当前号不在页面其他位置可编辑模型字段。
+  assert.match(html, /data-testid="route-chain-current"/)
+  assert.match(html, /当前生效：/)
+  assert.match(html, /A1 主号 · A 家 · model-a/)
+  // 每行第二行文案：家 · 模型（zrcin-mono）。
+  assert.match(html, /A 家 · /)
+  assert.match(html, /model-a/)
+  // 徽章：当前 / 冷却带时间 / Key 后四位 hint。
+  assert.match(html, /当前/)
+  assert.match(html, /冷却/)
+  assert.match(html, /····2222/)
+  assert.match(html, /aria-current="true"/)
+  // 行尾操作与底部计数。
+  assert.match(html, /编辑号 A1 主号/)
+  assert.match(html, /删除 A1 主号/)
+  assert.match(html, /共 3 个号，3 个可用。/)
+  assert.ok(!html.includes('sk-'))
+})
+
+test('设置卡起始态渲染：预填第一行（备注/家可改）+ 添加号入口，添加前不保存', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null,
+      React.createElement(RouteChainCard, { route: state(emptyView()), settings: state(settings()) })),
+  )
+  assert.match(html, /data-testid="route-chain-start"/)
+  // 第一行预填：备注「主号」、家「默认」，字段取自 settings（地址与模型只读展示）。
+  assert.match(html, /aria-label="第一行备注"/)
+  assert.match(html, /aria-label="第一行家名称"/)
+  assert.match(html, /value="主号"/)
+  assert.match(html, /value="默认"/)
+  assert.match(html, /zrcin-mono/)
+  assert.match(html, /https:\/\/gw\.example\.com\/v1/)
+  assert.match(html, /Key 已存/)
+  // 添加号入口在，但表单未展开、没有任何已保存痕迹。
+  assert.match(html, /添加号/)
+  assert.ok(!html.includes('aria-label="新号备注"'))
+  assert.ok(!html.includes('当前生效：'))
+  // 起始态说明文案：旧表单仍生效，添加第二个号后才接管。
+  assert.match(html, /还没有账号链/)
 })

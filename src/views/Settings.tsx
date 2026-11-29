@@ -71,6 +71,7 @@ function useSettingsTab(): [SettingsTab, (tab: SettingsTab) => void] {
 
 export function SettingsPage() {
  const settings = useLoad(api.settings, [])
+ const route = useLoad(api.llmRoute, [])
  const index = useLoad(api.projectIndex, [])
  const runtime = useLoad(api.runtimeSettings, [])
  const [tab, setTab] = useSettingsTab()
@@ -100,10 +101,17 @@ export function SettingsPage() {
    <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-8">
     <SettingsSection title="模型与扩展" description="模型网关连接，以及 scan 节点的 MCP 服务器与搜索扩展。">
      <div className="grid items-start gap-4 @min-[70rem]:grid-cols-2">
-      {settings.data?.route_managed ? (
-        <RouteChainCard settings={settings} />
+      {/* 链上已有号（不论可用几个）：账号链卡替换旧表单——模型字段的保存
+          由路由 API 接管，不再向 /api/settings 发模型字段。还没有链：旧表单
+          原样保留，账号链卡以起始态放在它下方（添加第二个号才发生第一次
+          PUT，第一个号继承当前生效的 Key）。 */}
+      {route.data && route.data.keys.length > 0 ? (
+        <RouteChainCard route={route} settings={settings} />
       ) : (
-        <ModelConnection settings={settings} />
+        <div className="space-y-4">
+          <ModelConnection settings={settings} />
+          <RouteChainCard route={route} settings={settings} />
+        </div>
       )}
       <ExtensionsPanel settings={settings} />
      </div>
