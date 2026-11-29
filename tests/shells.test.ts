@@ -3,6 +3,8 @@
 // wording and the failure lines are pinned here.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import {
   LOCAL_NODE,
   decodeShellChunk,
@@ -120,4 +122,12 @@ test('a ping, a write and a verified removal each say what they proved', () => {
 test('an info result renders as the fields it learned', () => {
   const text = describeShellResult({ shell, result: { info: { os: 'linux', php: '8.2', cwd: '/var/www' } } })
   assert.equal(text, 'os: linux\nphp: 8.2\ncwd: /var/www')
+})
+
+test('the detail rail scrolls inside the clipped split at @4xl', () => {
+  // The split container sets @4xl:overflow-hidden; the left rail already owned
+  // its scroll, but the right rail had none, so a long result log was clipped
+  // by the parent with no way to reach it (2026-11-29 review).
+  const view = readFileSync(fileURLToPath(new URL('../src/views/Shells.tsx', import.meta.url)), 'utf8')
+  assert.match(view, /@4xl:w-\[30rem\] @4xl:max-h-full @4xl:overflow-y-auto/)
 })

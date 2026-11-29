@@ -230,8 +230,11 @@ export function Rules() {
         </Button>
       )}
     >
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="min-w-0 space-y-3 xl:col-span-2">
+      {/* Split at lg, not xl: with a 100-row page the detail rail sat below
+          the whole list until 1280px, so "select a row → read it" crossed
+          thousands of pixels on every laptop-width viewport. */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
           {/* One h-8 toolbar: kind, source, search. */}
           <div className="flex flex-wrap items-center gap-2">
             <Chip active={kind === 'poc'} onClick={() => switchKind('poc')}>POC</Chip>
@@ -374,7 +377,7 @@ export function Rules() {
             already sits below pageBodyPad: the resting position is exactly the
             rail's initial line, so pinning never shifts it. max-w + auto
             margin keep it flush with the page's right edge. */}
-        <div className="zrcin-scroll min-w-0 w-full space-y-3 xl:sticky xl:top-0 xl:ml-auto xl:max-w-[28rem] xl:self-start xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto">
+        <div className="zrcin-scroll min-w-0 w-full space-y-3 lg:sticky lg:top-0 lg:ml-auto lg:max-w-[28rem] lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
           {draft ? (
             <Panel title={draft.path ? '编辑规则' : '新增规则'} bodyClassName="space-y-3">
               {kind === 'finger' && !draft.path && (

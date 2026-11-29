@@ -386,12 +386,15 @@ export function Nodes() {
         <div
           className={cn(
             'min-w-0 flex-none pb-1 @4xl:w-96 @4xl:shrink-0 @4xl:max-h-full @4xl:overflow-y-auto @4xl:pr-1',
-            terminal ? 'flex h-[420px] flex-col gap-2 @4xl:h-auto' : '',
           )}
         >
-          {terminal ? (
-            <>
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl">
+          {/* The terminal no longer replaces the deploy rail: an SSH deploy is a
+              long-running job whose step list, log and failure reason were all
+              unmounted the moment a terminal opened. Both now stack, and the
+              rail scrolls (@4xl:overflow-y-auto above). */}
+          {terminal && (
+            <div className="flex flex-col gap-2 pb-1">
+              <div className="flex h-[min(420px,55dvh)] min-h-[200px] flex-col overflow-hidden rounded-xl">
                 <Suspense
                   fallback={
                     <div className="zrcin-panel flex h-full min-h-[200px] flex-col gap-3 rounded-xl p-4">
@@ -406,9 +409,9 @@ export function Nodes() {
               <p className="zrcin-break px-1 font-mono text-[11px] leading-4 text-ink-3">
                 终端运行在所选 scan 节点；关闭面板不会停止节点。
               </p>
-            </>
-          ) : (
-            <Panel title="部署" bodyClassName="p-3">
+            </div>
+          )}
+          <Panel title="部署" bodyClassName="p-3">
               {remote.error && !enrollments.data && !remote.data ? (
                 <Callout tone="warning">无法读取接入状态：{remote.error}</Callout>
               ) : null}
@@ -465,7 +468,6 @@ export function Nodes() {
                 }}
               />
             </Panel>
-          )}
         </div>
       </div>
     </Page>

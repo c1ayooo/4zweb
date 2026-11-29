@@ -116,7 +116,10 @@ export function Shells() {
           )}
         </div>
 
-        <div className="min-w-0 flex-none pb-1 @4xl:w-[30rem]">
+        {/* The split container clips overflow at @4xl, so the detail rail must
+            own its scroll: without it a long result log is cut off with no way
+            to reach it (the left rail already scrolls the same way). */}
+        <div className="min-w-0 flex-none pb-1 @4xl:w-[30rem] @4xl:max-h-full @4xl:overflow-y-auto @4xl:pl-1">
           {registering ? (
             <RegisterPanel
               onClose={() => setRegistering(false)}

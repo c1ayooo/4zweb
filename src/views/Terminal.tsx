@@ -90,7 +90,10 @@ function TerminalPage({ mode }: { mode: 'shell' | 'repl' }) {
           </div>
         )}
 
-        {!list.loading && !node && (
+        {/* The empty state must yield to the error state: when the nodes call
+            fails, node is empty too, and showing "no nodes available" next to
+            the failure sent the operator hunting the host instead of the API. */}
+        {!list.loading && !list.error && !node && (
           <div className="zrcin-panel rounded-xl">
             <EmptyState
               icon={SquareTerminal}
