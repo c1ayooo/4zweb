@@ -100,6 +100,7 @@ export function SettingsPage() {
    <SettingsTabs tab={tab} onTab={setTab} />
    <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-4">
     <RouteChainCard route={route} settings={settings} />
+    {settings.data && <CaptureFramesPanel settings={settings} />}
    </div>
    <div role="tabpanel" id="settings-panel-extensions" aria-labelledby="settings-tab-extensions" hidden={tab !== 'extensions'} className="space-y-4">
     <ExtensionsPanel settings={settings} />
@@ -518,15 +519,59 @@ export function TrafficRetentionPanel({ settings }: { settings: AsyncState<Setti
  </Panel>
 }
 
-/**
- * The instance default for reviews. It shares the runtime-settings endpoint with
- * the auxiliary gate: an omitted field keeps its stored value, so saving one panel
- * never overwrites the other. `--no-verify` only seeds the initial value; once
- * this is saved the file wins. Per-project overrides still take precedence — this
- * panel decides what new, reopened and inheriting projects do, never what an
- * explicitly pinned project does. The default is read when a project attaches, so
- * a running project keeps the switch it started with and is changed on its card.
- */
+/** 保留模型请求原件（agent.capture_provider_frames）：默认关；在线生效，
+ *  所有节点（含远程）生效。原件是逐字节的请求/响应帧——敏感、占空间，两句
+ *  话照实说，不做自动轮询也不代操作员决定。 */
+export function CaptureFramesPanel({ settings }: { settings: AsyncState<SettingsView> }) {
+ const [busy, setBusy] = useState(false)
+ const [error, setError] = useState('')
+ const [notice, setNotice] = useState('')
+ const on = settings.data?.capture_provider_frames === true
+
+ async function toggle(next: boolean) {
+  if (busy) return
+  setBusy(true); setError(''); setNotice('')
+  try {
+   const saved = await api.saveSettings({ capture_provider_frames_write: next })
+   settings.setData(saved)
+   const applied = saved.requires_restart ? '需重启本机宿主后生效。' : saved.applied === 'online' ? '已在线应用，所有节点生效。' : saved.applied === 'restart' ? '本机宿主重启中，就绪后生效。' : '已保存。'
+   setNotice(next ? `已打开。${applied}` : `已关闭。${applied}`)
+  } catch (e) {
+   setError(`保存失败：${e instanceof Error ? e.message : String(e)}`)
+  } finally {
+   setBusy(false)
+  }
+ }
+
+ return (
+  <Panel
+   title="保留模型请求原件"
+   extra={<Badge variant="outline" size="sm">agent.capture_provider_frames</Badge>}
+   bodyClassName="space-y-3"
+  >
+   <div className="flex items-center gap-3 rounded-lg border border-hairline bg-surface-2/40 p-3">
+    <Switch
+     id="capture-frames"
+     checked={on}
+     disabled={busy || settings.loading}
+     onCheckedChange={(next) => void toggle(next)}
+    />
+    <label htmlFor="capture-frames" className="min-w-0 flex-1 cursor-pointer text-ui text-ink-2">
+     <span className="block font-medium text-ink">{settings.loading ? '读取中…' : on ? '开启' : '关闭（默认）'}</span>
+    </label>
+   </div>
+   <p className="text-caption text-ink-3">
+    原件是逐字节的模型请求与响应，可能含敏感内容，且每轮约几十 KB 起、随会话增长。
+   </p>
+   <div aria-live="polite" className="space-y-2">
+    {notice && <Callout tone="success">{notice}</Callout>}
+    {error && <Callout tone="destructive">{error}</Callout>}
+    {settings.error && <Callout tone="warning">读取设置失败：{settings.error}</Callout>}
+   </div>
+  </Panel>
+ )
+}
+
 /** 扫描器内建复核（scan.verify）的三态卡：跟随引擎默认（配置了模型即开）、
  *  显式开、显式关。scan 启动时读取，保存需要重启本机宿主——响应的
  *  requires_restart/restart_reason 如实转述，不以「已应用」掩盖。 */
@@ -587,6 +632,15 @@ export function ScanVerifyCard({ settings }: { settings: AsyncState<SettingsView
  )
 }
 
+/**
+ * The instance default for reviews. It shares the runtime-settings endpoint with
+ * the auxiliary gate: an omitted field keeps its stored value, so saving one panel
+ * never overwrites the other. `--no-verify` only seeds the initial value; once
+ * this is saved the file wins. Per-project overrides still take precedence — this
+ * panel decides what new, reopened and inheriting projects do, never what an
+ * explicitly pinned project does. The default is read when a project attaches, so
+ * a running project keeps the switch it started with and is changed on its card.
+ */
 export function ReviewDefaultPanel({ runtime }: { runtime: AsyncState<RuntimeSettings> }) {
  const [busy, setBusy] = useState(false)
  const [error, setError] = useState('')

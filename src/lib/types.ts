@@ -2263,6 +2263,10 @@ export interface SettingsView {
   scan_verify?: { mode: 'on' | 'off' | 'default'; source?: string; raw?: string }
   /** 只写输入。nil = 不动；default = 清掉显式设置回到跟随引擎默认 */
   scan_verify_write?: { mode: 'on' | 'off' | 'default' }
+  /** 模型请求原件开关（agent.capture_provider_frames，共享键）：默认关；在线生效 */
+  capture_provider_frames?: boolean
+  /** 只写输入。nil = 不动 */
+  capture_provider_frames_write?: boolean
   /** 模型请求代理（llm.proxy），读回打码；空 = 直连。PUT 掩码回传 = 保留已存凭据 */
   proxy?: string
   configured: boolean
