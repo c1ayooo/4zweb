@@ -30,8 +30,8 @@ import { Page, Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import { fmtBytes, severityLabel, severityVariant } from '@/lib/format'
 import { useDebounced, useLoad, usePoll } from '@/lib/hooks'
-import { RULE_BADGE, nodeState, nodeStatus, ruleKey } from '@/lib/rule-state'
-import type { Rule } from '@/lib/types'
+import { RULE_BADGE, nodeState, nodeStatus, visibleRules } from '@/lib/rule-state'
+import type { Rule, RuleUploadFile, RuleUploadReport } from '@/lib/types'
 
 type Kind = 'poc' | 'finger'
 type Source = 'all' | 'builtin' | 'instance'
@@ -81,6 +81,15 @@ function contentRef(rule: Rule) {
   return { kind: rule.kind, source: rule.origin, path: rule.path, name: rule.kind === 'poc' ? rule.id : rule.name }
 }
 
+// One uploaded file's verdict, as the rail shows it. The server explains
+// every entry it did not import; the badge only colors what it already said.
+const UPLOAD_LABEL: Record<RuleUploadFile['action'], string> = {
+  imported: '已导入', skipped: '跳过', conflict: '冲突', failed: '失败',
+}
+const UPLOAD_BADGE: Record<RuleUploadFile['action'], 'success' | 'warning' | 'danger' | 'muted'> = {
+  imported: 'success', skipped: 'muted', conflict: 'warning', failed: 'danger',
+}
+
 export function Rules() {
   const confirm = useConfirm()
   const [kind, setKind] = useState<Kind>('poc')
@@ -94,6 +103,9 @@ export function Rules() {
   const [openDetail, setOpenDetail] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [importPath, setImportPath] = useState('')
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [uploadCategory, setUploadCategory] = useState('')
+  const [uploadReport, setUploadReport] = useState<RuleUploadReport | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -116,8 +128,14 @@ export function Rules() {
   const searching = query.trim() !== ''
   const hasPrev = offset > 0
   const hasNext = offset + PAGE_SIZE < matched
-  const current = rules.find(rule => ruleKey(rule) === selected) ?? rules[0]
-  const currentKey = current ? ruleKey(current) : ''
+  // Every rendered row needs its own key and selection identity. Duplicate
+  // keys leave detached DOM rows behind on a kind/source/page switch: they
+  // have no backing rule in the new list, so they show nothing and their
+  // clicks open nothing. Nameless rows are hidden for the same reason.
+  const rows = visibleRules(rules)
+  const selectedRow = rows.find(row => row.key === selected) ?? rows[0]
+  const current = selectedRow?.rule
+  const currentKey = selectedRow?.key ?? ''
   const detailOpen = currentKey !== '' && openDetail === currentKey
   const verdict = current ? nodeState(current) : null
   const page = Math.floor(offset / PAGE_SIZE) + 1
@@ -193,6 +211,31 @@ export function Rules() {
     })) return
     setSelected('')
     await act(() => api.deleteRule(path, revision), '已删除。')
+  }
+
+  // One upload, planned on the server: every entry comes back with an
+  // explicit verdict. A conflict keeps the file selected, because the
+  // operator resolves it by re-sending the same file with overwrite.
+  async function runUpload(overwrite = false) {
+    if (!uploadFile) {
+      setError('选择要上传的规则文件或压缩包')
+      return
+    }
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const res = await api.uploadRules(uploadFile, { category: uploadCategory.trim() || undefined, overwrite })
+      setUploadReport(res)
+      setOffset(0)
+      reload()
+      if (res.conflicts > 0) return
+      setUploadFile(null)
+      setUploadCategory('')
+      setNotice(`导入 ${res.imported}，跳过 ${res.skipped}${res.errors?.length ? `：${res.errors.join('；')}` : ''}`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function runImport() {
@@ -289,10 +332,10 @@ export function Rules() {
           )}
 
           <Panel title="规则" bodyClassName="p-0">
-            {list.loading && rules.length === 0 && (
+            {list.loading && rows.length === 0 && (
               <div className="p-4" aria-busy="true"><SkeletonList count={5} /></div>
             )}
-            {!list.loading && !list.error && rules.length === 0 && (
+            {!list.loading && !list.error && rows.length === 0 && (
               searching ? (
                 <EmptyState
                   icon={Search}
@@ -309,12 +352,11 @@ export function Rules() {
                 />
               )
             )}
-            {rules.length > 0 && (
+            {rows.length > 0 && (
               <ul role="list" className="divide-y divide-hairline" aria-label="规则列表">
-                {rules.map((rule) => {
-                  const key = ruleKey(rule)
+                {rows.map(({ rule, key }) => {
                   const state = nodeState(rule)
-                  const active = ruleKey(current) === key
+                  const active = currentKey === key
                   return (
                     <li key={key}>
                       <button
