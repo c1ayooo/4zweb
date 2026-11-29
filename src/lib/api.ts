@@ -46,7 +46,9 @@ import type {
   ImportPreview,
   RuleUploadReport,
   GlobalFence,
+  FenceBuiltin,
   FenceHitsResponse,
+  GlobalFenceSave,
   IOAObservations,
   Intent,
   Instruction,
@@ -427,9 +429,10 @@ export const api = {
   // run read them, so they are not under /p/<id>/.
   settings: () => get<SettingsView>('/api/settings'),
   // 实例围栏（spec #1 工单3/#9）：两条红线清单与它们的命中审计。修改即存，
-  // 下一轮所有节点生效；清单关闭保留内容。
-  globalFence: () => get<{ fence: GlobalFence }>('/api/fence'),
-  saveGlobalFence: (body: GlobalFence) => put<{ fence: GlobalFence }>('/api/fence', body),
+  // 下一轮所有节点生效；清单关闭保留内容。builtin 是内置禁令组的记账块，
+  // rows 由带出厂清单的控制面提供，老控制面只回 enabled/disabled。
+  globalFence: () => get<{ fence: GlobalFence; builtin?: FenceBuiltin }>('/api/fence'),
+  saveGlobalFence: (body: GlobalFenceSave) => put<{ fence: GlobalFence; builtin?: FenceBuiltin }>('/api/fence', body),
   /** One-click load of the download / delete / upload command presets into the
    *  instance fence: rows the operator does not carry yet are appended; a
    *  second load is a no-op (idempotent by id and pattern). */

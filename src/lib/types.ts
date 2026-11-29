@@ -2862,14 +2862,42 @@ export interface GlobalFence {
   allow_domains?: GlobalFenceAllowDomain[]
 }
 
+/** One row of the factory builtin command list (fork patch 31): compiled into
+ *  every scan binary. The console renders these read-only — the factory list
+ *  is edited upstream, never here. */
+export interface FenceBuiltinRow {
+  id: string
+  desc: string
+  category: string
+  action: 'deny' | 'review'
+}
+
+/** The builtin group as GET /api/fence carries it. rows rides a control plane
+ *  that embeds the factory list; older builds send only enabled/disabled and
+ *  the page tolerates the absence. */
+export interface FenceBuiltin {
+  enabled?: boolean
+  disabled?: string[]
+  rows?: FenceBuiltinRow[]
+}
+
+/** PUT /api/fence: the fence lists plus the builtin bookkeeping as two
+ *  top-level fields (not a nested object). Absent keys keep the stored value;
+ *  an empty disabled array re-arms every factory row. */
+export interface GlobalFenceSave extends GlobalFence {
+  builtin_enabled?: boolean
+  builtin_disabled?: string[]
+}
+
 /** One recorded firing, read from captures (domain) and run journals (command).
- *  source = global (this fence) | rule (a project scope row). */
+ *  source = global (this fence) | builtin (the factory group) | rule (a project
+ *  scope row). */
 export interface FenceHit {
   at: string
   project_id: string
   project: string
   run_id?: string
-  source: 'global' | 'rule'
+  source: 'global' | 'builtin' | 'rule'
   kind: 'command' | 'domain'
   rule_id: string
   rule_text?: string

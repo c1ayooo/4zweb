@@ -31,10 +31,8 @@ import {
   COMMAND_ACTION_LABELS,
   commandProblem,
   domainProblem,
-  fenceSummary,
   forSave,
   hitActionLabel,
-  hitCounts,
   hitKindLabel,
   hitRuleText,
   hitSourceLabel,
@@ -68,8 +66,6 @@ export function Fence() {
   useEffect(() => {
     if (load.data && !draft) setDraft(normalizeClientFence(load.data.fence))
   }, [load.data, draft])
-
-  const summary = useMemo(() => (draft ? fenceSummary(draft) : null), [draft])
 
   async function commit(next: GlobalFence, note: string, scope: 'commands' | 'domains' | 'allow'): Promise<boolean> {
     if (busy) return false
@@ -147,22 +143,7 @@ export function Fence() {
   }
 
   return (
-    <Page
-      title="围栏"
-      subtitle="实例级红线：先于项目规则判定，每个节点、每一轮都生效"
-      actions={
-        summary ? (
-          <span className="flex flex-wrap items-center gap-2 text-[11px] text-ink-3">
-            <Badge size="sm" variant={summary.commandsArmed ? 'destructive' : 'muted'}>
-              命令 {summary.commandsArmed ? '判定中' : '已停用'} · {summary.commands}
-            </Badge>
-            <Badge size="sm" variant={summary.domainsArmed ? 'destructive' : 'muted'}>
-              域名 {summary.domainsArmed ? '判定中' : '已停用'} · {summary.domains}
-            </Badge>
-          </span>
-        ) : undefined
-      }
-    >
+    <Page title="围栏">
       <div className="space-y-3">
         {load.error && (
           <Callout tone="destructive">
@@ -597,7 +578,6 @@ function AuditPanel({ version }: { version: number }) {
     () => api.fenceHits({ source: source || undefined, action: action || undefined, limit: 200 }),
     [source, action, version],
   )
-  const counts = useMemo(() => hitCounts(hits.data?.hits ?? []), [hits.data])
 
   return (
     <Panel
@@ -672,7 +652,6 @@ function AuditPanel({ version }: { version: number }) {
           </div>
           <p className="border-t border-hairline px-3 py-1.5 text-[11px] text-ink-3">
             共 {hits.data.total} 条{hits.data.total > hits.data.hits.length ? `，显示最近 ${hits.data.hits.length} 条` : ''}
-            {counts.global + counts.rule > 0 ? ` · 全局 ${counts.global} · 项目规则 ${counts.rule}` : ''}
           </p>
         </>
       )}
