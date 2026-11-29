@@ -112,9 +112,7 @@ export function RunBackgroundPanel({ runID }: { runID: string }) {
         </Button>
       </div>
       {!data && !error && (
-        <p className="text-[11px] leading-relaxed text-ink-3">
-          后台会话在节点进程内（bash 转后台或 tmux 新会话），跨回合存活，宿主退出即清场。这里列出本 run 留下的、节点上还在（或刚结束）的会话。
-        </p>
+        <p className="text-[12px] leading-5 text-ink-3">后台会话在节点进程内，跨回合存活，宿主退出即清场。</p>
       )}
       {failure && (
         <Callout tone="destructive">
@@ -131,7 +129,7 @@ export function RunBackgroundPanel({ runID }: { runID: string }) {
         <Callout tone="destructive" onDismiss={() => setActionError('')}>{actionError}</Callout>
       )}
       {data && sessions.length === 0 && unresolved.length === 0 && (
-        <p className="text-[11px] leading-relaxed text-ink-3">这个 run 的日志没有登记过后台会话，节点注册表里也没有它的会话。</p>
+        <p className="text-[12px] leading-5 text-ink-3">这个 run 的日志没有登记过后台会话。</p>
       )}
       {sessions.length > 0 && (
         <ul role="list" aria-label="后台会话列表" className="space-y-1">
@@ -167,9 +165,12 @@ export function RunBackgroundPanel({ runID }: { runID: string }) {
                   </p>
                 )}
                 {outputs[session.id]?.text !== undefined && (
-                  <pre className="zrcin-inset mt-1 max-h-48 overflow-auto whitespace-pre-wrap p-2 font-mono text-[11px] leading-relaxed text-ink-2">
-                    {outputs[session.id]!.text || '（快照为空：这个会话的缓冲里没有近期输出）'}
-                  </pre>
+                  <div className="mt-1">
+                    <pre className="zrcin-inset max-h-48 overflow-auto whitespace-pre-wrap p-2 font-mono text-[11px] leading-relaxed text-ink-2">
+                      {outputs[session.id]!.text || '（快照为空：这个会话的缓冲里没有近期输出）'}
+                    </pre>
+                    <p className="text-[12px] leading-5 text-ink-3">仅近段输出：这是引擎附着快照窗口内的内容，不是全量记录。</p>
+                  </div>
                 )}
                 {outputs[session.id]?.error && (
                   <Callout tone="destructive">
@@ -182,7 +183,7 @@ export function RunBackgroundPanel({ runID }: { runID: string }) {
         </ul>
       )}
       {unresolved.length > 0 && (
-        <p className="text-[11px] leading-relaxed text-ink-3">{backgroundUnresolvedText(unresolved)}</p>
+        <p className="text-[12px] leading-5 text-ink-3">{backgroundUnresolvedText(unresolved)}</p>
       )}
     </section>
   )

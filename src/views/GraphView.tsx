@@ -712,12 +712,16 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
         // The turns are cancelled; the node-side background commands are not.
         // Surface what is still running so the operator disposes of it
         // explicitly. A failed inventory is an error, not a clean bill.
-        const list = await api.projectBackgrounds()
-        if (list.sessions.length > 0 || list.nodes_failed.length > 0) setDisposition(list)
+        try {
+          const list = await api.projectBackgrounds()
+          if (list.sessions.length > 0 || list.nodes_failed.length > 0) setDisposition(list)
+        } catch (e) {
+          setActionError(`后台会话盘点失败：${e instanceof Error ? e.message : String(e)}——请到运行页逐个 run 检查后台会话。`)
+        }
       }
       refresh()
     } catch (e) {
-      setActionError(`后台会话盘点失败：${e instanceof Error ? e.message : String(e)}——请到运行页逐个 run 检查后台会话。`)
+      setActionError(`${projectStopped ? '恢复项目' : '暂停项目'}失败：${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setPausing(false)
     }

@@ -1027,8 +1027,8 @@ export interface RunBackgroundOutputResponse {
   output: string
 }
 
-/** POST /api/runs/{id}/background/{sid}/kill — terminate one attributed session. */
-export interface RunBackgroundKillResponse {
+/** POST /api/runs/{id}/background/{sid}/{kill,keep} — one operator disposition. */
+export interface RunBackgroundDispositionResponse {
   ok: boolean
   session: string
   node: string
