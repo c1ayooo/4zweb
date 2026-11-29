@@ -140,7 +140,7 @@ export function Shells() {
             />
           ) : (
             <Panel bodyClassName="p-4">
-              <EmptyState icon={ShieldAlert} title="选择一个壳" description="左侧列表里的每个壳都能执行命令、管理文件、自删除。" />
+              <EmptyState icon={ShieldAlert} title="选择一个壳" description="列表里的每个壳都能执行命令、管理文件、自删除。" />
             </Panel>
           )}
         </div>

@@ -254,7 +254,7 @@ export function Nodes() {
               <EmptyState
                 icon={SquareTerminal}
                 title="没有执行节点"
-                description="右侧接入一台远程节点，或检查本机 Hub 与 scan。"
+                description="在执行环境接入一台远程节点，或检查本机 Hub 与 scan。"
               />
             </Panel>
           )}

@@ -228,10 +228,6 @@ export function Knowledge() {
                 />
               )}
             </div>
-            <div className="flex shrink-0 items-center gap-2 border-t border-hairline px-3 py-2 text-[11px] text-ink-3">
-              <span role="status" aria-live="polite" className="zrcin-nums font-mono">显示 {filtered.length} / {rows.length}</span>
-              <Button size="xs" variant="ghost" disabled={busy} onClick={refresh} className="ml-auto">刷新列表</Button>
-            </div>
           </aside>
 
           <section className="min-h-[280px] min-w-0 flex-1 overflow-auto overscroll-contain @2xl:min-h-0">
@@ -306,7 +302,7 @@ export function Knowledge() {
                           onChange={e => setEditing({...editing, entry: {...editing.entry, source_refs:e.target.value.split('\n')}})}
                         />
                       </Field>
-                      <Field label="标签" hint="逗号分隔；会出现在左侧标签筛选里。">
+                      <Field label="标签" hint="逗号分隔；会出现在标签筛选里。">
                         <Input aria-label="标签" value={(editing.entry.tags ?? []).join(',')} onChange={e => setEditing({...editing, entry: {...editing.entry, tags:e.target.value.split(',')}})} />
                       </Field>
                       <Field label="为什么可以跨项目复用" hint="晋升理由随候选一起保存，发布前请写清楚适用边界。">
@@ -393,7 +389,7 @@ export function Knowledge() {
                   <EmptyState
                     icon={BookOpen}
                     title="尚无知识"
-                    description="从左侧选择条目，或点右上角「新建候选」补充事实与来源后发布。内置条目随 zrcin 二进制发布，实例条目只属于当前实例。"
+                    description="从列表选择条目，或点右上角「新建候选」补充事实与来源后发布。内置条目随 zrcin 二进制发布，实例条目只属于当前实例。"
                     action={<Button size="sm" variant="outline" disabled={busy} onClick={() => edit(blank())}><FilePlus2 className="h-3.5 w-3.5" />新建候选</Button>}
                   />
                 </div>

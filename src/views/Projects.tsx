@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, ArrowUpRight, ChevronDown, Download, FolderKanban, Pencil, Play, Plus, RefreshCw, Search, SearchX, Trash2, TriangleAlert, Upload, X } from 'lucide-react'
+import { Activity, ArrowUpRight, ChevronDown, Download, Eye, FolderKanban, Play, Plus, RefreshCw, Search, SearchX, Trash2, TriangleAlert, Upload, X } from 'lucide-react'
 import { cn } from '@cyber/theme'
 import {
   Badge,
@@ -393,7 +393,7 @@ export function Projects({
                           aria-label={`查看项目「${p.name}」的起点、终点与内置约束`}
                           title="查看起点、终点与内置约束（在项目的「项目文档」页改）"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5" />
                         </Button>
                         {!open && (
                           <Button size="sm" variant="secondary" className="ml-1 gap-1.5" aria-label={`打开项目「${p.name}」`} onClick={() => gotoProject(p.id)}>
