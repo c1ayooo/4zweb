@@ -1354,6 +1354,17 @@ export interface Event {
   usage_missing?: number
   context_tokens?: number
   context_window?: number
+  /** Process observation fields (kind process, 4zdesign/29 ticket 08). */
+  operation_id?: string
+  operation_call_id?: string
+  operation_parent_id?: string
+  operation_resource?: string
+  operation_state?: 'started' | 'completed' | string
+  process_name?: string
+  process_failure?: string
+  process_exit?: number
+  process_session_state?: string
+  process_output_bytes?: number
   /** Guardrail event fields (kind guardrail_decision / guardrail_review). */
   guardrail_action?: 'record' | 'review' | 'block' | string
   guardrail_reason?: string

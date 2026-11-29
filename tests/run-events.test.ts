@@ -66,3 +66,22 @@ test('results pair by call id only, and repeated timestamps still get distinct k
  assert.deepEqual(groups[2].indices,[4])
  assert.equal(new Set(groups.map(g=>g.key)).size,groups.length)
 })
+
+// 进程观察行挂进它们所属的工具调用组（4zdesign/29 ticket 08）: the run page
+// shows which child processes a call actually started, under that call.
+test('process rows join the tool call that started them', () => {
+  const events: Event[] = [
+    { kind: 'turn_started', at: '2026-11-30T00:00:00Z' },
+    { kind: 'tool_call', tool: 'bash', call_id: 'c1', at: '2026-11-30T00:00:01Z' },
+    { kind: 'process', call_id: 'c1', operation_state: 'started', process_name: 'ls /target', at: '2026-11-30T00:00:02Z' },
+    { kind: 'process', call_id: 'c1', operation_state: 'completed', process_name: 'ls /target', process_exit: 0, at: '2026-11-30T00:00:03Z' },
+    { kind: 'tool_result', tool: 'bash', call_id: 'c1', ok: true, at: '2026-11-30T00:00:04Z' },
+    { kind: 'process', call_id: 'unknown-call', operation_state: 'completed', process_name: 'orphan', at: '2026-11-30T00:00:05Z' },
+  ]
+  const groups = groupRunEvents(events)
+  const call = groups.find(g => g.call?.call_id === 'c1')
+  assert.ok(call, 'the tool call group exists')
+  assert.equal(call.indices.length, 4, 'call + two process rows + result share one group')
+  const orphan = groups.filter(g => events[g.indices[0]].kind === 'process').length
+  assert.equal(orphan, 1, 'a process row with no call group stands alone')
+})
