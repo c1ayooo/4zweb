@@ -185,7 +185,10 @@ export function Knowledge() {
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain @3xl:flex-row @3xl:overflow-hidden">
-          <aside className="flex h-[min(42vh,22rem)] min-h-[280px] w-full shrink-0 flex-col border-b border-hairline @3xl:h-auto @3xl:min-h-0 @3xl:w-[320px] @3xl:border-b-0 @3xl:border-r @5xl:w-[360px]">
+          {/* 两栏顶部对齐、高度各自自适应内容：self-start 退出默认 stretch，
+              不再把短列表拉满视口高度（下方的大片空白就是这么来的）；
+              max-h-full 限定条目很多时不超出视口，超出部分走内部滚动。 */}
+          <aside className="flex h-[min(42vh,22rem)] min-h-[280px] w-full shrink-0 flex-col border-b border-hairline @3xl:h-auto @3xl:min-h-0 @3xl:w-[320px] @3xl:self-start @3xl:max-h-full @3xl:border-b-0 @3xl:border-r @5xl:w-[360px]">
             <div className="min-h-0 flex-1 overflow-auto overscroll-contain p-2 [scrollbar-color:var(--ink-3)_transparent] [scrollbar-width:thin]">
               {(list.loading || drafts.loading) && <SkeletonList count={5} />}
               {errorCallout}
@@ -233,7 +236,7 @@ export function Knowledge() {
             </div>
           </aside>
 
-          <section className="min-h-[280px] min-w-0 flex-1 overflow-auto overscroll-contain @3xl:min-h-0">
+          <section className="min-h-[280px] min-w-0 flex-1 overflow-auto overscroll-contain @3xl:min-h-0 @3xl:self-start @3xl:max-h-full">
             <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
               {error && <div role="alert"><Callout tone="destructive">{error}</Callout></div>}
               {notice && <Callout tone="success">{notice}</Callout>}
