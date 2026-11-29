@@ -2259,6 +2259,8 @@ export interface SettingsView {
   provider?: string
   context_window?: number
   max_tokens?: number
+  /** 模型请求代理（llm.proxy），读回打码；空 = 直连。PUT 掩码回传 = 保留已存凭据 */
+  proxy?: string
   configured: boolean
   /** The harness profile file the form edits (~/.cyber/cyber.yaml). */
   path: string
@@ -3112,6 +3114,8 @@ export interface LlmRouteConnection {
   model: string
   context_window?: number
   max_tokens?: number
+  /** 模型请求代理（llm.proxy），读回打码（凭据段是 ***）；保存回掩码 = 保留已存凭据 */
+  proxy?: string
   disabled?: boolean
 }
 
@@ -3132,6 +3136,8 @@ export interface LlmRouteCurrent {
   base_url?: string
   model?: string
   provider?: string
+  /** 当前连接的代理，打码形态；空 = 直连 */
+  proxy?: string
   configured: boolean
 }
 

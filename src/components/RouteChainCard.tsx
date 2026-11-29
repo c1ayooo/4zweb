@@ -9,7 +9,7 @@ import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import type { AsyncState } from '@/lib/hooks'
 import {
-  appendConnection, appendKey, currentLine, removeConnection, removeKey, routeGroups, startView,
+  appendConnection, appendKey, currentLine, currentProxyText, removeConnection, removeKey, routeGroups, startView,
   updateConnectionBody, updateKeyBody, usableCount, wantsAddSupplier,
   type RouteGroup, type RouteKeyRow,
 } from '@/lib/llm-route'
@@ -55,7 +55,8 @@ function candidateBody(f: { connectionID?: string; baseURL: string; model: strin
   }
 }
 
-/** 一家供应商的表单字段（数值已解析，apiKey 仅新建带）。 */
+/** 一家供应商的表单字段（数值已解析，apiKey 仅新建带）。proxy 始终随表单走：
+ *  空串 = 清掉代理（直连），非空 = 掩码或完整地址（服务端保留掩码下的凭据）。 */
 export interface RecordFields {
   label: string
   baseURL: string
@@ -63,6 +64,7 @@ export interface RecordFields {
   provider: string
   contextWindow?: number
   maxTokens?: number
+  proxy: string
   apiKey?: string
 }
 
@@ -73,6 +75,7 @@ interface RecordFormInitial {
   provider: string
   contextWindow: string
   maxTokens: string
+  proxy: string
 }
 
 /**
@@ -138,6 +141,7 @@ export function RouteChainCard({ route, settings }: {
         provider: fields.provider || undefined,
         ...(fields.contextWindow !== undefined ? { context_window: fields.contextWindow } : {}),
         ...(fields.maxTokens !== undefined ? { max_tokens: fields.maxTokens } : {}),
+        ...(fields.proxy.trim() ? { proxy: fields.proxy.trim() } : {}),
         configured: settings.data?.configured ?? false,
       },
       '主号',
@@ -194,6 +198,7 @@ export function RouteChainCard({ route, settings }: {
               provider: settings.data.provider ?? '',
               contextWindow: settings.data.context_window !== undefined ? String(settings.data.context_window) : '',
               maxTokens: settings.data.max_tokens !== undefined ? String(settings.data.max_tokens) : '',
+              proxy: settings.data.proxy ?? '',
             }}
             onSave={saveFirst}
           />
@@ -206,6 +211,7 @@ export function RouteChainCard({ route, settings }: {
   }
 
   const groups = routeGroups(view)
+  const proxyClause = currentProxyText(view)
   const currentConnectionID = view.keys.find((k) => k.id === view.current.key_id)?.connection_id
   return (
     <Panel
@@ -226,7 +232,7 @@ export function RouteChainCard({ route, settings }: {
         {callouts}
         {/* 只读的当前生效行：<备注> · <记录> · <模型>。切换在项目页头的面板里做。 */}
         <p className="text-caption text-ink-2" data-testid="route-chain-current">
-          当前生效：<span className="zrcin-mono text-ink">{currentLine(view)}</span>
+          当前生效：<span className="zrcin-mono text-ink">{currentLine(view)}{proxyClause && ` · ${proxyClause}`}</span>
           {view.run.last_switch && <span className="text-ink-3"> · 上次切换 {view.run.last_switch}</span>}
         </p>
       </div>
@@ -290,6 +296,7 @@ function RecordCard({ group, current, busy, onEdit, onDelete, onEditKey, onDelet
     ...(c.provider ? [{ label: '协议', value: c.provider }] : []),
     ...(c.context_window !== undefined ? [{ label: '上下文窗口', value: String(c.context_window) }] : []),
     ...(c.max_tokens !== undefined ? [{ label: '输出上限', value: String(c.max_tokens) }] : []),
+    ...(c.proxy ? [{ label: '请求代理', value: c.proxy }] : []),
   ]
   return (
     <div className="zrcin-inset flex flex-col gap-2 rounded-lg p-3" data-testid="route-record">
@@ -340,6 +347,7 @@ function RecordCard({ group, current, busy, onEdit, onDelete, onEditKey, onDelet
             provider: c.provider ?? '',
             contextWindow: c.context_window !== undefined ? String(c.context_window) : '',
             maxTokens: c.max_tokens !== undefined ? String(c.max_tokens) : '',
+            proxy: c.proxy ?? '',
           }}
           onCancel={() => setEditing(false)}
           onSave={(f) => {
@@ -474,6 +482,7 @@ function RecordForm(props: RecordFormProps) {
       provider: draft.provider.trim(),
       ...(context !== undefined ? { contextWindow: context } : {}),
       ...(tokens !== undefined ? { maxTokens: tokens } : {}),
+      proxy: draft.proxy.trim(),
       ...(mode === 'create' && draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
     }
     const ok = await gate.check(candidateBody({
@@ -526,6 +535,10 @@ function RecordForm(props: RecordFormProps) {
         <label className="space-y-1">
           <span className={fieldLabel}>输出上限（可选）</span>
           <Input className="h-8" inputMode="numeric" aria-label="输出上限" value={draft.maxTokens} onChange={(e) => set('maxTokens', e.target.value)} />
+        </label>
+        <label className="space-y-1 sm:col-span-2">
+          <span className={fieldLabel}>模型请求代理（可空）</span>
+          <Input className="h-8" inputMode="url" autoComplete="off" spellCheck={false} autoCapitalize="none" aria-label="模型请求代理" placeholder="留空直连（http(s)/socks5；已存凭据打码为 ***）" value={draft.proxy} onChange={(e) => set('proxy', e.target.value)} />
         </label>
         {mode === 'create' && (
           <label className="space-y-1 sm:col-span-2">
@@ -705,12 +718,13 @@ interface SupplierDraft {
   provider: string
   contextWindow: string
   maxTokens: string
+  proxy: string
   keyLabel: string
   apiKey: string
 }
 
 const emptySupplierDraft: SupplierDraft = {
-  label: '', baseURL: '', model: '', provider: '', contextWindow: '', maxTokens: '', keyLabel: '主号', apiKey: '',
+  label: '', baseURL: '', model: '', provider: '', contextWindow: '', maxTokens: '', proxy: '', keyLabel: '主号', apiKey: '',
 }
 
 export interface SupplierFormProps {
@@ -774,6 +788,7 @@ export function SupplierForm({ view, avoid, busy, reload, onSaved, onCancel, ini
         model,
         ...(context !== undefined ? { contextWindow: context } : {}),
         ...(tokens !== undefined ? { maxTokens: tokens } : {}),
+        ...(draft.proxy.trim() ? { proxy: draft.proxy.trim() } : {}),
         keyLabel,
         apiKey,
       }, avoid))
@@ -824,6 +839,10 @@ export function SupplierForm({ view, avoid, busy, reload, onSaved, onCancel, ini
           <label className="space-y-1">
             <span className={fieldLabel}>输出上限（可选）</span>
             <Input className="h-8" inputMode="numeric" aria-label="输出上限" value={draft.maxTokens} onChange={(e) => set('maxTokens', e.target.value)} />
+          </label>
+          <label className="space-y-1 sm:col-span-2">
+            <span className={fieldLabel}>模型请求代理（可空）</span>
+            <Input className="h-8" inputMode="url" autoComplete="off" spellCheck={false} autoCapitalize="none" aria-label="模型请求代理" placeholder="留空直连（http(s)/socks5；已存凭据打码为 ***）" value={draft.proxy} onChange={(e) => set('proxy', e.target.value)} />
           </label>
         </div>
       </fieldset>

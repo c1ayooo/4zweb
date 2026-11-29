@@ -204,6 +204,8 @@ export function appendConnection(
     model: string
     contextWindow?: number
     maxTokens?: number
+    /** 掩码或完整地址；undefined/空 = 不带（直连） */
+    proxy?: string
     keyLabel: string
     apiKey: string
   },
@@ -222,6 +224,7 @@ export function appendConnection(
         model: entry.model,
         ...(entry.contextWindow !== undefined ? { context_window: entry.contextWindow } : {}),
         ...(entry.maxTokens !== undefined ? { max_tokens: entry.maxTokens } : {}),
+        ...(entry.proxy?.trim() ? { proxy: entry.proxy.trim() } : {}),
       },
     ],
     keys: [
@@ -259,11 +262,13 @@ export function updateKeyBody(
   return { connections: view.connections.map((c) => ({ ...c })), keys, pinned: view.pinned ?? '', strict_pin: view.strict_pin ?? false }
 }
 
-/** 修改一家的连接字段：对它名下所有号生效（号行不变）。数值缺省 = 不带该字段。 */
+/** 修改一家的连接字段：对它名下所有号生效（号行不变）。数值缺省 = 不带该字段。
+ *  代理的 patch 语义不同：undefined = 保留；字符串（含空串）= 设置——空串是
+ *  「清掉代理回直连」这个真实操作，不能被当成没填。 */
 export function updateConnectionBody(
   view: LlmRouteView,
   connectionID: string,
-  patch: { label?: string; baseURL?: string; provider?: string; model?: string; contextWindow?: number; maxTokens?: number },
+  patch: { label?: string; baseURL?: string; provider?: string; model?: string; contextWindow?: number; maxTokens?: number; proxy?: string },
 ): LlmRouteWrite {
   const connections = view.connections.map((c) => {
     if (c.id !== connectionID) return { ...c }
@@ -275,6 +280,7 @@ export function updateConnectionBody(
       model: patch.model?.trim() || c.model,
       ...(patch.contextWindow !== undefined ? { context_window: patch.contextWindow } : {}),
       ...(patch.maxTokens !== undefined ? { max_tokens: patch.maxTokens } : {}),
+      ...(patch.proxy !== undefined ? { proxy: patch.proxy.trim() } : {}),
     }
   })
   return { connections, keys: view.keys.map((k) => ({ id: k.id, connection_id: k.connection_id, label: k.label, disabled: k.disabled })), pinned: view.pinned ?? '', strict_pin: view.strict_pin ?? false }
@@ -290,6 +296,8 @@ export function startView(
     provider?: string
     context_window?: number
     max_tokens?: number
+    /** 打码形态的当前代理；操作员没动它就原样进首条记录（服务端保留凭据） */
+    proxy?: string
     configured: boolean
   },
   keyLabel = '主号',
@@ -305,6 +313,7 @@ export function startView(
       model: settings.model,
       ...(settings.context_window !== undefined ? { context_window: settings.context_window } : {}),
       ...(settings.max_tokens !== undefined ? { max_tokens: settings.max_tokens } : {}),
+      ...(settings.proxy?.trim() ? { proxy: settings.proxy.trim() } : {}),
     }],
     keys: [{ id: 'k1', connection_id: 'conn-1', label: keyLabel, hint: '', ...(apiKey ? { api_key: apiKey } : {}) }],
     run: {},
@@ -348,4 +357,16 @@ export function triggerLabel(view: LlmRouteView): string {
  *  后用 replaceState 把参数摘掉，刷新不再弹出。 */
 export function wantsAddSupplier(search: string): boolean {
   return new URLSearchParams(search).get('add') === 'supplier'
+}
+
+/** 当前生效行的代理状态句：'' = 直连（不显示）；打码值可解析 → 「经代理 host」；
+ *  解析不了的原样给出，不编一个 host 出来。 */
+export function currentProxyText(view: LlmRouteView): string {
+  const raw = view.current.proxy?.trim()
+  if (!raw) return ''
+  try {
+    return `经代理 ${new URL(raw).host}`
+  } catch {
+    return `代理 ${raw}`
+  }
 }
