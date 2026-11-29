@@ -1992,11 +1992,32 @@ export interface ScopeRules {
  *  builtin command audit is enforced on the execution side — `guaranteed` is
  *  a fact to render, never a knob. `scope_rules` is absent when the project
  *  is unfenced. */
+/** One row of the project command fence: the target cell is the fence's host
+ *  vocabulary, the content cell "*" or a Go regexp over the raw command
+ *  text. */
+export interface CommandRuleWire {
+  id: string
+  action: string
+  target: string
+  content: string
+  desc?: string
+}
+
+/** The command fence half of one project manifest (工单「命令目标围栏」). */
+export interface CommandSectionWire {
+  enabled: boolean
+  default_action: string
+  rules?: CommandRuleWire[]
+}
+
 export interface ProjectPolicyView {
   project: { id: string; name: string }
   fence_mode: 'unfenced' | 'shadow' | 'enforced' | 'draft'
   audit: { guaranteed: boolean }
   scope_rules?: ScopeRules
+  /** The project's command fence (工单「命令目标围栏」); absent = never
+   *  configured. Same document, same per-turn dispatch as scope_rules. */
+  command?: CommandSectionWire
   /** This project's stored upstream proxy; absent = node default route. */
   proxy?: EgressProxy
   capture?: TrafficCaptureSummary
