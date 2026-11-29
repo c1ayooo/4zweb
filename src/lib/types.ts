@@ -3167,3 +3167,17 @@ export interface LlmRouteSaveResult {
   run?: LlmRouteRunState
   current?: LlmRouteCurrent
 }
+
+/** Delete receipt for one project: the tree is gone when `deleted` answers;
+ *  the per-category counts and `errors` say which retention actions did not
+ *  happen — a partial failure is listed, never shown as full success. */
+export interface ProjectDeleteReceipt {
+  deleted: string
+  projects: number
+  vulns_purged?: number
+  vulns_kept?: number
+  exports_deleted?: number
+  /** Hub 会话清理随删除必然执行（无选项），所以有值就一定清理过。 */
+  sessions_purged?: number
+  errors?: string[]
+}

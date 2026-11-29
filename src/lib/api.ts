@@ -11,6 +11,7 @@ import type {
   ExternalAction,
   AccessEntry, BrowserLease, OperatorRequest, AuthorizationRequest, OperatorInbox, NativeArtifact,
   AppendGoalRequest, AppendGoalResult,
+  ProjectDeleteReceipt,
   AssetDetail,
   AssetGraph,
   AssetTableResponse,
@@ -552,9 +553,17 @@ export const api = {
       proxy?: EgressProxy | null
     },
   ) => put<ProjectInfo>(`/api/projects/${encodeURIComponent(id)}`, body),
-  deleteProject: (id: string) =>
-    del<{ deleted: string; vulns_kept: number; projects: number }>(
-      `/api/projects/${encodeURIComponent(id)}${queryString({ confirm: id })}`,
+  // Retention is declared per category: the server 400s a request that omits
+  // vulns/exports, so the client never lets a missing field choose deletion.
+  // Defaults match the dialog's unchecked boxes: purge the library mirror,
+  // keep the export bundles.
+  deleteProject: (id: string, retention: { keepVulns?: boolean; deleteExports?: boolean } = {}) =>
+    del<ProjectDeleteReceipt>(
+      `/api/projects/${encodeURIComponent(id)}${queryString({
+        confirm: id,
+        vulns: retention.keepVulns ? 'keep' : 'purge',
+        exports: retention.deleteExports ? 'purge' : 'keep',
+      })}`,
     ),
   // Whole-project transfer. Export refuses a running project server-side: the
   // archive must describe one committed state, so the button first tells the
@@ -574,8 +583,14 @@ export const api = {
       q: params.q,
       limit: params.limit || undefined,
     })
-    return get<{ vulns: VulnEntry[]; total: number; matched?: number }>(`/api/vulns${suffix}`)
+    return get<{ vulns: VulnEntry[]; total: number; matched?: number; orphaned_count?: number }>(`/api/vulns${suffix}`)
   },
+  // Library cleanup: the entries whose owning project is gone. The server
+  // refuses to delete a live project's entry (the ledger mirror would rewrite
+  // it), so these two are the only delete paths the page offers.
+  purgeOrphanedVulns: () => del<{ purged: number; orphaned_count: number }>('/api/vulns/orphaned'),
+  deleteVulnEntry: (id: string) =>
+    del<{ deleted: string; orphaned_count: number }>(`/api/vulns/${encodeURIComponent(id)}`),
   vulnEvidenceURL: (path: string) => `/api/vulns/evidence/${path.split('/').map(encodeURIComponent).join('/')}`,
   // Saving a library evidence copy is an explicit second request: the plain URL
   // answers inline (preview), this one asks the server for an attachment.
