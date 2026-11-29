@@ -86,6 +86,11 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
       baseline.current = next.node_proxy?.proxy || ''
       setDraft(baseline.current)
       setApply(settingsApplyNotice(next))
+      // The save response's delivery summary is a pre-push snapshot: the
+      // fan-out lands moments later, so one delayed refresh makes the card
+      // say the outcome instead of the previous round's.
+      void api.settings().then(fresh => settings.setData(fresh)).catch(() => {})
+      window.setTimeout(() => { void api.settings().then(fresh => settings.setData(fresh)).catch(() => {}) }, 3000)
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { lock.current = false; setBusy(false) }
   }
 
@@ -202,7 +207,7 @@ function DeliverySummary({ delivery }: { delivery?: NodeProxyDelivery }) {
       ))}
       {failed.map(row => (
         <p key={row.node} className="text-destructive">
-          {row.node}：下发失败{row.reason ? `：${row.reason}` : ''}。再次保存即重试。
+          {row.node}：下发失败{row.error ? `：${row.error}` : ''}。再次保存即重试。
         </p>
       ))}
     </div>

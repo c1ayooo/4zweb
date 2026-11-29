@@ -45,7 +45,7 @@ test('the delivery summary counts delivered nodes and names the exceptions', () 
       delivery: {
         delivered: [{ node: 'local' }, { node: 'scan_edge' }],
         inherited: [{ node: 'scan_own', egress: 'http://10.0.0.9:8080' }],
-        failed: [{ node: 'scan_bad', reason: 'subscription unreachable' }],
+        failed: [{ node: 'scan_bad', error: 'subscription unreachable' }],
       },
     }),
   }))

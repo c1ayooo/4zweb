@@ -212,10 +212,12 @@ export interface NodeInfo {
 }
 
 /** One node's row in the delivery summary (docs/nodes.md §7.6). */
+export type RoutingState = 'pending' | 'delivered' | 'inherited' | 'failed'
+
 export interface RoutingView {
-  /** pending | delivered | inherited | failed. */
-  state: string
-  /** The node's own egress, credentials masked; inherited rows carry it. */
+  state: RoutingState
+  /** The node's own egress, credentials masked; inherited rows carry it.
+   *  A delivered row carries it too — an empty one IS the direct confirmation. */
   egress?: string
   /** The engine's original failure text on a failed row. */
   error?: string
@@ -2253,9 +2255,9 @@ export interface NodeProxyView {
 
 /** The per-node delivery outcome, grouped by state. */
 export interface NodeProxyDelivery {
-  delivered?: { node: string }[]
+  delivered?: { node: string; egress?: string }[]
   inherited?: { node: string; egress?: string }[]
-  failed?: { node: string; reason?: string }[]
+  failed?: { node: string; error?: string }[]
 }
 
 /** What the harness proxy does to traffic, per the operator's cyber.yaml. */
