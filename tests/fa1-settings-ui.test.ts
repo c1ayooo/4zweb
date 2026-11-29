@@ -33,6 +33,8 @@ before(async () => {
       removeEventListener() {},
       setInterval,
       clearInterval,
+      setTimeout,
+      clearTimeout,
     },
   })
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} } })
@@ -51,9 +53,13 @@ after(async () => {
   await server?.close()
 })
 
-async function mountSettings(saved: Record<string, unknown> = {}) {
+// GET /api/llm-route 的空链形态：模型 tab 的记录表单在空链上渲染。
+const emptyRoute = { connections: [] as unknown[], keys: [] as unknown[], run: {}, managed: false, current: { configured: false } }
+
+async function mountSettings(saved: Record<string, unknown> = {}, route: Record<string, unknown> = emptyRoute) {
   const settings = { base_url: 'http://gateway.test/v1', model: 'route', provider: 'openai', api_key_set: true, configured: true, ...saved }
   api.settings = async () => settings
+  api.llmRoute = async () => route
   api.projectIndex = async () => ({ projects: [] })
   api.runtimeSettings = async () => ({ auxiliary_concurrency: 1, max_auxiliary_concurrency: 8, reviews_disabled: false })
   await act(async () => { renderer = create(React.createElement(ConfirmProvider, null, React.createElement(SettingsPage))) })
@@ -61,64 +67,12 @@ async function mountSettings(saved: Record<string, unknown> = {}) {
 }
 
 function button(label: string) {
-  return renderer!.root.findAllByType('button').find((node) => node.children.includes(label))!
+  return renderer!.root.findAllByType('button').find((node) => node.children.some((child: unknown) => String(child).trim() === label))!
 }
 
-test('a detected model can be selected before explicitly saving it', async () => {
+test('saving the extensions panel preserves an unsaved retention draft', async () => {
   const original = await mountSettings()
-  api.checkModel = async () => ({ available: true, source: 'host', returned_model: 'route', models: ['route', 'gateway/second'] })
-  const writes: unknown[] = []
-  api.saveSettings = async (patch: { model: string }) => { writes.push(patch.model); return { ...original, model: patch.model, applied: 'online' } }
-  await act(async () => button('检测连接').props.onClick())
-  const option = () => renderer!.root.findAllByType('button').find(node =>
-    node.findAllByType('span').some(label => label.children.includes('gateway/second')))!
-  // The catalogue used to render joined text, with no way to use a result.
-  assert.ok(option())
-  await act(async () => option().props.onClick())
-  assert.equal(option().props['aria-pressed'], true)
-  assert.equal(renderer!.root.findByProps({ 'aria-label': '模型名称' }).props.value, 'gateway/second')
-  assert.deepEqual(writes, [], 'selecting fills the draft without changing the stored model')
-  await act(async () => button('保存并应用').props.onClick())
-  assert.deepEqual(writes, ['gateway/second'])
-  assert.ok(JSON.stringify(renderer!.toJSON()).includes('已在线应用'), 'reported only after a confirmed online apply')
-})
-
-test('a failed online apply displays the model that was already saved', async () => {
-  const original = await mountSettings()
-  api.saveSettings = async () => {
-    throw new ApiError(500, '设置已保存，但准备宿主运行配置失败。', 'settings_saved_apply_failed', {
-      settings: { ...original, model: 'stored-model' },
-    })
-  }
-  // The request may fail after writing to disk. The draft should be reconciled
-  // with the persisted model while the runtime failure remains visible.
-  const field = () => renderer!.root.findByProps({ 'aria-label': '模型名称' })
-  await act(async () => field().props.onChange({ target: { value: 'stored-model' } }))
-  await act(async () => button('保存并应用').props.onClick())
-  assert.equal(button('保存并应用').props.disabled, true, 'this is already saved')
-  const output = JSON.stringify(renderer!.toJSON())
-  assert.ok(output.includes('已保存的模型') && output.includes('stored-model'))
-  assert.ok(output.includes('准备宿主运行配置失败'))
-  assert.ok(!output.includes('已在线应用'))
-})
-
-test('an uncertain save reads back the stored model without retrying the write', async () => {
-  const original = await mountSettings()
-  let saves = 0
-  api.saveSettings = async () => { saves += 1; throw new Error('连接中断') }
-  api.settings = async () => ({ ...original, model: 'stored-after-disconnect' })
-  const field = () => renderer!.root.findByProps({ 'aria-label': '模型名称' })
-  await act(async () => field().props.onChange({ target: { value: 'stored-after-disconnect' } }))
-  await act(async () => button('保存并应用').props.onClick())
-  const stored = renderer!.root.findAllByType('strong').find(node => node.children.includes('stored-after-disconnect'))
-  assert.ok(stored, 'readback updates the saved model shown to the operator')
-  assert.equal(saves, 1)
-  assert.ok(JSON.stringify(renderer!.toJSON()).includes('应用状态未确认'))
-})
-
-test('saving model settings preserves drafts in initially empty settings fields', async () => {
-  const original = await mountSettings()
-  api.saveSettings = async (patch: { model: string }) => ({ ...original, model: patch.model })
+  api.saveSettings = async (patch: Record<string, unknown>) => ({ ...original, ...patch })
   const field = (label: string) => renderer!.root.findAllByProps({ 'aria-label': label }).find((node) => typeof node.type === 'string')!
   const draft = '{"local":{"command":"local-preview"}}'
   // Blank stored values are valid baselines. Refreshing settings after a save
@@ -126,10 +80,11 @@ test('saving model settings preserves drafts in initially empty settings fields'
   await act(async () => {
     field('MCP 服务器 JSON').props.onChange({ target: { value: draft } })
     field('捕获保留上限（MiB）').props.onChange({ target: { value: '4096' } })
-    field('模型名称').props.onChange({ target: { value: 'changed-route' } })
   })
-  await act(async () => { await button('保存并应用').props.onClick() })
-  assert.equal(field('MCP 服务器 JSON').props.value, draft)
+  await act(async () => { await button('保存扩展工具').props.onClick() })
+  // The MCP draft round-trips through the saved section (normalized by the
+  // parser); the retention draft in the other card must survive untouched.
+  assert.ok(field('MCP 服务器 JSON').props.value.includes('local-preview'))
   assert.equal(field('捕获保留上限（MiB）').props.value, '4096')
 })
 
@@ -148,22 +103,23 @@ test('the settings tablist has one tab stop and arrow keys move it with the pane
   await mountSettings()
   const list = renderer!.root.findByProps({ role: 'tablist' })
   const tabs = () => renderer!.root.findAll((node) => node.type === 'button' && node.props.role === 'tab')
-  assert.equal(tabs().length, 3)
-  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [true, false, false])
-  assert.deepEqual(tabs().map((node: any) => node.props.tabIndex), [0, -1, -1])
+  const six = (selected: boolean[]) => selected.map((s, i) => [s, i === selected.findIndex(Boolean) ? 0 : -1])
+  assert.equal(tabs().length, 6)
+  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [true, false, false, false, false, false])
+  assert.deepEqual(tabs().map((node: any) => node.props.tabIndex), [0, -1, -1, -1, -1, -1])
   assert.equal(tabs()[0].props['aria-controls'], 'settings-panel-model')
 
   await act(async () => { list.props.onKeyDown({ key: 'ArrowRight', preventDefault() {} }) })
-  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [false, true, false])
-  assert.deepEqual(tabs().map((node: any) => node.props.tabIndex), [-1, 0, -1])
+  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [false, true, false, false, false, false])
+  assert.deepEqual(tabs().map((node: any) => node.props.tabIndex), [-1, 0, -1, -1, -1, -1])
   assert.equal(renderer!.root.findByProps({ id: 'settings-panel-model' }).props.hidden, true)
-  assert.equal(renderer!.root.findByProps({ id: 'settings-panel-projects' }).props.hidden, false)
+  assert.equal(renderer!.root.findByProps({ id: 'settings-panel-extensions' }).props.hidden, false)
 
   await act(async () => { list.props.onKeyDown({ key: 'Home', preventDefault() {} }) })
-  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [true, false, false])
+  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [true, false, false, false, false, false])
 })
 
-test('the model tab groups cards into titled sections in a fixed order', async () => {
+test('settings cards live in the tab named after their function', async () => {
   // The optional cards render only when the server projects them, so the
   // grouping test supplies both and checks where they landed.
   await mountSettings({
@@ -171,58 +127,74 @@ test('the model tab groups cards into titled sections in a fixed order', async (
     jev: { configured: false },
     traffic_capture: { configured: true, capture_mode: 'relay', decrypt_https: false },
   })
-  const flat = renderer!.root.findAll(() => true)
-  const indexWhere = (predicate: (node: any) => boolean) => flat.findIndex(predicate)
-  const heading = (text: string) => (node: any) => node.type === 'h2' && node.props.children === text
-  const card = (testID: string) => (node: any) => node.props && node.props['data-testid'] === testID
-
-  const headings = renderer!.root.findAll((node) => node.type === 'h2').map((node) => node.props.children)
-  assert.deepEqual(headings, ['模型与扩展', '复核与护栏', '流量捕获'], 'exactly the three functional groups, in order')
-
-  // 复核与护栏 owns review scheduling + the guardrail judge; 流量捕获 owns the
-  // capture cards. A card placed in the wrong group fails both bounds.
-  const guardrailCard = indexWhere(card('guardrail-policy'))
-  const captureCard = indexWhere(card('traffic-capture'))
-  const retentionCard = indexWhere(card('traffic-retention'))
-  const reviewGroup = indexWhere(heading('复核与护栏'))
-  const trafficGroup = indexWhere(heading('流量捕获'))
-  assert.ok(guardrailCard > reviewGroup && guardrailCard < trafficGroup, 'the guardrail card sits inside 复核与护栏')
-  assert.ok(captureCard > trafficGroup && retentionCard > trafficGroup, 'both capture cards sit inside 流量捕获')
+  // 面板常驻 DOM（hidden 只摘出可达树）：卡片落在哪个 tabpanel 里，用祖先链判断。
+  const insidePanel = (testID: string, panelID: string) => {
+    const node = renderer!.root.findAllByProps({ 'data-testid': testID })[0]
+    let cur = node?.parent
+    while (cur) {
+      if (cur.props?.id === panelID) return true
+      cur = cur.parent
+    }
+    return false
+  }
+  for (const id of ['model', 'extensions', 'reviews', 'traffic', 'projects', 'account']) {
+    assert.ok(renderer!.root.findAllByProps({ id: `settings-panel-${id}` }).length > 0, `settings-panel-${id} exists`)
+  }
+  assert.ok(insidePanel('guardrail-policy', 'settings-panel-reviews'), 'the guardrail card sits in 复核与护栏')
+  assert.ok(insidePanel('traffic-capture', 'settings-panel-traffic'), 'the capture card sits in 流量捕获')
+  assert.ok(insidePanel('traffic-retention', 'settings-panel-traffic'), 'the retention card sits in 流量捕获')
 })
 
-test('connection fields carry the right autofill and input hints, and the key can be revealed', async () => {
+test('the model record form carries autofill hygiene on address, model and key fields', async () => {
   await mountSettings()
   const baseURL = renderer!.root.findByProps({ 'aria-label': '接口地址' })
   assert.equal(baseURL.props.autoComplete, 'url')
   assert.equal(baseURL.props.inputMode, 'url')
   assert.equal(baseURL.props.spellCheck, false)
-  assert.equal(baseURL.props.enterKeyHint, 'next')
   assert.equal(renderer!.root.findByProps({ 'aria-label': '模型名称' }).props.autoComplete, 'off')
   const key = renderer!.root.findByProps({ 'aria-label': 'API Key' })
   assert.equal(key.props.type, 'password')
-  assert.equal(key.props.autoComplete, 'new-password')
-  await act(async () => { renderer!.root.findByProps({ 'aria-label': '显示 API Key' }).props.onClick() })
-  assert.equal(renderer!.root.findByProps({ 'aria-label': 'API Key' }).props.type, 'text')
-  assert.equal(renderer!.root.findByProps({ 'aria-label': '隐藏 API Key' }).props['aria-pressed'], true)
+  assert.equal(key.props.autoComplete, 'off')
 })
 
-test('an invalid model-number draft is caught before the request and marked on the field', async () => {
-  const writes: any[] = []
-  api.saveSettings = async (body: any) => { writes.push(body); return { ...body, api_key_set: true, configured: true } }
+test('a failed connectivity check blocks saving the record and shows the reason', async () => {
+  let checks = 0
+  let routes: unknown[] = []
+  api.checkModel = async () => { checks++; return { available: false, error: '网关拒绝：401' } }
+  api.saveLlmRoute = async (body: unknown) => { routes.push(body); return { saved: true, managed: true } }
+  await mountSettings()
+  // 挂载本身不探测：校验只在点保存时发生。
+  assert.equal(checks, 0)
+  await act(async () => button('校验并保存').props.onClick())
+  assert.equal(checks, 1)
+  assert.equal(routes.length, 0, 'a failed probe must not reach the route API')
+  assert.ok(JSON.stringify(renderer!.toJSON()).includes('网关拒绝：401'))
+  // 探测通过后放行。
+  api.checkModel = async () => ({ available: true, returned_model: 'route' })
+  await act(async () => button('校验并保存').props.onClick())
+  assert.equal(routes.length, 1)
+  // Key 留空：第一条记录继承当前生效的 Key（写体不带 api_key）。
+  assert.equal('api_key' in (routes[0] as any).keys[0], false)
+})
+
+test('an invalid model-number draft is caught before the request', async () => {
+  let checks = 0
+  let routes: any[] = []
+  api.checkModel = async () => { checks++; return { available: true, returned_model: 'route' } }
+  api.saveLlmRoute = async (body: any) => { routes.push(body); return { saved: true, managed: true } }
   await mountSettings()
   const field = () => renderer!.root.findByProps({ 'aria-label': '上下文窗口' })
   await act(async () => { field().props.onChange({ target: { value: 'abc' } }) })
-  await act(async () => { await button('保存并应用').props.onClick() })
-  assert.equal(writes.length, 0, 'the invalid draft must not reach the API')
-  assert.equal(field().props['aria-invalid'], true)
-  assert.match(String(field().props['aria-describedby']), /-context_window-error$/)
-  assert.ok(JSON.stringify(renderer!.toJSON()).includes('上下文窗口必须是非负整数'))
+  await act(async () => { await button('校验并保存').props.onClick() })
+  assert.equal(checks, 0, 'the invalid draft must not even reach the probe')
+  assert.equal(routes.length, 0, 'the invalid draft must not reach the route API')
+  assert.ok(JSON.stringify(renderer!.toJSON()).includes('上下文窗口与输出上限必须是非负整数'))
 
   await act(async () => { field().props.onChange({ target: { value: '128000' } }) })
-  assert.equal(field().props['aria-invalid'], undefined, 'editing the field clears its error state')
-  await act(async () => { await button('保存并应用').props.onClick() })
-  assert.equal(writes.length, 1)
-  assert.equal(writes[0].context_window, 128000)
+  await act(async () => { await button('校验并保存').props.onClick() })
+  assert.equal(checks, 1)
+  assert.equal(routes.length, 1)
+  assert.equal(routes[0].connections[0].context_window, 128000)
 })
 
 test('runtime concurrency rejects an out-of-range value and focuses the field', async () => {
@@ -243,10 +215,11 @@ test('runtime concurrency rejects an out-of-range value and focuses the field', 
   assert.deepEqual(writes, [{ auxiliary_concurrency: 3 }])
 })
 
-// 账号链的分支：链上还没有号时旧表单与起始态卡并存；一旦有号，卡片整体
-// 替换旧表单（模型字段改由 /api/llm-route 保存，不再出现可编辑的「模型名称」）。
+// 模型记录的分支：链上还没有记录时渲染新建表单（预填自 GET /api/settings）；
+// 一旦有记录，改为记录卡（模型字段改由 /api/llm-route 保存，不再出现可编辑
+// 的「模型名称」）。
 // 复现边界：keys 非空但可用号只有 1 个也必须替换——按链是否接管，不按可用数。
-test('a chain replaces the model form; an empty chain keeps it plus the start card', async () => {
+test('an empty chain shows the create form; a chain replaces it with record cards', async () => {
   const original = api.llmRoute
   const chain: any = {
     connections: [{ id: 'conn-1', label: '默认', base_url: 'http://gateway.test/v1', model: 'route' }],
@@ -254,17 +227,20 @@ test('a chain replaces the model form; an empty chain keeps it plus the start ca
     run: {}, managed: false, current: { key_id: 'k1', configured: true },
   }
   try {
-    api.llmRoute = async () => ({ ...chain, keys: [] })
+    api.llmRoute = async () => emptyRoute
     await mountSettings()
-    assert.ok(renderer!.root.findAllByProps({ 'aria-label': '模型名称' }).length > 0)
-    assert.ok(renderer!.root.findAllByProps({ 'data-testid': 'route-chain-start' }).length > 0)
+    assert.ok(renderer!.root.findAllByProps({ 'data-testid': 'record-form-create' }).length > 0)
+    assert.equal(renderer!.root.findAllByProps({ 'data-testid': 'route-chain-current' }).length, 0)
     await act(async () => { renderer!.unmount(); renderer = undefined })
 
     api.llmRoute = async () => chain
-    await mountSettings()
-    assert.equal(renderer!.root.findAllByProps({ 'aria-label': '模型名称' }).length, 0,
-      'the chain owns model fields; the old form must not be reachable')
+    await mountSettings({}, chain)
+    assert.equal(renderer!.root.findAllByProps({ 'data-testid': 'record-form-create' }).length, 0,
+      'the chain owns model fields; the create form must not be reachable')
     assert.ok(renderer!.root.findAllByProps({ 'data-testid': 'route-chain-current' }).length > 0)
+    assert.ok(renderer!.root.findAllByProps({ 'data-testid': 'route-record' }).length > 0)
+    // 记录卡在编辑态之外没有可编辑的模型字段。
+    assert.equal(renderer!.root.findAllByProps({ 'aria-label': '模型名称' }).length, 0)
   } finally {
     api.llmRoute = original
   }
