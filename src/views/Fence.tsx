@@ -209,7 +209,10 @@ export function Fence({ tab }: { tab?: string }) {
     if (needsBuiltinDisableConfirm(next)) {
       const ok = await confirm({
         title: '停用内置禁令？',
-        description: `内置禁令是出厂红线（${builtin.rows.length} 条，磁盘、系统目录、反弹 shell 等）。停用后整组不再判定，这些命令直接放行；清单保留，重新打开即恢复。`,
+        // rows 未随控制面内嵌出厂清单时不报数：说 0 条等于谎报清单是空的。
+        description: builtin.rows.length > 0
+          ? `内置禁令是出厂红线（${builtin.rows.length} 条，磁盘、系统目录、反弹 shell 等）。停用后整组不再判定，这些命令直接放行；清单保留，重新打开即恢复。`
+          : '内置禁令是出厂红线（磁盘、系统目录、反弹 shell 等九类）。停用后整组不再判定，这些命令直接放行；清单保留，重新打开即恢复。',
         confirmLabel: '停用',
         destructive: true,
       })
