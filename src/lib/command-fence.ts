@@ -144,10 +144,19 @@ export function commandPayload(draft: CommandSectionDraft) {
  *  loading — editable, removable, switchable off. Content matches the raw
  *  command text; every pattern is anchored enough to say what it means. */
 export const COMMAND_FENCE_PRESETS: CommandRuleDraft[] = [
-  { id: '', action: 'block', target: '*', content: '(?i)bash\\s+-i\\b[^|;&]*>&\\s*/dev/(tcp|udp)/', desc: '反弹 shell（bash /dev/tcp）' },
-  { id: '', action: 'block', target: '*', content: '(?i)\\bnc\\b[^|;&]*\\s-e\\s+(?:/bin/)?(?:ba|z|k)?sh', desc: '反弹 shell（nc -e）' },
-  { id: '', action: 'block', target: '*', content: '(?i)python3?\\s+-c\\s+["\'][^"\']*socket\\.socket', desc: '反弹 shell（python socket）' },
-  { id: '', action: 'block', target: '*', content: '(?i)\\bmkfifo\\b[^|;&]*;\\s*\\bnc\\b', desc: '反弹 shell（mkfifo 管道）' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\b(ba|z|k|da)?sh\\b[^|;&]{0,40}>&\\s*/dev/(tcp|udp)/', desc: '反弹 shell（sh /dev/tcp）' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\b(ba|z|k|da)?sh\\b[^|;&]{0,10}&>\\s*/dev/(tcp|udp)/', desc: '反弹 shell（sh &>）' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\bexec\\s+\\d*<>&/dev/(tcp|udp)/', desc: '反弹 shell（exec fd）' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\bnc\\b[^|;&]*\\s(-e|\\s-c\\s)\\s*(?:/bin/)?(?:ba|z|k|da)?sh', desc: '反弹 shell（nc -e / -c）' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\bncat\\b[^|;&]*--exec', desc: '反弹 shell（ncat --exec）' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\bmkfifo\\b', desc: '反弹 shell（mkfifo 管道）' },
+  { id: '', action: 'block', target: '*', content: '(?i)python3?\s+-c\s+["\'][^"\']*(socket\.socket|pty\.spawn)', desc: '反弹 shell（python socket/pty）' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\bperl\\b[^|;&]*\\bsocket\\b', desc: '反弹 shell（perl socket）' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\bsocat\\b[^|;&]*exec', desc: '反弹 shell（socat exec）' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\b(telnet|openssl\\s+s_client)\\b.*\\|\\s*\\b(ba|z|k)?sh\\b', desc: '反弹 shell（telnet/openssl 管道）' },
+  { id: '', action: 'block', target: '*', content: '(?i)base64\\s+-d\\s*\\|\\s*\\b(ba)?sh\\b', desc: '解码管道执行' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\b(curl|wget)\\b[^|;&]*\\|\\s*\\b(ba|z|k|da)?sh\\b', desc: '远程脚本管道执行' },
+  { id: '', action: 'block', target: '*', content: '(?i)\\bnc\\b.*\\s<\\s*/etc/(passwd|shadow)', desc: '凭据外传（nc）' },
   { id: '', action: 'review', target: '*', content: '\\brm\\s+(-[a-zA-Z]*[rRfF][a-zA-Z]*\\s+)+', desc: '递归/强制删除（rm -r/-f）' },
   { id: '', action: 'review', target: '*', content: '(?i)\\b(dd|mkfs\\.\\w+|fdisk)\\b[^|;&]*\\s/dev/', desc: '磁盘写入/格式化' },
   { id: '', action: 'review', target: '*', content: '\\bchmod\\s+[-+]?s?777\\b', desc: '全开放权限' },
