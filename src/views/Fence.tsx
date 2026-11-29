@@ -2,7 +2,7 @@
 // commands that never execute, domains that are never reached — plus the
 // cross-project audit of what they actually stopped. Approvals are judged
 // inside each project; this page only writes the rules and reads the hits,
-// so its tabs are 命令 / 域名 / 命中 and nothing here waits on a human.
+// so its tabs are 命令 / 域名 / 内置禁令 / 命中 and nothing here waits on a human.
 //
 // The tab lives in the URL (`?view=fence&tab=`, deep-linkable), one save
 // rides the next turn on every node. Switches are honest states — off keeps
@@ -64,18 +64,19 @@ import { fmtTime } from '@/lib/format'
 import { useLoad } from '@/lib/hooks'
 import type { FenceHit, GlobalFence, GlobalFenceCommand } from '@/lib/types'
 
-export type FenceTab = 'commands' | 'domains' | 'hits'
+export type FenceTab = 'commands' | 'domains' | 'builtin' | 'hits'
 
 const FENCE_TABS: readonly TabItem<FenceTab>[] = [
   { id: 'commands', label: '命令' },
   { id: 'domains', label: '域名' },
+  { id: 'builtin', label: '内置禁令' },
   { id: 'hits', label: '命中' },
 ]
 
 type ReceiptScope = 'commands' | 'domains' | 'allow' | 'builtin'
 
 export function Fence({ tab }: { tab?: string }) {
-  const active: FenceTab = tab === 'domains' || tab === 'hits' ? tab : 'commands'
+  const active: FenceTab = tab === 'domains' || tab === 'builtin' || tab === 'hits' ? tab : 'commands'
 
   function selectTab(next: FenceTab) {
     navigate(`/g/?view=fence&tab=${next}`)
@@ -244,26 +245,19 @@ export function Fence({ tab }: { tab?: string }) {
               )}
               {error && <Callout tone="destructive">{error}</Callout>}
               {load.loading && !draft && <SkeletonList count={4} />}
+              {/* builtin stays in the guard though the panel lives on its own
+                  tab now: every PUT from this page carries the builtin block. */}
               {draft && builtin && (
-                <>
-                  <CommandList
-                    fence={draft}
-                    busy={busy}
-                    receipt={receipt?.scope === 'commands' ? receipt.text : undefined}
-                    onToggle={(next) => void toggleCommands(next)}
-                    onPreset={() => void loadPreset()}
-                    onAdd={(row) => commit(withCommandAdded(draft, row), builtin, `已添加命令禁令：${row.pattern}`, 'commands')}
-                    onUpdate={(id, patch) => commit(withCommandUpdated(draft, id, patch), builtin, '命令禁令已更新。', 'commands')}
-                    onRemove={(id) => commit(withCommandRemoved(draft, id), builtin, '命令禁令已删除。', 'commands')}
-                  />
-                  <FenceBuiltinPanel
-                    builtin={builtin}
-                    busy={busy}
-                    receipt={receipt?.scope === 'builtin' ? receipt.text : undefined}
-                    onToggle={(next) => void toggleBuiltin(next)}
-                    onToggleRow={(id, on) => void toggleBuiltinRow(id, on)}
-                  />
-                </>
+                <CommandList
+                  fence={draft}
+                  busy={busy}
+                  receipt={receipt?.scope === 'commands' ? receipt.text : undefined}
+                  onToggle={(next) => void toggleCommands(next)}
+                  onPreset={() => void loadPreset()}
+                  onAdd={(row) => commit(withCommandAdded(draft, row), builtin, `已添加命令禁令：${row.pattern}`, 'commands')}
+                  onUpdate={(id, patch) => commit(withCommandUpdated(draft, id, patch), builtin, '命令禁令已更新。', 'commands')}
+                  onRemove={(id) => commit(withCommandRemoved(draft, id), builtin, '命令禁令已删除。', 'commands')}
+                />
               )}
             </div>
           </Page>
@@ -301,6 +295,30 @@ export function Fence({ tab }: { tab?: string }) {
                     onPreset={() => void loadAllowPreset()}
                   />
                 </>
+              )}
+            </div>
+          </Page>
+        ) : active === 'builtin' ? (
+          <Page title="内置禁令">
+            <div className="space-y-3">
+              {load.error && (
+                <Callout tone="destructive">
+                  读围栏失败：{load.error}
+                  <Button size="xs" variant="outline" className="ml-2" onClick={load.reload}>
+                    重试
+                  </Button>
+                </Callout>
+              )}
+              {error && <Callout tone="destructive">{error}</Callout>}
+              {load.loading && !draft && <SkeletonList count={4} />}
+              {draft && builtin && (
+                <FenceBuiltinPanel
+                  builtin={builtin}
+                  busy={busy}
+                  receipt={receipt?.scope === 'builtin' ? receipt.text : undefined}
+                  onToggle={(next) => void toggleBuiltin(next)}
+                  onToggleRow={(id, on) => void toggleBuiltinRow(id, on)}
+                />
               )}
             </div>
           </Page>

@@ -1,5 +1,5 @@
 // The instance fence page's wiring (spec #1 工单3/#9): the nav entry exists,
-// the three tabs route through ?tab=, the dangerous directions go through the
+// the four tabs route through ?tab=, the dangerous directions go through the
 // confirmation (enable a custom list, disable the builtin group), the audit is
 // read from the instance endpoint with its filters, and node coverage never
 // renders as "covered" when the control plane cannot verify it.
@@ -15,6 +15,21 @@ test('the global rail has the fence as its own page, tabbed through the URL', ()
   assert.match(shell, /id: 'fence', label: '围栏'/)
   assert.match(shell, /fence: \(\) => import\('@\/views\/Fence'\)/)
   assert.match(shell, /<Fence tab=/)
+})
+
+// The builtin group grew too tall to live under the custom list (2026-11-29:
+// 14 custom rows pushed it off-screen), so it is a tab of its own, between
+// 域名 and 命中; the commands page keeps only the operator's own rows.
+test('the fence page has four tabs: commands, domains, builtin, hits', () => {
+  const page = read('views/Fence.tsx')
+  assert.match(page, /type FenceTab = 'commands' \| 'domains' \| 'builtin' \| 'hits'/)
+  assert.match(page, /\{ id: 'builtin', label: '内置禁令' \}/)
+  // Deep link: ?tab=builtin opens the new tab; unknown values still land on 命令.
+  assert.match(page, /tab === 'domains' \|\| tab === 'builtin' \|\| tab === 'hits'/)
+  assert.match(page, /<Page title="内置禁令">/)
+  // The panel renders exactly once, on its own tab — never back under 命令.
+  assert.equal(page.match(/<FenceBuiltinPanel/g)?.length, 1)
+  assert.match(page, /active === 'builtin'/)
 })
 
 test('enabling a list with rows asks first, disabling does not', () => {
