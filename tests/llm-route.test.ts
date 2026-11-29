@@ -1,8 +1,8 @@
 // 工单 08 的接缝：账号链纯函数 + 组件真渲染。
-// 纯函数：分组、状态判定、写体构造（点行/上移/停用/新增/编辑各自的 PUT 请求体）。
+// 纯函数：分组、状态判定、写体构造（点行/上移/停用/新增/编辑/删记录各自的 PUT 请求体）。
 // 渲染：RouteList 直接喂文档（不经 Portal、不发请求）；LlmRouteSwitcher 在
 // 未托管时渲染为空——单号部署的页头与从前一致；RouteChainCard 覆盖设置卡的
-// 链态（只读当前生效行、行内家·模型）与起始态（预填第一行，添加前不保存）。
+// 链态（只读当前生效行 + 一条记录一张卡）与起始态（新建表单，校验通过才保存）。
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
@@ -235,6 +235,18 @@ test('编辑家：数值缺省 = 不带该字段；协议显式传空串 = 清�
   assert.equal('max_tokens' in b, false)
 })
 
+// 复现边界：删除最后一条记录得到空链，服务端校验拒绝（路由至少一个号）——
+// 写体本身如实产出空链，错误由服务端 400 回给操作员。
+test('删除记录：整家与它的号一起离开写体；pinned 落在别家则保留', () => {
+  const body = lib.removeConnection(view({ pinned: 'b1' }), 'conn-b')
+  assert.deepEqual(body.connections.map((c) => c.id), ['conn-a'])
+  assert.deepEqual(body.keys.map((k) => k.id), ['a1', 'a2'])
+  assert.equal(body.pinned, '')
+  assert.equal(body.strict_pin, false)
+  const keep = lib.removeConnection(view({ pinned: 'a1' }), 'conn-b')
+  assert.equal(keep.pinned, 'a1')
+})
+
 test('起始态文档：首号继承当前 Key（不带 api_key），家字段取自 settings', () => {
   const v = lib.startView(settings())
   assert.deepEqual(v.keys.map((k) => k.id), ['k1'])
@@ -318,7 +330,7 @@ test('API 读面：空链的 null 数组归一为 []，其余字段原样', asyn
   }
 })
 
-test('设置卡链态渲染：只读当前生效行、每行带家·模型、徽章与 aria-current', () => {
+test('设置卡链态渲染：只读当前生效行、一条记录一张卡、徽章与 aria-current', () => {
   const v = view()
   const html = renderToStaticMarkup(
     React.createElement(ConfirmProvider, null,
@@ -328,8 +340,9 @@ test('设置卡链态渲染：只读当前生效行、每行带家·模型、徽
   assert.match(html, /data-testid="route-chain-current"/)
   assert.match(html, /当前生效：/)
   assert.match(html, /A1 主号 · A 家 · model-a/)
-  // 每行第二行文案：家 · 模型（zrcin-mono）。
-  assert.match(html, /A 家 · /)
+  // 每条记录一张卡；带着当前生效号的卡有徽章，字段清单显示模型。
+  assert.match(html, /data-testid="route-record"/)
+  assert.match(html, /当前生效/)
   assert.match(html, /model-a/)
   // 徽章：当前 / 冷却带时间 / Key 后四位 hint。
   assert.match(html, /当前/)
@@ -339,28 +352,24 @@ test('设置卡链态渲染：只读当前生效行、每行带家·模型、徽
   // 行尾操作与底部计数。
   assert.match(html, /编辑号 A1 主号/)
   assert.match(html, /删除 A1 主号/)
-  assert.match(html, /共 3 个号，3 个可用。/)
+  assert.match(html, /共 2 条模型记录，3 个号，3 个可用。/)
   assert.ok(!html.includes('sk-'))
 })
 
-test('设置卡起始态渲染：预填第一行（备注/家可改）+ 添加号入口，添加前不保存', () => {
+test('设置卡起始态渲染：新建表单预填当前生效连接，校验通过前不保存', () => {
   const html = renderToStaticMarkup(
     React.createElement(ConfirmProvider, null,
       React.createElement(RouteChainCard, { route: state(emptyView()), settings: state(settings()) })),
   )
-  assert.match(html, /data-testid="route-chain-start"/)
-  // 第一行预填：备注「主号」、家「默认」，字段取自 settings（地址与模型只读展示）。
-  assert.match(html, /aria-label="第一行备注"/)
-  assert.match(html, /aria-label="第一行家名称"/)
-  assert.match(html, /value="主号"/)
+  assert.match(html, /data-testid="record-form-create"/)
+  // 表单预填：记录名称「默认」，地址与模型取自 settings。
   assert.match(html, /value="默认"/)
-  assert.match(html, /zrcin-mono/)
   assert.match(html, /https:\/\/gw\.example\.com\/v1/)
-  assert.match(html, /Key 已存/)
-  // 添加号入口在，但表单未展开、没有任何已保存痕迹。
-  assert.match(html, /添加号/)
-  assert.ok(!html.includes('aria-label="新号备注"'))
+  assert.match(html, /value="zrcin-mono"/)
+  assert.match(html, /aria-label="API Key"/)
+  assert.match(html, /留空则继承当前生效的 Key/)
+  assert.match(html, /校验并保存/)
+  // 没有任何已保存痕迹。
   assert.ok(!html.includes('当前生效：'))
-  // 起始态说明文案：旧表单仍生效，添加第二个号后才接管。
-  assert.match(html, /还没有账号链/)
+  assert.match(html, /还没有模型记录/)
 })

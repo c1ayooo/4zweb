@@ -161,7 +161,7 @@ export function appendKey(
       break
     }
   }
-  keys.splice(at, 0, { id, connection_id: entry.connectionId, label: entry.label, api_key: entry.apiKey })
+  keys.splice(at, 0, { id, connection_id: entry.connectionId, label: entry.label, ...(entry.apiKey ? { api_key: entry.apiKey } : {}) })
   return { connections: view.connections.map((c) => ({ ...c })), keys, pinned: view.pinned ?? '', strict_pin: view.strict_pin ?? false }
 }
 
@@ -183,6 +183,15 @@ export function removeKey(view: LlmRouteView, keyID: string): LlmRouteWrite {
     pinned: clearing ? '' : view.pinned ?? '',
     strict_pin: clearing ? false : view.strict_pin ?? false,
   }
+}
+
+/** 删除一条模型记录（一个家及其全部号）：剩余记录顺序不变。删除最后一条
+ *  记录会得到空链，服务端校验拒绝（路由至少一个号），错误原样上屏。 */
+export function removeConnection(view: LlmRouteView, connectionID: string): LlmRouteWrite {
+  const keys = view.keys.filter((k) => k.connection_id !== connectionID)
+  const connections = view.connections.filter((c) => c.id !== connectionID)
+  const clearing = view.keys.some((k) => k.connection_id === connectionID && k.id === view.pinned)
+  return { connections, keys, pinned: clearing ? '' : view.pinned ?? '', strict_pin: clearing ? false : view.strict_pin ?? false }
 }
 
 /** 追加一条连接 + 它的第一个号（设置卡与页头面板共用）。 */
@@ -271,9 +280,9 @@ export function updateConnectionBody(
   return { connections, keys: view.keys.map((k) => ({ id: k.id, connection_id: k.connection_id, label: k.label, disabled: k.disabled })), pinned: view.pinned ?? '', strict_pin: view.strict_pin ?? false }
 }
 
-/** 链的起始态：还没有任何号时，把当前生效连接（GET /api/settings）作为
- *  第一行预填进文档。keys[0] 不带 api_key——服务端让它继承当前生效的 Key；
- *  家字段照常带上（PUT /api/llm-route 接管后的唯一保存路径）。 */
+/** 链的起始态：还没有任何记录时，把草稿（预填自 GET /api/settings，可改）
+ *  作为第一条记录写进文档。keys[0] 不带 api_key——服务端让它继承当前生效的
+ *  Key；apiKey 显式给出时（操作员填了自己的 Key）原样带上。 */
 export function startView(
   settings: {
     base_url: string
@@ -285,6 +294,7 @@ export function startView(
   },
   keyLabel = '主号',
   connectionLabel = '默认',
+  apiKey?: string,
 ): LlmRouteView {
   return {
     connections: [{
@@ -296,7 +306,7 @@ export function startView(
       ...(settings.context_window !== undefined ? { context_window: settings.context_window } : {}),
       ...(settings.max_tokens !== undefined ? { max_tokens: settings.max_tokens } : {}),
     }],
-    keys: [{ id: 'k1', connection_id: 'conn-1', label: keyLabel, hint: '' }],
+    keys: [{ id: 'k1', connection_id: 'conn-1', label: keyLabel, hint: '', ...(apiKey ? { api_key: apiKey } : {}) }],
     run: {},
     managed: false,
     current: { configured: settings.configured },

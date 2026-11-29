@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Pencil, Plus, ShieldOff, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import {
   Badge, Button, Callout, Input, Select, SelectContent, SelectItem, SelectTrigger, useConfirm,
 } from '@cyber/ui'
@@ -8,20 +8,79 @@ import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import type { AsyncState } from '@/lib/hooks'
 import {
-  appendConnection, appendKey, currentLine, moveKey, removeKey, routeGroups, startView,
-  toggleKey, updateConnectionBody, updateKeyBody, usableCount,
-  type RouteGroup, type RouteKeyRow,
+  appendKey, currentLine, removeConnection, removeKey, routeGroups, startView,
+  updateConnectionBody, updateKeyBody, usableCount, type RouteGroup, type RouteKeyRow,
 } from '@/lib/llm-route'
 import type { SettingsView, LlmRouteConnection, LlmRouteView, LlmRouteWrite } from '@/lib/types.ts'
 
+/** 连接校验门：保存前先探测候选参数，探测可用才放行；任何字段变更都使
+ *  已通过的校验失效。探测失败是 200 里的 available=false（一个答案），只有
+ *  真正的传输错误才进 catch。 */
+function useCheckGate() {
+  const [state, setState] = useState<{ checking: boolean; error: string; passed: boolean }>({
+    checking: false, error: '', passed: false,
+  })
+  async function check(body: NonNullable<Parameters<typeof api.checkModel>[0]>): Promise<boolean> {
+    setState({ checking: true, error: '', passed: false })
+    try {
+      const probe = await api.checkModel(body)
+      if (probe.available) {
+        setState({ checking: false, error: '', passed: true })
+        return true
+      }
+      setState({ checking: false, error: probe.error || '连接校验未通过，请检查接口地址、模型名称与 Key。', passed: false })
+      return false
+    } catch (e) {
+      setState({ checking: false, error: `连接校验失败：${e instanceof Error ? e.message : String(e)}`, passed: false })
+      return false
+    }
+  }
+  const clear = () =>
+    setState((s) => (s.checking || s.error || s.passed ? { checking: false, error: '', passed: false } : s))
+  return { checking: state.checking, error: state.error, passed: state.passed, check, clear }
+}
+
+/** 校验请求体：候选字段优先，留空字段由服务端按 connection_id 指向的已存
+ *  记录补全（含它的 Key）；api_key 留空且无 connection_id 时服务端用生效 Key
+ *  兜底（新记录继承语义）。 */
+function candidateBody(f: { connectionID?: string; baseURL: string; model: string; provider?: string; apiKey?: string }) {
+  return {
+    ...(f.connectionID ? { connection_id: f.connectionID } : {}),
+    base_url: f.baseURL,
+    model: f.model,
+    ...(f.provider ? { provider: f.provider } : {}),
+    ...(f.apiKey ? { api_key: f.apiKey } : {}),
+  }
+}
+
+/** 一条模型记录的表单字段（数值已解析，apiKey 仅新建带）。 */
+export interface RecordFields {
+  label: string
+  baseURL: string
+  model: string
+  provider: string
+  contextWindow?: number
+  maxTokens?: number
+  apiKey?: string
+}
+
+interface RecordFormInitial {
+  label: string
+  baseURL: string
+  model: string
+  provider: string
+  contextWindow: string
+  maxTokens: string
+}
+
 /**
- * 设置页的账号链管理卡。路由数据由设置页统一读（AsyncState 注入）：
- *  - 链上还没有号：起始态——当前生效连接（GET /api/settings）显示为第一行，
- *    备注「主号」、家「默认」可改；「添加号」补第二个号时才发生第一次 PUT
- *    （keys[0] 不带 api_key，服务端让它继承当前生效的 Key）。
- *  - 链上已有号：卡片整体替换旧表单——模型字段的保存由路由 API 接管，不再
- *    向 /api/settings 发任何模型字段；顶部一行只读的「当前生效」。
- * 号的备注与 Key 在行内编辑；家的地址/模型在家的标题处编辑，对名下所有号生效。
+ * 设置页的模型记录卡。路由数据由设置页统一读（AsyncState 注入）：
+ *  - 链上还没有记录：起始态——表单预填当前生效连接（GET /api/settings），
+ *    保存体是 startView(草稿字段, 主号, 记录名, Key?)：第一条记录直接落进
+ *    路由文档，Key 留空由服务端继承当前生效的 Key。
+ *  - 链上已有记录：每条记录一张卡（家 + 它的号），网格一行两个；模型字段
+ *    的保存由路由 API 接管，不再向 /api/settings 发模型字段。
+ * 所有保存路径都先过连接校验门（useCheckGate）：探测可用才放行。
  * 当前用哪个号、冷却到几点，是运行态：项目页头的切换面板里看与改。
  */
 export function RouteChainCard({ route, settings }: {
@@ -56,10 +115,28 @@ export function RouteChainCard({ route, settings }: {
     }
   }
 
+  // 起始态的第一条记录：草稿字段直接写进路由文档，第一个号继承当前生效 Key。
+  function saveFirst(fields: RecordFields) {
+    const body = startView(
+      {
+        base_url: fields.baseURL,
+        model: fields.model,
+        provider: fields.provider || undefined,
+        ...(fields.contextWindow !== undefined ? { context_window: fields.contextWindow } : {}),
+        ...(fields.maxTokens !== undefined ? { max_tokens: fields.maxTokens } : {}),
+        configured: settings.data?.configured ?? false,
+      },
+      '主号',
+      fields.label,
+      fields.apiKey || undefined,
+    )
+    void run(body, '保存模型记录')
+  }
+
   const view = route.data
   if (route.error) {
     return (
-      <Panel title="账号链">
+      <Panel title="模型记录">
         <Callout tone="destructive">读取失败：{route.error}</Callout>
         <Button size="xs" variant="outline" className="mt-2" onClick={route.reload}>重试</Button>
       </Panel>
@@ -67,7 +144,7 @@ export function RouteChainCard({ route, settings }: {
   }
   if (!view) {
     return (
-      <Panel title="账号链">
+      <Panel title="模型记录">
         <p className="text-body text-ink-3" aria-busy="true">读取中…</p>
       </Panel>
     )
@@ -83,35 +160,42 @@ export function RouteChainCard({ route, settings }: {
     </div>
   )
 
-  // 起始态：还没有号。旧表单（ModelConnection）仍在页面上方，这里只做预览与添加。
+  // 起始态：还没有任何记录。
   if (view.keys.length === 0) {
     return (
-      <Panel title="账号链" bodyClassName="space-y-3">
+      <Panel title="模型记录" bodyClassName="space-y-3">
         {callouts}
         {settings.error ? (
           <Callout tone="destructive">读取失败：{settings.error}</Callout>
         ) : !settings.data ? (
           <p className="text-body text-ink-3" aria-busy="true">读取当前生效连接…</p>
         ) : (
-          <ChainStart
-            settings={settings.data}
+          <RecordForm
+            mode="create"
             busy={busy}
-            avoidKeys={seenKeys.current}
-            avoidConnections={seenConnections.current}
-            onSave={(body) => void run(body, '添加号')}
+            initial={{
+              label: '默认',
+              baseURL: settings.data.base_url,
+              model: settings.data.model,
+              provider: settings.data.provider ?? '',
+              contextWindow: settings.data.context_window !== undefined ? String(settings.data.context_window) : '',
+              maxTokens: settings.data.max_tokens !== undefined ? String(settings.data.max_tokens) : '',
+            }}
+            onSave={saveFirst}
           />
         )}
         <p className="text-caption text-ink-3">
-          还没有账号链：上方的模型连接表单仍然生效。添加第二个号后，模型字段的保存改由链接管。
+          还没有模型记录：表单预填了当前生效连接。填好地址与模型后先校验连接，校验通过才能保存；Key 留空则继承当前生效的 Key。
         </p>
       </Panel>
     )
   }
 
   const groups = routeGroups(view)
+  const currentConnectionID = view.keys.find((k) => k.id === view.current.key_id)?.connection_id
   return (
     <Panel
-      title="账号链"
+      title="模型记录"
       extra={
         <div className="flex items-center gap-2">
           {view.run.dormant && <Badge size="sm" variant="warning">路由休眠</Badge>}
@@ -125,351 +209,280 @@ export function RouteChainCard({ route, settings }: {
     >
       <div className="space-y-3 px-3 py-3">
         {callouts}
-        {/* 只读的当前生效行：<备注> · <家> · <模型>。切换在项目页头的面板里做。 */}
+        {/* 只读的当前生效行：<备注> · <记录> · <模型>。切换在项目页头的面板里做。 */}
         <p className="text-caption text-ink-2" data-testid="route-chain-current">
           当前生效：<span className="zrcin-mono text-ink">{currentLine(view)}</span>
           {view.run.last_switch && <span className="text-ink-3"> · 上次切换 {view.run.last_switch}</span>}
         </p>
       </div>
-      <GroupList
-        view={view}
-        groups={groups}
-        busy={busy}
-        avoidKeys={seenKeys.current}
-        avoidConnections={seenConnections.current}
-        onMove={(id, dir) => void run(moveKey(view, id, dir), '调序')}
-        onToggle={(id, disabled) => void run(toggleKey(view, id, disabled), disabled ? '停用' : '恢复')}
-        onDelete={(id) => void run(removeKey(view, id), '删除')}
-        onUpdateKey={(id, patch) => void run(updateKeyBody(view, id, patch), '编辑号')}
-        onUpdateConnection={(id, patch) => void run(updateConnectionBody(view, id, patch), '编辑家')}
-        onAddKey={(entry) => void run(appendKey(view, entry, seenKeys.current), '添加号')}
-        onAddConnection={(entry) => void run(appendConnection(view, entry, seenKeys.current), '添加家')}
-      />
+      <div className="grid items-stretch gap-4 border-t border-hairline p-3 @3xl:grid-cols-2">
+        {groups.map((group) => (
+          <RecordCard
+            key={group.connection.id}
+            group={group}
+            current={group.connection.id === currentConnectionID}
+            busy={busy}
+            onEdit={(fields) => void run(updateConnectionBody(view, group.connection.id, fields), '编辑记录')}
+            onDelete={() => void run(removeConnection(view, group.connection.id), '删除记录')}
+            onEditKey={(keyID, patch) => void run(updateKeyBody(view, keyID, patch), '编辑号')}
+            onDeleteKey={(keyID) => void run(removeKey(view, keyID), '删除号')}
+            onAddKey={(label, apiKey) =>
+              void run(appendKey(view, { connectionId: group.connection.id, label, apiKey }, seenKeys.current), '添加号')}
+          />
+        ))}
+      </div>
       <div className="border-t border-hairline px-3 py-2.5">
-        <p className="text-caption text-ink-3">共 {view.keys.length} 个号，{usableCount(view)} 个可用。</p>
+        <p className="text-caption text-ink-3">
+          共 {groups.length} 条模型记录，{view.keys.length} 个号，{usableCount(view)} 个可用。
+        </p>
       </div>
     </Panel>
   )
 }
 
-/** 起始态：当前生效连接预填为第一行（备注「主号」、家「默认」，可改）。
- *  添加第二个号之前不保存任何东西——写体在这里现场构造。 */
-function ChainStart({ settings, busy, avoidKeys, avoidConnections, onSave }: {
-  settings: SettingsView
+/** 一条模型记录卡：名称 + 字段清单 + 号列表 + 添加号。编辑/删除只动这条记录。 */
+function RecordCard({ group, current, busy, onEdit, onDelete, onEditKey, onDeleteKey, onAddKey }: {
+  group: RouteGroup
+  /** 这条记录正带着当前生效的号。 */
+  current: boolean
   busy: boolean
-  avoidKeys: ReadonlySet<string>
-  avoidConnections: ReadonlySet<string>
-  onSave: (body: LlmRouteWrite) => void
+  onEdit: (fields: RecordFields) => void
+  onDelete: () => void
+  onEditKey: (keyID: string, patch: { label?: string; apiKey?: string }) => void
+  onDeleteKey: (keyID: string) => void
+  onAddKey: (label: string, apiKey: string) => void
 }) {
-  const [keyLabel, setKeyLabel] = useState('主号')
-  const [familyLabel, setFamilyLabel] = useState('默认')
-  // 起始态的「链」是一份未保存的草稿视图：家字段来自 GET /api/settings。
-  const draft = startView(settings, keyLabel.trim() || '主号', familyLabel.trim() || '默认')
-  return (
-    <div className="space-y-2" data-testid="route-chain-start">
-      <div className="zrcin-inset rounded-lg p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="zrcin-mono text-[11px] text-ink-3">1</span>
-          <Input
-            aria-label="第一行备注"
-            value={keyLabel}
-            onChange={(e) => setKeyLabel(e.target.value)}
-            className="h-8 w-36"
-          />
-          <Input
-            aria-label="第一行家名称"
-            value={familyLabel}
-            onChange={(e) => setFamilyLabel(e.target.value)}
-            className="h-8 w-28"
-          />
-          <span className="text-caption text-ink-3">·</span>
-          <span className="zrcin-mono text-caption text-ink-2">{settings.model}</span>
-          <Badge size="sm" variant={settings.api_key_set ? 'success' : 'muted'}>
-            {settings.api_key_set ? 'Key 已存' : '未配置 Key'}
-          </Badge>
-        </div>
-        <p className="mt-1 text-caption text-ink-3">
-          {settings.base_url} · 当前生效连接，取自模型连接设置；第一个号启用时继承这把 Key。
-        </p>
-      </div>
-      <AddKeyEntry
-        view={draft}
-        busy={busy}
-        avoidKeys={avoidKeys}
-        avoidConnections={avoidConnections}
-        onAddExisting={(entry) => onSave(appendKey(draft, entry, avoidKeys))}
-        onAddNew={(entry) => onSave(appendConnection(draft, entry, avoidConnections))}
-      />
-    </div>
-  )
-}
-
-/** 链体：按家分块（同家的号在链上连续），块间 hairline 分隔。 */
-function GroupList(props: {
-  view: LlmRouteView
-  groups: RouteGroup[]
-  busy: boolean
-  avoidKeys: ReadonlySet<string>
-  avoidConnections: ReadonlySet<string>
-  onMove: (id: string, dir: -1 | 1) => void
-  onToggle: (id: string, disabled: boolean) => void
-  onDelete: (id: string) => void
-  onUpdateKey: (id: string, patch: { label?: string; apiKey?: string }) => void
-  onUpdateConnection: (id: string, patch: { label?: string; baseURL?: string; provider?: string; model?: string; contextWindow?: number; maxTokens?: number }) => void
-  onAddKey: (entry: { connectionId: string; label: string; apiKey: string }) => void
-  onAddConnection: (entry: { label: string; baseURL: string; provider: string; model: string; contextWindow?: number; maxTokens?: number; keyLabel: string; apiKey: string }) => void
-}) {
-  const { view, groups, busy, onMove, onToggle, onDelete, onUpdateKey, onUpdateConnection, onAddKey, onAddConnection } = props
   const confirm = useConfirm()
-  const [editing, setEditing] = useState<{ kind: 'key' | 'connection'; id: string } | null>(null)
-  const toggle = (kind: 'key' | 'connection', id: string) =>
-    setEditing((current) => (current && current.kind === kind && current.id === id ? null : { kind, id }))
+  const c = group.connection
+  const [editing, setEditing] = useState(false)
+  const [editingKey, setEditingKey] = useState<string | null>(null)
+  const fields = [
+    { label: '接口地址', value: c.base_url },
+    { label: '模型', value: c.model },
+    ...(c.provider ? [{ label: '协议', value: c.provider }] : []),
+    ...(c.context_window !== undefined ? [{ label: '上下文窗口', value: String(c.context_window) }] : []),
+    ...(c.max_tokens !== undefined ? [{ label: '输出上限', value: String(c.max_tokens) }] : []),
+  ]
   return (
-    <div className="divide-y divide-hairline border-t border-hairline">
-      {groups.map((group) => (
-        <section key={group.connection.id} aria-label={group.connection.label} className="px-3 py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-h4 text-ink">{group.connection.label}</h4>
-            {group.connection.disabled && <Badge size="sm" variant="muted">已停用</Badge>}
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={`编辑家 ${group.connection.label}`}
-              title="改这一家的地址、模型等字段，对名下所有号生效"
-              disabled={busy}
-              onClick={() => toggle('connection', group.connection.id)}
-            >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-            <span className="zrcin-mono ml-auto text-[11px] text-ink-3">{group.connection.model}</span>
-          </div>
-          {editing?.kind === 'connection' && editing.id === group.connection.id && (
-            <ConnectionEditForm
-              connection={group.connection}
-              rowCount={group.rows.length}
-              busy={busy}
-              onCancel={() => setEditing(null)}
-              onSave={(patch) => {
-                setEditing(null)
-                onUpdateConnection(group.connection.id, patch)
-              }}
-            />
-          )}
-          <ul role="list" className="mt-1">
-            {group.rows.map((row, index) => (
-              <li
-                key={row.key.id}
-                role="listitem"
-                aria-current={row.state === 'current' ? 'true' : undefined}
-                className={cn('zrcin-hover-row rounded-lg px-2 py-2', row.state === 'disabled' && 'opacity-55')}
-              >
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 truncate text-ui font-medium text-ink">{row.key.label}</span>
-                  <span className="zrcin-mono text-[11px] text-ink-3">{row.key.hint}</span>
-                  {row.state === 'current' && <Badge size="sm">当前</Badge>}
-                  {row.pin === 'manual' && (
-                    <Badge size="sm" variant="outline" title="手动指定的号；被拒后照常冷却并顺延">手动</Badge>
-                  )}
-                  {row.pin === 'strict' && (
-                    <Badge size="sm" variant="outline" title="严格钉住：失败只冷却该号，不顺延">严格</Badge>
-                  )}
-                  {row.state === 'cooldown' && (
-                    <Badge size="sm" variant="warning" title={row.lastError || undefined}>
-                      冷却 {row.cooldownLabel}
-                    </Badge>
-                  )}
-                  {row.state === 'disabled' && <Badge size="sm" variant="muted">已停用</Badge>}
-                  <span className="ml-auto flex shrink-0 items-center">
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={`编辑号 ${row.key.label}`}
-                      disabled={busy}
-                      onClick={() => toggle('key', row.key.id)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={`上移 ${row.key.label}`}
-                      title={index === 0 ? '已是本家第一个' : '上移（只在本家内）'}
-                      disabled={busy || index === 0}
-                      onClick={() => onMove(row.key.id, -1)}
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={`下移 ${row.key.label}`}
-                      title={index === group.rows.length - 1 ? '已是本家最后一个' : '下移（只在本家内）'}
-                      disabled={busy || index === group.rows.length - 1}
-                      onClick={() => onMove(row.key.id, 1)}
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={row.state === 'disabled' ? `恢复 ${row.key.label}` : `停用 ${row.key.label}`}
-                      disabled={busy}
-                      onClick={() => onToggle(row.key.id, row.state !== 'disabled')}
-                    >
-                      <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={`删除 ${row.key.label}`}
-                      className="text-destructive"
-                      disabled={busy}
-                      onClick={() => {
-                        void confirm({
-                          title: `删除账号 ${row.key.label}？`,
-                          description: '该号离开链，其余账号按当前顺序继续。',
-                          destructive: true,
-                        }).then((ok) => {
-                          if (ok) onDelete(row.key.id)
-                        })
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                  </span>
-                </div>
-                {/* 每行都带家·模型：链上不同家的号靠它区分。 */}
-                <p className="mt-0.5 text-caption text-ink-3">
-                  {group.connection.label} · <span className="zrcin-mono">{group.connection.model}</span>
-                </p>
-                {editing?.kind === 'key' && editing.id === row.key.id && (
-                  <KeyEditForm
-                    row={row}
-                    busy={busy}
-                    onCancel={() => setEditing(null)}
-                    onSave={(patch) => {
-                      setEditing(null)
-                      onUpdateKey(row.key.id, patch)
-                    }}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      <div className="px-3 py-2.5">
-        <AddKeyEntry
-          view={props.view}
+    <div className="zrcin-inset flex flex-col gap-2 rounded-lg p-3" data-testid="route-record">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="text-h4 text-ink">{c.label}</h4>
+        {current && <Badge size="sm" variant="success">当前生效</Badge>}
+        {c.disabled && <Badge size="sm" variant="muted">已停用</Badge>}
+        <span className="ml-auto flex shrink-0 items-center">
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            aria-label={`编辑记录 ${c.label}`}
+            title="改这条记录的地址、模型等字段"
+            disabled={busy}
+            onClick={() => setEditing((v) => !v)}
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            aria-label={`删除记录 ${c.label}`}
+            className="text-destructive"
+            disabled={busy}
+            onClick={() => {
+              void confirm({
+                title: `删除记录 ${c.label}？`,
+                description: '该记录及其全部号离开路由。路由至少要有一个号，删除最后一条记录会被拒绝。',
+                destructive: true,
+              }).then((ok) => {
+                if (ok) onDelete()
+              })
+            }}
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </span>
+      </div>
+      {editing && (
+        <RecordForm
+          mode="edit"
+          connection={c}
           busy={busy}
-          avoidKeys={props.avoidKeys}
-          avoidConnections={props.avoidConnections}
-          onAddExisting={(entry) => {
-            onAddKey(entry)
+          initial={{
+            label: c.label,
+            baseURL: c.base_url,
+            model: c.model,
+            provider: c.provider ?? '',
+            contextWindow: c.context_window !== undefined ? String(c.context_window) : '',
+            maxTokens: c.max_tokens !== undefined ? String(c.max_tokens) : '',
           }}
-          onAddNew={(entry) => {
-            onAddConnection(entry)
+          onCancel={() => setEditing(false)}
+          onSave={(f) => {
+            setEditing(false)
+            onEdit(f)
           }}
         />
-      </div>
+      )}
+      <dl className="space-y-1">
+        {fields.map((f) => (
+          <div key={f.label} className="flex gap-2 text-caption">
+            <dt className="shrink-0 text-ink-3">{f.label}</dt>
+            <dd className="zrcin-mono zrcin-break min-w-0 text-ink-2">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <ul role="list" className="space-y-1">
+        {group.rows.map((row) => (
+          <li
+            key={row.key.id}
+            role="listitem"
+            aria-current={row.state === 'current' ? 'true' : undefined}
+            className={cn('zrcin-hover-row rounded-lg px-2 py-1.5', row.state === 'disabled' && 'opacity-55')}
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="min-w-0 truncate text-ui font-medium text-ink">{row.key.label}</span>
+              <span className="zrcin-mono text-[11px] text-ink-3">{row.key.hint}</span>
+              {row.state === 'current' && <Badge size="sm">当前</Badge>}
+              {row.pin === 'manual' && (
+                <Badge size="sm" variant="outline" title="手动指定的号；被拒后照常冷却并顺延">手动</Badge>
+              )}
+              {row.pin === 'strict' && (
+                <Badge size="sm" variant="outline" title="严格钉住：失败只冷却该号，不顺延">严格</Badge>
+              )}
+              {row.state === 'cooldown' && (
+                <Badge size="sm" variant="warning" title={row.lastError || undefined}>
+                  冷却 {row.cooldownLabel}
+                </Badge>
+              )}
+              {row.state === 'disabled' && <Badge size="sm" variant="muted">已停用</Badge>}
+              <span className="ml-auto flex shrink-0 items-center">
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={`编辑号 ${row.key.label}`}
+                  disabled={busy}
+                  onClick={() => setEditingKey((id) => (id === row.key.id ? null : row.key.id))}
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={`删除 ${row.key.label}`}
+                  className="text-destructive"
+                  disabled={busy}
+                  onClick={() => {
+                    void confirm({
+                      title: `删除号 ${row.key.label}？`,
+                      description: '该号离开链，其余号按当前顺序继续。',
+                      destructive: true,
+                    }).then((ok) => {
+                      if (ok) onDeleteKey(row.key.id)
+                    })
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </span>
+            </div>
+            {editingKey === row.key.id && (
+              <KeyEditForm
+                row={row}
+                busy={busy}
+                onCancel={() => setEditingKey(null)}
+                onSave={(patch) => {
+                  setEditingKey(null)
+                  onEditKey(row.key.id, patch)
+                }}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      <AddKeyForm connection={c} busy={busy} onAdd={onAddKey} />
     </div>
   )
 }
 
-/** 行内编辑一个号：备注；Key 留空 = 保留已存值。 */
-function KeyEditForm({ row, busy, onCancel, onSave }: {
-  row: RouteKeyRow
-  busy: boolean
-  onCancel: () => void
-  onSave: (patch: { label?: string; apiKey?: string }) => void
-}) {
-  const [label, setLabel] = useState(row.key.label)
-  const [apiKey, setApiKey] = useState('')
-  return (
-    <div className="zrcin-inset mt-2 space-y-1.5 rounded-lg p-2.5">
-      <Input
-        className="h-8"
-        aria-label={`编辑 ${row.key.label} 备注`}
-        value={label}
-        onChange={(e) => setLabel(e.target.value)}
-      />
-      <Input
-        className="h-8"
-        type="password"
-        autoComplete="off"
-        aria-label={`更换 ${row.key.label} 的 Key`}
-        placeholder="留空保留已存 Key"
-        value={apiKey}
-        onChange={(e) => setApiKey(e.target.value)}
-      />
-      <div className="flex gap-1.5">
-        <Button size="sm" variant="outline" className="flex-1" onClick={onCancel} disabled={busy}>取消</Button>
-        <Button
-          size="sm"
-          className="flex-1"
-          disabled={busy || !label.trim()}
-          onClick={() => onSave({ label: label.trim(), apiKey: apiKey.trim() })}
-        >
-          保存
-        </Button>
-      </div>
-    </div>
-  )
-}
+/** 模型记录表单：新建（起始态第一条记录）与编辑（已有记录的连接字段）共用。
+ *  保存前先过连接校验门：探测不可用不放行；字段一变，已通过的校验失效。 */
+type RecordFormProps =
+  | { mode: 'create'; initial: RecordFormInitial; busy: boolean; onSave: (fields: RecordFields) => void }
+  | {
+      mode: 'edit'
+      connection: LlmRouteConnection
+      initial: RecordFormInitial
+      busy: boolean
+      onCancel: () => void
+      onSave: (fields: RecordFields) => void
+    }
 
-/** 行内编辑一家的连接字段；改的是这一家的字段，对名下所有号生效。 */
-function ConnectionEditForm({ connection, rowCount, busy, onCancel, onSave }: {
-  connection: LlmRouteConnection
-  rowCount: number
-  busy: boolean
-  onCancel: () => void
-  onSave: (patch: { label?: string; baseURL?: string; provider?: string; model?: string; contextWindow?: number; maxTokens?: number }) => void
-}) {
-  const [label, setLabel] = useState(connection.label)
-  const [baseURL, setBaseURL] = useState(connection.base_url)
-  const [model, setModel] = useState(connection.model)
-  const [provider, setProvider] = useState(connection.provider ?? '')
-  const [contextWindow, setContextWindow] = useState(
-    connection.context_window !== undefined ? String(connection.context_window) : '',
-  )
-  const [maxTokens, setMaxTokens] = useState(
-    connection.max_tokens !== undefined ? String(connection.max_tokens) : '',
-  )
+function RecordForm(props: RecordFormProps) {
+  const { mode, initial, busy, onSave } = props
+  const [draft, setDraft] = useState({ ...initial, apiKey: '' })
   const [problem, setProblem] = useState('')
-  const fieldLabel = 'block text-ui font-medium text-ink-2'
-  function save() {
-    const context = optionalInt(contextWindow)
-    const tokens = optionalInt(maxTokens)
+  const gate = useCheckGate()
+  const set = (key: keyof typeof draft, value: string) => {
+    setDraft((c) => ({ ...c, [key]: value }))
+    setProblem('')
+    gate.clear()
+  }
+  async function save() {
+    if (busy || gate.checking) return
+    const context = optionalInt(draft.contextWindow)
+    const tokens = optionalInt(draft.maxTokens)
     if (context === 'invalid' || tokens === 'invalid') {
       setProblem('上下文窗口与输出上限必须是非负整数。')
       return
     }
-    onSave({
-      label: label.trim(), baseURL: baseURL.trim(), provider: provider.trim(), model: model.trim(),
-      ...(context === undefined ? {} : { contextWindow: context }),
-      ...(tokens === undefined ? {} : { maxTokens: tokens }),
-    })
+    const label = draft.label.trim()
+    const baseURL = draft.baseURL.trim()
+    const model = draft.model.trim()
+    if (!label || !baseURL || !model) {
+      setProblem('记录名称、接口地址与模型名称必填。')
+      return
+    }
+    const fields: RecordFields = {
+      label,
+      baseURL,
+      model,
+      provider: draft.provider.trim(),
+      ...(context !== undefined ? { contextWindow: context } : {}),
+      ...(tokens !== undefined ? { maxTokens: tokens } : {}),
+      ...(mode === 'create' && draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
+    }
+    const ok = await gate.check(candidateBody({
+      ...(props.mode === 'edit' ? { connectionID: props.connection.id } : {}),
+      baseURL,
+      model,
+      ...(fields.provider ? { provider: fields.provider } : {}),
+      ...(fields.apiKey ? { apiKey: fields.apiKey } : {}),
+    }))
+    if (!ok) return
+    onSave(fields)
   }
+  const locked = busy || gate.checking
+  const fieldLabel = 'block text-ui font-medium text-ink-2'
   return (
-    <div className="zrcin-inset mt-2 space-y-2 rounded-lg p-3">
+    <div
+      className="zrcin-inset space-y-2 rounded-lg p-3"
+      data-testid={mode === 'create' ? 'record-form-create' : 'record-form-edit'}
+    >
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="space-y-1">
-          <span className={fieldLabel}>家名称</span>
-          <Input className="h-8" aria-label={`编辑家 ${connection.label} 名称`} value={label} onChange={(e) => setLabel(e.target.value)} />
+          <span className={fieldLabel}>记录名称</span>
+          <Input className="h-8" aria-label="记录名称" value={draft.label} onChange={(e) => set('label', e.target.value)} placeholder="如 A 家" />
         </label>
         <label className="space-y-1">
           <span className={fieldLabel}>模型名称</span>
-          <Input className="h-8" aria-label={`编辑家 ${connection.label} 模型`} value={model} onChange={(e) => setModel(e.target.value)} />
+          <Input className="h-8" aria-label="模型名称" autoComplete="off" spellCheck={false} autoCapitalize="none" value={draft.model} onChange={(e) => set('model', e.target.value)} placeholder="网关暴露的模型" />
         </label>
         <label className="space-y-1">
           <span className={fieldLabel}>接口地址</span>
-          <Input className="h-8" aria-label={`编辑家 ${connection.label} 接口地址`} value={baseURL} onChange={(e) => setBaseURL(e.target.value)} />
+          <Input className="h-8" aria-label="接口地址" inputMode="url" autoComplete="url" spellCheck={false} autoCapitalize="none" value={draft.baseURL} onChange={(e) => set('baseURL', e.target.value)} placeholder="http://127.0.0.1:4000/v1" />
         </label>
         <label className="space-y-1">
           <span className={fieldLabel}>协议（可空）</span>
-          <Select value={provider || '__none__'} onValueChange={(v) => setProvider(v === '__none__' ? '' : v)}>
-            <SelectTrigger className="h-8" aria-label={`编辑家 ${connection.label} 协议`}>
-              <span>{provider || '由引擎推断'}</span>
+          <Select value={draft.provider || '__none__'} onValueChange={(v) => set('provider', v === '__none__' ? '' : v)}>
+            <SelectTrigger className="h-8" aria-label="协议">
+              <span>{draft.provider || '由引擎推断'}</span>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__none__">由引擎推断</SelectItem>
@@ -480,18 +493,164 @@ function ConnectionEditForm({ connection, rowCount, busy, onCancel, onSave }: {
         </label>
         <label className="space-y-1">
           <span className={fieldLabel}>上下文窗口（可选）</span>
-          <Input className="h-8" inputMode="numeric" aria-label={`编辑家 ${connection.label} 上下文窗口`} value={contextWindow} onChange={(e) => setContextWindow(e.target.value)} />
+          <Input className="h-8" inputMode="numeric" aria-label="上下文窗口" value={draft.contextWindow} onChange={(e) => set('contextWindow', e.target.value)} />
         </label>
         <label className="space-y-1">
           <span className={fieldLabel}>输出上限（可选）</span>
-          <Input className="h-8" inputMode="numeric" aria-label={`编辑家 ${connection.label} 输出上限`} value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} />
+          <Input className="h-8" inputMode="numeric" aria-label="输出上限" value={draft.maxTokens} onChange={(e) => set('maxTokens', e.target.value)} />
         </label>
+        {mode === 'create' && (
+          <label className="space-y-1 sm:col-span-2">
+            <span className={fieldLabel}>API Key（可空）</span>
+            <Input
+              className="h-8"
+              type="password"
+              autoComplete="off"
+              aria-label="API Key"
+              placeholder="留空则继承当前生效的 Key"
+              value={draft.apiKey}
+              onChange={(e) => set('apiKey', e.target.value)}
+            />
+          </label>
+        )}
       </div>
       {problem && <Callout tone="destructive">{problem}</Callout>}
-      <p className="text-caption text-ink-3">影响该家 {rowCount} 个号。</p>
+      <div aria-live="polite" className="space-y-2">
+        {gate.checking && <Callout tone="info">连接校验中…</Callout>}
+        {gate.error && <Callout tone="destructive">{gate.error}</Callout>}
+        {gate.passed && !gate.error && <Callout tone="success">连接校验通过，可以保存。</Callout>}
+      </div>
       <div className="flex gap-1.5">
-        <Button size="sm" variant="outline" onClick={onCancel} disabled={busy}>取消</Button>
-        <Button size="sm" disabled={busy || !label.trim() || !baseURL.trim() || !model.trim()} onClick={save}>保存</Button>
+        {mode === 'edit' && (
+          <Button size="sm" variant="outline" className="flex-1" onClick={props.onCancel} disabled={locked}>取消</Button>
+        )}
+        <Button size="sm" className="flex-1" disabled={locked} aria-busy={gate.checking} onClick={() => void save()}>
+          {gate.checking ? '校验中…' : mode === 'create' ? '校验并保存' : '保存'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** 行内编辑一个号：备注；Key 留空 = 保留已存值。换 Key 要先过校验门。 */
+function KeyEditForm({ row, busy, onCancel, onSave }: {
+  row: RouteKeyRow
+  busy: boolean
+  onCancel: () => void
+  onSave: (patch: { label?: string; apiKey?: string }) => void
+}) {
+  const [label, setLabel] = useState(row.key.label)
+  const [apiKey, setApiKey] = useState('')
+  const gate = useCheckGate()
+  async function save() {
+    if (busy || gate.checking) return
+    const trimmed = apiKey.trim()
+    if (trimmed) {
+      const ok = await gate.check({ connection_id: row.key.connection_id, api_key: trimmed })
+      if (!ok) return
+    }
+    onSave({ label: label.trim(), apiKey: trimmed })
+  }
+  return (
+    <div className="zrcin-inset mt-2 space-y-1.5 rounded-lg p-2.5">
+      <Input
+        className="h-8"
+        aria-label={`编辑 ${row.key.label} 备注`}
+        value={label}
+        onChange={(e) => { setLabel(e.target.value); gate.clear() }}
+      />
+      <Input
+        className="h-8"
+        type="password"
+        autoComplete="off"
+        aria-label={`更换 ${row.key.label} 的 Key`}
+        placeholder="留空保留已存 Key"
+        value={apiKey}
+        onChange={(e) => { setApiKey(e.target.value); gate.clear() }}
+      />
+      <div aria-live="polite" className="space-y-1.5">
+        {gate.checking && <Callout tone="info">连接校验中…</Callout>}
+        {gate.error && <Callout tone="destructive">{gate.error}</Callout>}
+      </div>
+      <div className="flex gap-1.5">
+        <Button size="sm" variant="outline" className="flex-1" onClick={onCancel} disabled={busy || gate.checking}>取消</Button>
+        <Button
+          size="sm"
+          className="flex-1"
+          disabled={busy || gate.checking || !label.trim()}
+          aria-busy={gate.checking}
+          onClick={() => void save()}
+        >
+          {gate.checking ? '校验中…' : '保存'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** 给一条记录添加号：新号必须带 Key，且先过校验门（按这条记录的已存字段
+ *  补全探测）。 */
+function AddKeyForm({ connection, busy, onAdd }: {
+  connection: LlmRouteConnection
+  busy: boolean
+  onAdd: (label: string, apiKey: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [label, setLabel] = useState('')
+  const [apiKey, setApiKey] = useState('')
+  const gate = useCheckGate()
+  async function submit() {
+    if (busy || gate.checking) return
+    const ok = await gate.check({ connection_id: connection.id, api_key: apiKey.trim() })
+    if (!ok) return
+    onAdd(label.trim(), apiKey.trim())
+    setOpen(false)
+    setLabel('')
+    setApiKey('')
+  }
+  if (!open) {
+    return (
+      <Button size="sm" variant="outline" className="self-start" disabled={busy} onClick={() => setOpen(true)}>
+        <Plus className="h-4 w-4" aria-hidden="true" /> 添加号
+      </Button>
+    )
+  }
+  const can = Boolean(label.trim() && apiKey.trim())
+  return (
+    <div className="zrcin-inset space-y-2 rounded-lg p-3">
+      <Input
+        className="h-8"
+        aria-label="新号备注"
+        placeholder="号备注，如 A2"
+        value={label}
+        onChange={(e) => { setLabel(e.target.value); gate.clear() }}
+      />
+      <Input
+        className="h-8"
+        type="password"
+        autoComplete="off"
+        aria-label="新号 API Key"
+        placeholder="API Key（必填）"
+        value={apiKey}
+        onChange={(e) => { setApiKey(e.target.value); gate.clear() }}
+      />
+      <div aria-live="polite" className="space-y-1.5">
+        {gate.checking && <Callout tone="info">连接校验中…</Callout>}
+        {gate.error && <Callout tone="destructive">{gate.error}</Callout>}
+      </div>
+      <div className="flex gap-1.5">
+        <Button size="sm" variant="outline" className="flex-1" onClick={() => { setOpen(false); gate.clear() }} disabled={busy || gate.checking}>
+          取消
+        </Button>
+        <Button
+          size="sm"
+          className="flex-1"
+          disabled={busy || gate.checking || !can}
+          aria-busy={gate.checking}
+          onClick={() => void submit()}
+        >
+          {gate.checking ? '校验中…' : '添加'}
+        </Button>
       </div>
     </div>
   )
@@ -503,167 +662,4 @@ function optionalInt(raw: string): number | undefined | 'invalid' {
   if (!t) return undefined
   if (!/^\d+$/.test(t)) return 'invalid'
   return Number(t)
-}
-
-/** 添加号：选已有的家，或新建家（填家字段 + 第一个号）。新号必须带 Key。
- *  起始态与链态共用：view 由调用方给定（链态是服务端文档，起始态是草稿）。 */
-function AddKeyEntry({ view, busy, avoidKeys, avoidConnections, onAddExisting, onAddNew }: {
-  view: LlmRouteView
-  busy: boolean
-  avoidKeys: ReadonlySet<string>
-  avoidConnections: ReadonlySet<string>
-  onAddExisting: (entry: { connectionId: string; label: string; apiKey: string }) => void
-  onAddNew: (entry: { label: string; baseURL: string; provider: string; model: string; contextWindow?: number; maxTokens?: number; keyLabel: string; apiKey: string }) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState<'existing' | 'new'>('existing')
-  const [connectionID, setConnectionID] = useState('')
-  const [label, setLabel] = useState('')
-  const [apiKey, setApiKey] = useState('')
-  const [familyLabel, setFamilyLabel] = useState('')
-  const [baseURL, setBaseURL] = useState('')
-  const [provider, setProvider] = useState('')
-  const [model, setModel] = useState('')
-  const [contextWindow, setContextWindow] = useState('')
-  const [maxTokens, setMaxTokens] = useState('')
-  const [problem, setProblem] = useState('')
-  const connections = view.connections.filter((c) => !c.disabled)
-  const chosen = connectionID || connections[0]?.id || ''
-  if (!open) {
-    return (
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => setOpen(true)}>
-        <Plus className="h-4 w-4" aria-hidden="true" /> 添加号
-      </Button>
-    )
-  }
-  function submit() {
-    if (mode === 'existing') {
-      if (!chosen) return
-      onAddExisting({ connectionId: chosen, label: label.trim(), apiKey: apiKey.trim() })
-    } else {
-      const context = optionalInt(contextWindow)
-      const tokens = optionalInt(maxTokens)
-      if (context === 'invalid' || tokens === 'invalid') {
-        setProblem('上下文窗口与输出上限必须是非负整数。')
-        return
-      }
-      onAddNew({
-        label: familyLabel.trim(), baseURL: baseURL.trim(), provider: provider.trim(), model: model.trim(),
-        ...(context === undefined ? {} : { contextWindow: context }),
-        ...(tokens === undefined ? {} : { maxTokens: tokens }),
-        keyLabel: label.trim(), apiKey: apiKey.trim(),
-      })
-    }
-    setOpen(false)
-  }
-  const can = Boolean(label.trim() && apiKey.trim())
-  return (
-    <div className="zrcin-inset space-y-2 rounded-lg p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-ui font-medium text-ink">添加号</span>
-        {view.connections.length > 0 && (
-          <label className="flex items-center gap-1.5 text-caption text-ink-2">
-            <input
-              type="radio"
-              name="add-key-mode"
-              checked={mode === 'existing'}
-              onChange={() => setMode('existing')}
-              disabled={busy}
-            />
-            挂到已有的家
-          </label>
-        )}
-        <label className="flex items-center gap-1.5 text-caption text-ink-2">
-          <input
-            type="radio"
-            name="add-key-mode"
-            checked={mode === 'new'}
-            onChange={() => setMode('new')}
-            disabled={busy}
-          />
-          新建家
-        </label>
-      </div>
-      {mode === 'existing' && connections.length > 0 && (
-        <Select value={chosen} onValueChange={setConnectionID} disabled={busy}>
-          <SelectTrigger aria-label="选择所属家" className="h-8">
-            <span>{connections.find((c) => c.id === chosen)?.label ?? '选择家'}</span>
-          </SelectTrigger>
-          <SelectContent>
-            {connections.map((c) => (
-              <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-      {mode === 'new' && (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="space-y-1">
-            <span className="block text-ui font-medium text-ink-2">家名称</span>
-            <Input className="h-8" aria-label="新家名称" value={familyLabel} onChange={(e) => setFamilyLabel(e.target.value)} placeholder="如 A 家" />
-          </label>
-          <label className="space-y-1">
-            <span className="block text-ui font-medium text-ink-2">模型名称</span>
-            <Input className="h-8" aria-label="新家模型" value={model} onChange={(e) => setModel(e.target.value)} placeholder="网关暴露的模型" />
-          </label>
-          <label className="space-y-1">
-            <span className="block text-ui font-medium text-ink-2">接口地址</span>
-            <Input className="h-8" aria-label="新家接口地址" value={baseURL} onChange={(e) => setBaseURL(e.target.value)} placeholder="http://127.0.0.1:4000/v1" />
-          </label>
-          <label className="space-y-1">
-            <span className="block text-ui font-medium text-ink-2">协议（可空）</span>
-            <Select value={provider || '__none__'} onValueChange={(v) => setProvider(v === '__none__' ? '' : v)} disabled={busy}>
-              <SelectTrigger className="h-8" aria-label="新家协议">
-                <span>{provider || '由引擎推断'}</span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">由引擎推断</SelectItem>
-                <SelectItem value="openai">openai</SelectItem>
-                <SelectItem value="anthropic">anthropic</SelectItem>
-              </SelectContent>
-            </Select>
-          </label>
-          <label className="space-y-1">
-            <span className="block text-ui font-medium text-ink-2">上下文窗口（可选）</span>
-            <Input className="h-8" inputMode="numeric" aria-label="新家上下文窗口" value={contextWindow} onChange={(e) => setContextWindow(e.target.value)} />
-          </label>
-          <label className="space-y-1">
-            <span className="block text-ui font-medium text-ink-2">输出上限（可选）</span>
-            <Input className="h-8" inputMode="numeric" aria-label="新家输出上限" value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} />
-          </label>
-        </div>
-      )}
-      <Input
-        className="h-8"
-        aria-label="新号备注"
-        placeholder="号备注，如 A2"
-        value={label}
-        onChange={(e) => setLabel(e.target.value)}
-      />
-      <Input
-        className="h-8"
-        type="password"
-        autoComplete="off"
-        aria-label="新号 API Key"
-        placeholder="API Key（必填）"
-        value={apiKey}
-        onChange={(e) => setApiKey(e.target.value)}
-      />
-      {problem && <Callout tone="destructive">{problem}</Callout>}
-      <div className="flex gap-1.5">
-        <Button size="sm" variant="outline" className="flex-1" onClick={() => setOpen(false)} disabled={busy}>
-          取消
-        </Button>
-        <Button
-          size="sm"
-          className="flex-1"
-          disabled={busy || !can || (mode === 'existing' && !chosen) || (mode === 'new' && (!familyLabel.trim() || !baseURL.trim() || !model.trim()))}
-          aria-busy={busy}
-          onClick={submit}
-        >
-          添加
-        </Button>
-      </div>
-    </div>
-  )
 }

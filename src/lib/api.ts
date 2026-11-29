@@ -457,11 +457,16 @@ export const api = {
   // instance default, not a live switch over running projects.
   saveRuntimeSettings: (body: { auxiliary_concurrency?: number; reviews_disabled?: boolean }) =>
     put<RuntimeSettings>('/api/runtime-settings', body),
-  // One explicit connectivity check against the saved unified gateway. The key
-  // stays on the server; probed/ms/models/source are server metadata: source
-  // "host" means the live harness measured it, "self" the controller's probe.
-  checkModel: (options?: RequestOptions) =>
-    post<SettingsCheck>('/api/settings/check', undefined, options),
+  // One explicit connectivity check. Without a body it probes the saved
+  // effective gateway; with a candidate document (the check-then-save flow)
+  // it probes the draft instead — blanks resolve server-side from the stored
+  // record named by connection_id, its usable key included. The key stays on
+  // the server; probed/ms/models/source are server metadata: source "host"
+  // means the live harness measured it, "self" the controller's probe.
+  checkModel: (
+    candidate?: { base_url?: string; api_key?: string; model?: string; provider?: string; connection_id?: string },
+    options?: RequestOptions,
+  ) => post<SettingsCheck>('/api/settings/check', candidate, options),
   // The endpoint's own catalogue, read by the controller (the API key never
   // leaves the server). An empty list is not an answer: the call fails instead.
   models: () => get<ModelsCatalog>('/api/models'),
