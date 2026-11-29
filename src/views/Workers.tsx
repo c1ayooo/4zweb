@@ -377,7 +377,8 @@ function WorkerRow({
           aria-expanded={selected}
           className="flex min-w-0 flex-1 flex-col justify-center gap-1 rounded-md px-1 py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-[460px]:basis-full"
         >
-          <span className="flex min-w-0 items-center gap-2">
+          {/* 胶囊允许换行：窄行时标题折到胶囊下一行，而不是被挤到只剩省略号。 */}
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
             <StatusIndicator compact className="shrink-0 whitespace-nowrap" status={statusKind(w.status)} label={statusLabel(w.status)} />
             {w.running && <StatusIndicator compact className="shrink-0 whitespace-nowrap" status="running" label="生成中" />}
             {w.hold && <Badge size="sm" variant="outline">Hold</Badge>}

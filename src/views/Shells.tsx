@@ -277,7 +277,8 @@ function ShellDetail({ shell, onChanged, onForgotten }: { shell: ShellView; onCh
         <Button size="xs" variant="outline" disabled={busy} onClick={() => void run({ kind: 'info' }, '信息')}>
           信息
         </Button>
-        <Button size="xs" variant="outline" disabled={busy || shell.status === 'removed'} onClick={() => void remove()}>
+        {/* 自删除作用于目标本体且不可逆：用破坏色与台账删除区分开。 */}
+        <Button size="xs" variant="destructive" disabled={busy || shell.status === 'removed'} onClick={() => void remove()}>
           <Trash2 className="h-3 w-3" aria-hidden="true" />
           自删除
         </Button>

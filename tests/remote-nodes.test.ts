@@ -97,7 +97,7 @@ test('only pending enrollments are waiting for a callback', () => {
 })
 
 // nodeCardData 把心跳样本变成四张卡片的行列；不支持的计数器读作「不支持」而不是 0。
-import { healthLabel, healthTone, formatUptime, nodeCardData, nodeResourceRows } from '../src/lib/remote-nodes.ts'
+import { healthLabel, healthTone, formatUptime, nodeCardData, nodeDot, nodeResourceRows, resourceRings } from '../src/lib/remote-nodes.ts'
 import type { NodeResources } from '../src/lib/types.ts'
 
 const sample = (over: Partial<NodeResources> = {}): NodeResources => ({
@@ -165,4 +165,44 @@ test('healthLabel/healthTone keep the card to one word and one tone', () => {
   assert.equal(healthLabel(''), '未知')
   assert.equal(healthTone('abnormal'), 'destructive')
   assert.equal(healthTone('degraded'), 'warning')
+})
+
+// 复现：节点行的状态点曾是「在线=品牌色、离线=灰」，运营者无法一眼区分
+// 在线/挂掉/资源不健康。三种状态必须各占一种语义色：绿/红/黄。
+test('nodeDot speaks one color language: online green, offline red, degraded yellow', () => {
+  assert.equal(nodeDot('online', 'healthy'), 'success')
+  assert.equal(nodeDot('online', ''), 'success', 'reachable without a health sample reads as up')
+  assert.equal(nodeDot('online', 'degraded'), 'warning', 'unhealthy resources are yellow, not green')
+  assert.equal(nodeDot('online', 'abnormal'), 'error')
+  assert.equal(nodeDot('offline', ''), 'error', 'a dead node is red, not grey')
+  assert.equal(nodeDot('error', ''), 'error', 'local host 未就绪 reads as dead')
+  assert.equal(nodeDot('warning', ''), 'warning', 'local host 模型不可用 reads as degraded')
+  assert.equal(nodeDot('reconnecting', ''), 'warning')
+  assert.equal(nodeDot('destroying', ''), 'warning')
+  assert.equal(nodeDot('destroyed', ''), 'idle', 'a destroyed node is lifecycle, not health')
+  assert.equal(nodeDot('unknown', ''), 'idle')
+})
+
+// 复现：环形图只有百分比，悬停前拿不到具体数值与说明；详情必须随环生成，
+// 且缺采样时是 null 而不是 0。
+test('resourceRings carries the hover detail: concrete values and what the counter means', () => {
+  const res = sample({ cpu_percent: 37.6, mem_used: 6 * 1024 ** 3, mem_total: 16 * 1024 ** 3, disk_free: 4 * 1024 ** 3, disk_total: 80 * 1024 ** 3 })
+  const rings = resourceRings(res)
+  assert.equal(rings.detail.cpu?.value, '38%')
+  assert.ok(rings.detail.cpu?.note.includes('心跳'), 'the note says where the sample came from')
+  // ≥10% 与资源行同口径取整；<10% 才保留一位小数（5.04 → 5.0%）。
+  assert.equal(rings.detail.mem?.value, '6.0 GB / 16 GB')
+  assert.match(rings.detail.disk?.value ?? '', /已用 76 GB \/ 80 GB，剩余 4.0 GB/)
+  assert.ok(rings.detail.disk?.note.includes('已用百分比'), 'the disk ring shows usage, the note says so')
+  // 低于 10% 保留一位小数，与资源行的口径一致。
+  assert.equal(resourceRings(sample({ cpu_percent: 5.04 })).detail.cpu?.value, '5.0%')
+  // 没有采样就是没有：详情为 null，不编 0%。
+  const empty = resourceRings(undefined)
+  assert.equal(empty.detail.cpu, null)
+  assert.equal(empty.detail.mem, null)
+  assert.equal(empty.detail.disk, null)
+  // 计数器缺失（如不支持磁盘）只空那一项。
+  const partial = resourceRings(sample({ disk_total: 0 }))
+  assert.equal(partial.detail.disk, null)
+  assert.ok(partial.detail.cpu)
 })

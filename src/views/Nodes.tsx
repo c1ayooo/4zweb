@@ -10,7 +10,7 @@ import { Check, Copy, RefreshCw, SquareTerminal } from 'lucide-react'
 import { Badge, Button, Callout, EmptyState, SkeletonList, StatusDot } from '@cyber/ui'
 import { cn } from '@cyber/theme'
 import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
-import { NodeCards, type NodeCardsData } from '@/components/NodeCards'
+import { NodeCards, ResourceRingsRow } from '@/components/NodeCards'
 import { NodeDeployRail, type DeployMode } from '@/components/NodeDeployRail'
 import { RowMenu } from '@/components/NodeRowMenu'
 import { api } from '@/lib/api'
@@ -30,12 +30,12 @@ import {
   formatBytes,
   formatSince,
   groupNodes,
+  nodeDot,
   pendingEnrollments,
   recipeLabel,
   remoteSessions,
   remoteStatus,
   sessionOf,
-  type ResourceRings,
 } from '@/lib/remote-nodes'
 import type { DeployJob, EnrollmentView, NodeInfo, SshDeployRequest } from '@/lib/types'
 
@@ -48,19 +48,10 @@ const NodeTerminal = lazy(() =>
 const STATUS_TONE: Record<string, string> = {
   online: 'text-success',
   reconnecting: 'text-warning',
-  destroying: 'text-destructive',
+  destroying: 'text-warning',
   destroyed: 'text-ink-3',
-  offline: 'text-ink-3',
+  offline: 'text-destructive',
   unknown: 'text-ink-3',
-}
-
-const STATUS_DOT: Record<string, 'online' | 'warning' | 'pending' | 'idle'> = {
-  online: 'online',
-  reconnecting: 'warning',
-  destroying: 'pending',
-  destroyed: 'idle',
-  offline: 'idle',
-  unknown: 'idle',
 }
 
 function CopyCommandButton({ text, disabled }: { text: string; disabled?: boolean }) {
@@ -517,7 +508,7 @@ function NodeGroup({
           return (
             <li key={n.id} className={cn('group px-3 py-2 transition-colors', terminal === n.id ? 'bg-primary/[0.09] shadow-[inset_2px_0_0_var(--primary)]' : 'hover:bg-surface-2')}>
               <div className="flex items-center gap-2.5">
-                <StatusDot status={STATUS_DOT[status.kind]} />
+                <StatusDot status={nodeDot(status.kind, cards.health.state)} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="zrcin-break font-mono text-[13px] font-medium leading-5 text-ink">
@@ -530,8 +521,11 @@ function NodeGroup({
                       </span>
                     </span>
                   </div>
-                  <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-2">{resourceSummary(cards.rings)}</p>
-                  {n.endpoint && <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
+                  {/* 三环默认可见：状态颜色之外，资源占用一眼可读；悬停看具体数值。 */}
+                  <div className="mt-2">
+                    <ResourceRingsRow rings={cards.rings} size={44} className="justify-start gap-x-5" />
+                  </div>
+                  {n.endpoint && <p className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button
@@ -587,12 +581,20 @@ function LocalGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, onC
           return (
             <li key={n.id} className="group px-3 py-2 hover:bg-surface-2">
               <div className="flex items-center gap-2.5">
-                <StatusDot status={runtime.status === 'online' ? 'online' : runtime.status === 'warning' ? 'warning' : 'idle'} />
+                <StatusDot status={nodeDot(runtime.status, cards.health.state)} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="zrcin-break font-mono text-[13px] font-medium leading-5 text-ink">{n.name || n.id}</span>
                     <span className="hidden flex-wrap items-center gap-x-2.5 gap-y-1 group-hover:flex group-focus-within:flex">
-                      <span className={cn('text-xs', runtime.status === 'online' ? 'text-success' : runtime.status === 'warning' ? 'text-warning' : 'text-ink-3')}>
+                      <span
+                        className={cn(
+                          'text-xs',
+                          runtime.status === 'online' && 'text-success',
+                          runtime.status === 'warning' && 'text-warning',
+                          runtime.status === 'error' && 'text-destructive',
+                          runtime.status === 'idle' && 'text-ink-3',
+                        )}
+                      >
                         {runtime.label}
                       </span>
                       {n.capabilities?.includes('scan-capture') && (
@@ -603,8 +605,11 @@ function LocalGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, onC
                       {n.project_default && <span className="text-[11px] text-ink-3">项目默认</span>}
                     </span>
                   </div>
-                  <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-2">{resourceSummary(cards.rings)}</p>
-                  {n.endpoint && <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
+                  {/* 三环默认可见：状态颜色之外，资源占用一眼可读；悬停看具体数值。 */}
+                  <div className="mt-2">
+                    <ResourceRingsRow rings={cards.rings} size={44} className="justify-start gap-x-5" />
+                  </div>
+                  {n.endpoint && <p className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">{n.endpoint}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button
@@ -644,11 +649,4 @@ function LocalGroup({ nodes, terminal, onTerminal, boundIds, projectDefault, onC
 function osArch(os?: string, arch?: string): string {
   if (!os && !arch) return ''
   return [os, arch].filter(Boolean).join('/')
-}
-
-/** 资源占用的一行摘要。没有采样就明说，不用 0% 谎报。 */
-function resourceSummary(rings: ResourceRings): string {
-  const pct = (v: number | null) => (v == null ? '—' : `${Math.round(Math.min(1, Math.max(0, v)) * 100)}%`)
-  if (rings.cpu == null && rings.mem == null && rings.disk == null) return '资源暂无采样，等待首次心跳'
-  return `CPU ${pct(rings.cpu)} · 内存 ${pct(rings.mem)} · 磁盘 ${pct(rings.disk)}`
 }
