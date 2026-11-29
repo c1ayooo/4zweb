@@ -1574,7 +1574,7 @@ function RunCase({ run }: { run: Run }) {
   }, [graph])
 
   return (
-    <div>
+    <div className="@container">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h3 className="text-[12px] font-semibold text-ink">本次 case 与派发输入</h3>
         <span className="text-[11px] text-ink-3">文件按意图目录读取</span>
@@ -1589,7 +1589,7 @@ function RunCase({ run }: { run: Run }) {
           </Callout>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 @2xl:grid-cols-2">
           <CaseBlock
             title="派发简报"
             extra={

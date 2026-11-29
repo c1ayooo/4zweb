@@ -12,8 +12,9 @@
 // Visual role: these are tertiary navigation under the page title. Active is a
 // raised surface (no red), so the accent stays available for the page CTA.
 
-import { useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { cn } from '@cyber/theme'
+import { pageGutter } from '@/components/Page'
 
 export interface TabItem<T extends string = string> {
   id: T
@@ -32,6 +33,14 @@ export function TabBar<T extends string>({
   ariaLabel?: string
 }) {
   const listRef = useRef<HTMLDivElement | null>(null)
+  const activeRef = useRef<HTMLButtonElement | null>(null)
+
+  // When the strip overflows, the active tab can sit outside the visible
+  // scroll area (deep link, keyboard Home/End). Keep it in view; `nearest`
+  // on both axes so following the tab never drags the page itself.
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [tab])
 
   function select(next: number, focus: boolean) {
     if (tabs.length === 0) return
@@ -75,7 +84,7 @@ export function TabBar<T extends string>({
       aria-orientation="horizontal"
       data-testid="view-tabs"
       onKeyDown={onKeyDown}
-      className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-hairline px-3 py-1.5 sm:px-5"
+      className={cn('flex shrink-0 items-center gap-1 overflow-x-auto border-b border-hairline py-1.5', pageGutter)}
     >
       {tabs.map((item) => {
         const active = item.id === tab
@@ -86,6 +95,7 @@ export function TabBar<T extends string>({
             role="tab"
             aria-selected={active}
             tabIndex={active ? 0 : -1}
+            ref={active ? activeRef : undefined}
             data-testid={`tab-${item.id}`}
             // A tab is a URL change: every caller routes onTab through navigate(),
             // which commits the new route synchronously. The strip is only the

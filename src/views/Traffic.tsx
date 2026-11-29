@@ -236,7 +236,7 @@ export function Traffic() {
               <EmptyState compact icon={Network} title="选择一条流量" description="左侧选择一条请求，查看请求头、响应头与正文预览。" />
             )}
             {current && (
-              <div className="space-y-4">
+              <div className="@container space-y-4">
                 {page && selected && !rows.some(row => row.ref === selected) && (
                   <Callout>当前选中记录已移出本页列表，详情保持不变。</Callout>
                 )}
@@ -252,7 +252,7 @@ export function Traffic() {
                     <Download className="h-3.5 w-3.5" /> 下载原始记录
                   </a>
                 </div>
-                <dl className="zrcin-inset grid grid-cols-1 gap-x-4 gap-y-1.5 rounded-lg p-3 font-mono text-[11px] leading-5 text-ink-3 sm:grid-cols-2">
+                <dl className="zrcin-inset grid grid-cols-1 gap-x-4 gap-y-1.5 rounded-lg p-3 font-mono text-[11px] leading-5 text-ink-3 @md:grid-cols-2">
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>运行</dt><dd className="zrcin-break min-w-0 text-ink-2">{current.record.run_id}</dd></div>
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>意图</dt><dd className="zrcin-break min-w-0 text-ink-2">{current.record.intent_id || '—'}</dd></div>
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>会话</dt><dd className="zrcin-break min-w-0 text-ink-2">{current.record.session_id || '未提供'}</dd></div>

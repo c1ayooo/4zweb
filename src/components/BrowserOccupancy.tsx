@@ -34,7 +34,7 @@ export function BrowserOccupancy({ entry, busy, onChange }: {
         : 'secondary'
 
   return (
-    <div className="zrcin-inset mb-3 rounded-lg p-3">
+    <div className="zrcin-inset @container mb-3 rounded-lg p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="zrcin-eyebrow">现场占用</span>
         <Badge variant={variant} size="sm">
@@ -62,7 +62,7 @@ export function BrowserOccupancy({ entry, busy, onChange }: {
       </div>
 
       {lease ? (
-        <dl className="mt-2.5 grid grid-cols-1 gap-x-4 gap-y-1 text-[12px] leading-relaxed sm:grid-cols-2">
+        <dl className="mt-2.5 grid grid-cols-1 gap-x-4 gap-y-1 text-[12px] leading-relaxed @md:grid-cols-2">
           <div className="flex min-w-0 items-baseline gap-1.5">
             <dt className="shrink-0 text-[11px] text-ink-3">持有者</dt>
             <dd className="zrcin-break min-w-0 font-mono text-[11px] text-ink-2">
@@ -88,7 +88,7 @@ export function BrowserOccupancy({ entry, busy, onChange }: {
             </dd>
           </div>
           {lease.note && (
-            <div className="flex min-w-0 items-baseline gap-1.5 sm:col-span-2">
+            <div className="flex min-w-0 items-baseline gap-1.5 @md:col-span-2">
               <dt className="shrink-0 text-[11px] text-ink-3">说明</dt>
               <dd className="zrcin-break min-w-0 whitespace-pre-wrap text-[12px] text-ink-2">{lease.note}</dd>
             </div>
