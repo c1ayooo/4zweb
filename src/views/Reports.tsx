@@ -650,7 +650,7 @@ function ReportSheet({
                   修复轮：
                   {report.repairs.map((r) => (
                     <span key={r.round} className="zrcin-nums ml-1">
-                      第{r.round}轮→{r.outcome === 'ready' ? '已通过' : r.outcome === 'turn_failed' ? '轮失败' : '未通过'}
+                      第{r.round}轮→{r.outcome === 'ready' ? '已通过' : '未通过'}
                     </span>
                   ))}
                 </div>

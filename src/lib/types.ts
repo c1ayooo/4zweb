@@ -1879,12 +1879,15 @@ export interface ReportMeta {
   repairs?: ReportRepairRound[]
 }
 
+/** What one repair round produced: a validation state, or a turn that failed. */
+export type ReportRepairOutcome = 'ready' | 'incomplete' | 'turn_failed'
+
 /** One entry of report.json's `repairs`: the rules fed back and what came out. */
 export interface ReportRepairRound {
   round: number
   at: string
   failed: string[]
-  outcome: string
+  outcome: ReportRepairOutcome
 }
 
 /**
