@@ -21,7 +21,7 @@ import {
   useConfirm,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, Panel } from '@/components/Page'
+import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { api } from '@/lib/api'
 import { useLoad, usePoll } from '@/lib/hooks'
 import { describeShellResult, encodeShellWrite, outputPreview, protocolLabel, shellNodeLabel, shellStatusView } from '@/lib/shells'
@@ -54,7 +54,7 @@ export function Shells() {
         </div>
       }
     >
-      <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain py-1 @4xl:flex-row @4xl:overflow-hidden">
+      <div className={cn('flex h-full min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain @4xl:flex-row @4xl:overflow-hidden', pageBodyPad, pageGutter)}>
         <div className="min-w-0 flex-none space-y-3 @4xl:flex-1 @4xl:overflow-y-auto @4xl:pr-1">
           {shells.error && <Callout tone="destructive">{shells.error}</Callout>}
           {shells.loading && (

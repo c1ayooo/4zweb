@@ -9,7 +9,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { Check, Copy, RefreshCw, SquareTerminal } from 'lucide-react'
 import { Badge, Button, Callout, EmptyState, SkeletonList, StatusDot } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, Panel } from '@/components/Page'
+import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { NodeCards, type NodeCardsData } from '@/components/NodeCards'
 import { NodeDeployRail, type DeployMode } from '@/components/NodeDeployRail'
 import { RowMenu } from '@/components/NodeRowMenu'
@@ -224,7 +224,7 @@ export function Nodes() {
         </Button>
       }
     >
-      <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain py-1 @4xl:flex-row @4xl:overflow-hidden">
+      <div className={cn('flex h-full min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain @4xl:flex-row @4xl:overflow-hidden', pageBodyPad, pageGutter)}>
         <div className="min-w-0 flex-none space-y-4 @4xl:flex-1 @4xl:overflow-y-auto @4xl:pr-1">
           <p role="status" aria-live="polite" className="sr-only">
             执行节点共 {nodes.length} 个，其中远程 {groups.remote.length} 个、待回连 {pending.length} 条{notice ? `；${notice}` : ''}
@@ -259,7 +259,7 @@ export function Nodes() {
             </Panel>
           )}
 
-          <div className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-4 @5xl:grid-cols-2">
             {deployRows.length > 0 && (
               <Panel
                 title="部署中"

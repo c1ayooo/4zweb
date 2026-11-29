@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import {
   checkProbeSummary,
   mcpServersDraftText,
@@ -155,4 +157,15 @@ test('traffic retention validates MiB integers within 16 MiB..1 TiB locally', ()
   assert.equal(retentionBytesFromDraft('2048'), 2048 * 1024 * 1024)
   // Empty sends 0: the backend fills the generated 2 GiB default.
   assert.equal(retentionBytesFromDraft(''), 0)
+})
+
+test('settings split thresholds stay below the lg rail fault line', () => {
+  // The rail enters the flow at lg: viewport 1023 → content 975, viewport
+  // 1024 → content 744. Any container threshold in (744, 975] makes the layout
+  // step DOWN when the window grows past 1024 (the "reverse breakpoint"):
+  // 58/60/70rem collapsed the two-column grids from 1024 to 1208-1240.
+  // @3xl = 768 leaves only a 24px window (1024-1048).
+  const src = readFileSync(fileURLToPath(new URL('../src/views/Settings.tsx', import.meta.url)), 'utf8')
+  assert.doesNotMatch(src, /@min-\[(?:5[68]|6[08]|70)rem\]/)
+  assert.match(src, /@3xl:grid-cols-2/)
 })

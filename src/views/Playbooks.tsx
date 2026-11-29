@@ -15,7 +15,8 @@ import {
   SkeletonList,
   useConfirm,
 } from '@cyber/ui'
-import { Page } from '@/components/Page'
+import { Page, pageBodyPad, pageGutter } from '@/components/Page'
+import { cn } from '@cyber/theme'
 import { api, projectID } from '@/lib/api'
 import { fmtTime } from '@/lib/format'
 import { useDebounced, useLoad } from '@/lib/hooks'
@@ -216,7 +217,7 @@ export function Playbooks() {
       scroll={false}
       className="@container"
     >
-      <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain @3xl:flex-row @3xl:overflow-hidden">
+      <div className={cn('flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain @3xl:flex-row @3xl:overflow-hidden', pageBodyPad, pageGutter)}>
         <aside className="flex h-[min(42vh,22rem)] min-h-[280px] w-full shrink-0 flex-col border-b border-hairline @3xl:h-auto @3xl:min-h-0 @3xl:w-[360px] @3xl:border-b-0 @3xl:border-r">
           {/* One toolbar: search + facet toggle + refresh, all h-8. */}
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline p-3">

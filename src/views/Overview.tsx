@@ -259,7 +259,7 @@ function OverviewView({
       }
       scroll={false}
     >
-      <div className={cn('mx-auto flex h-full min-h-0 w-full max-w-[1680px] flex-col gap-5 overflow-y-auto overscroll-contain', pageBodyPad, pageGutter)}>
+      <div className={cn('@container mx-auto flex h-full min-h-0 w-full max-w-[1680px] flex-col gap-5 overflow-y-auto overscroll-contain', pageBodyPad, pageGutter)}>
         {(startNote || stopped || board?.reviews || dataError) && (
           <div className="flex shrink-0 flex-col gap-3">
             {startNote && (
@@ -354,10 +354,15 @@ function OverviewView({
               onOpenGoal={onOpenGoal}
             />
 
-            <div className="grid shrink-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              {/* 目标进度 and 阻塞原因 pair up from 1024px so all four first-screen
-                  blocks fit one row; below that they stack in the same order. */}
-              <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            {/* Split on the container, not the viewport: the rail eats 216-228px at
+                lg, so a viewport breakpoint split the row exactly where the
+                content got narrower (the 1280 cliff: left cards -45%, the
+                composer -610px). @5xl measures the real column width. */}
+            <div className="grid shrink-0 items-start gap-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+              {/* 目标进度 and 阻塞原因 pair up once the left column reaches
+                  @2xl so all four first-screen blocks fit one row; below that
+                  they stack in the same order. */}
+              <div className="@container grid min-w-0 gap-4 @2xl:grid-cols-2">
                 <GoalsPanel
                   goals={openGoals}
                   paused={paused}

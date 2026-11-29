@@ -98,24 +98,24 @@ export function SettingsPage() {
    <SettingsTabs tab={tab} onTab={setTab} />
    <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-8">
     <SettingsSection title="模型与扩展" description="模型网关连接，以及 scan 节点的 MCP 服务器与搜索扩展。">
-     <div className="grid items-start gap-4 @min-[70rem]:grid-cols-2">
+     <div className="grid items-start gap-4 @3xl:grid-cols-2">
       <ModelConnection settings={settings} />
       <ExtensionsPanel settings={settings} />
      </div>
     </SettingsSection>
     <SettingsSection title="复核与护栏" description="新项目的复核默认值、复核与报告的并发上限，以及护栏判定策略。">
-     <div className="grid items-start gap-4 @min-[58rem]:grid-cols-2">
+     <div className="grid items-start gap-4 @3xl:grid-cols-2">
       <ReviewDefaultPanel runtime={runtime} />
       <RuntimeConcurrencyPanel runtime={runtime} />
       {settings.data?.guardrail && (
-       <div className="@min-[58rem]:col-span-2">
+       <div className="@3xl:col-span-2">
         <GuardrailPolicyCard guardrail={settings.data.guardrail} jev={settings.data.jev} settings={settings} />
        </div>
       )}
      </div>
     </SettingsSection>
     <SettingsSection title="流量捕获" description="scan 节点的捕获模式、HTTPS 解密与正文保留上限。">
-     <div className="grid items-start gap-4 @min-[58rem]:grid-cols-2">
+     <div className="grid items-start gap-4 @3xl:grid-cols-2">
       {settings.data?.traffic_capture && <TrafficCaptureCard capture={settings.data.traffic_capture} settings={settings} />}
       <TrafficRetentionPanel settings={settings} />
      </div>
@@ -129,7 +129,7 @@ export function SettingsPage() {
     {index.loading && !index.data && <Skeleton className="h-36 w-full rounded-xl" />}
     {index.data && index.data.projects.length === 0 && <EmptyState title="暂无项目" description="创建项目后，可在这里调整它的运行参数。" />}
     {index.data && (
-     <div className="grid items-start gap-4 @min-[70rem]:grid-cols-2">
+     <div className="grid items-start gap-4 @3xl:grid-cols-2">
       {index.data.projects.map(project => (
        <div key={project.id} className="space-y-4">
         <ProjectSettingsCard project={project} defaults={index.data!} onSaved={index.reload} onDirty={onDirty} />
@@ -861,7 +861,7 @@ function AccountPanel() {
   }
  }
 
- return <Panel title="账号与安全" extra={<Badge variant="outline" size="sm">单管理员 · 修改需当前密码</Badge>} bodyClassName="grid items-start gap-6 @min-[60rem]:grid-cols-2">
+ return <Panel title="账号与安全" extra={<Badge variant="outline" size="sm">单管理员 · 修改需当前密码</Badge>} bodyClassName="grid items-start gap-6 @3xl:grid-cols-2">
   <form noValidate onSubmit={rename} className="space-y-4">
    <SettingsField id={id('rename-user')} label="新用户名" hintID={id('rename-user-hint')} hint="3–32 位字母、数字、下划线或连字符。">
     <Input id={id('rename-user')} aria-label="新用户名" aria-describedby={id('rename-user-hint')} type="text" autoComplete="username" spellCheck={false} autoCapitalize="none" enterKeyHint="next" value={newName} onChange={e=>{setNewName(e.target.value); setRenameError(''); setRenameNotice('')}} placeholder="新的登录用户名" />

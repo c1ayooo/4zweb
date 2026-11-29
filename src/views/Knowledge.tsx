@@ -17,7 +17,8 @@ import {
   Textarea,
   useConfirm,
 } from '@cyber/ui'
-import { Page, Panel } from '@/components/Page'
+import { Page, Panel, pageGutter } from '@/components/Page'
+import { cn } from '@cyber/theme'
 import { api } from '@/lib/api'
 import { useDebounced, useLoad } from '@/lib/hooks'
 import type { KBCandidate, KBEntry, Playbook } from '@/lib/types'
@@ -124,10 +125,10 @@ export function Knowledge() {
       }
       scroll={false}
     >
-      <div className="flex h-full min-h-0 flex-col">
+      <div className={cn('flex h-full min-h-0 flex-col', pageGutter)}>
         {/* One filter row: category tabs, search, tag filters and the match
             count all at h-8 so the list starts high on the page. */}
-        <div className="shrink-0 border-b border-hairline px-4 py-3 sm:px-5">
+        <div className="shrink-0 border-b border-hairline py-3">
           <div className="flex flex-wrap items-center gap-2">
             <Tabs value={tab} onValueChange={(value) => { setTab(value as 'published' | 'candidates'); setSelected(''); setEditing(null) }}>
               <TabsList className="h-8">
@@ -184,8 +185,8 @@ export function Knowledge() {
           )}
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain @3xl:flex-row @3xl:overflow-hidden">
-          <aside className="flex h-[min(42vh,22rem)] min-h-[280px] w-full shrink-0 flex-col border-b border-hairline @3xl:h-auto @3xl:min-h-0 @3xl:w-[320px] @3xl:border-b-0 @3xl:border-r @5xl:w-[360px]">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain @2xl:flex-row @2xl:overflow-hidden">
+          <aside className="flex h-[min(42vh,22rem)] min-h-[280px] w-full shrink-0 flex-col border-b border-hairline @2xl:h-auto @2xl:min-h-0 @2xl:w-[280px] @2xl:border-b-0 @2xl:border-r @3xl:w-[320px] @5xl:w-[360px]">
             <div className="min-h-0 flex-1 overflow-auto overscroll-contain p-2 [scrollbar-color:var(--ink-3)_transparent] [scrollbar-width:thin]">
               {(list.loading || drafts.loading) && <SkeletonList count={5} />}
               {errorCallout}
@@ -233,7 +234,7 @@ export function Knowledge() {
             </div>
           </aside>
 
-          <section className="min-h-[280px] min-w-0 flex-1 overflow-auto overscroll-contain @3xl:min-h-0">
+          <section className="min-h-[280px] min-w-0 flex-1 overflow-auto overscroll-contain @2xl:min-h-0">
             <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
               {error && <div role="alert"><Callout tone="destructive">{error}</Callout></div>}
               {notice && <Callout tone="success">{notice}</Callout>}

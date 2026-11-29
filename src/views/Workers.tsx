@@ -26,7 +26,8 @@ import {
   StatusIndicator,
   useConfirm,
 } from '@cyber/ui'
-import { Page, Panel } from '@/components/Page'
+import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
+import { cn } from '@cyber/theme'
 import { ApiError, api } from '@/lib/api'
 import { fmtInt, fmtTime, oneLine, statusKind, statusLabel } from '@/lib/format'
 import { useLoad, usePoll, type AsyncState } from '@/lib/hooks'
@@ -130,7 +131,7 @@ export function Workers({
       }
       scroll={false}
     >
-      <div className="grid h-full min-h-0 grid-cols-1 gap-4 overflow-y-auto p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:overflow-hidden xl:p-6">
+      <div className={cn('grid h-full min-h-0 grid-cols-1 gap-4 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_360px] xl:overflow-hidden', pageBodyPad, pageGutter)}>
         <WorkerRoster
           workers={workers}
           onOpenGraphIntent={onOpenGraphIntent}

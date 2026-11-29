@@ -295,7 +295,7 @@ export function Projects({
               <EmptyState icon={SearchX} title="没有匹配的项目" description="可尝试其他项目名称、ID 或授权边界。" />
             </Panel>
           ) : (
-            <ul role="list" className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @7xl:grid-cols-3" aria-label="项目列表">
+            <ul role="list" className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @7xl:grid-cols-3" aria-label="项目列表">
               {visibleProjects.map((p, index) => {
                 const open = p.id === current
                 return (
