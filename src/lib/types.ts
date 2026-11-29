@@ -1886,6 +1886,10 @@ export interface ReportMeta {
 export interface ReportFinding {
   fact: string
   verdict: string
+  /** How the conclusion was established (`static` / `reproduced` /
+   *  `not_attempted`). Absent in reports written before the field existed —
+   *  the UI renders that as 未记录 and never guesses a method. */
+  verification?: string
   title: string
   severity?: string
   location?: string

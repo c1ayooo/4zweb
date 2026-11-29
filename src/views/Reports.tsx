@@ -22,6 +22,13 @@ import {
 import { MiniMarkdown } from '@/components/MiniMarkdown'
 import { Page, Panel } from '@/components/Page'
 import { ApiError, api } from '@/lib/api'
+import {
+  coverageStatusLabel,
+  coverageView,
+  tallyFindingVerifications,
+  verificationLabel,
+  type CoverageRecord,
+} from '@/lib/report-coverage'
 import { fmtInt, fmtTime, severityLabel, severityVariant, statusKind, statusLabel } from '@/lib/format'
 import { useLoad, usePoll, useConsoleLocation } from '@/lib/hooks'
 import { navigate } from '@/lib/navigation'
@@ -693,8 +700,27 @@ function ReportSheetBody({ report, onOpenFact }: { report: ReportMeta; onOpenFac
     () => report.status === 'ready' ? api.reportFindings(report.id) : Promise.resolve([]),
     [report.id, report.status],
   )
+  // The coverage record lives next to findings.json. A 404 is an old report
+  // (未记录); a damaged file is a read failure, not an absence.
+  const coverage = useLoad<CoverageRecord | null>(async () => {
+    if (report.status !== 'ready') return null
+    try {
+      const text = await api.reportFileText(report.id, 'coverage.json')
+      const parsed = JSON.parse(text) as CoverageRecord
+      return parsed && typeof parsed === 'object' ? parsed : null
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      if (e instanceof SyntaxError) throw new Error('coverage.json 不是合法 JSON')
+      throw e
+    }
+  }, [report.id, report.status])
+  const coverageDetail = useMemo(() => coverageView(coverage.data ?? null), [coverage.data])
   const tally = useMemo(
     () => tallyFindingSeverities(findings.data ?? []).filter((t) => t.count > 0 || t.tier !== 'unlabelled'),
+    [findings.data],
+  )
+  const verificationTally = useMemo(
+    () => tallyFindingVerifications(findings.data ?? []).filter((t) => t.count > 0),
     [findings.data],
   )
   const gradedFindings = useMemo(
@@ -748,6 +774,24 @@ function ReportSheetBody({ report, onOpenFact }: { report: ReportMeta; onOpenFac
         )}
         {doc.data?.text && (
           <div className="space-y-4">
+            {report.status === 'ready' && (
+              <section className="space-y-2" aria-label="覆盖记录">
+                <h3 className="zrcin-section-title">覆盖记录</h3>
+                {coverage.loading && <SkeletonList count={2} />}
+                {coverage.error && (
+                  <p className="text-[11px] leading-relaxed text-ink-3">
+                    覆盖记录读取失败（{coverage.error}）；按未记录对待前请先重试。
+                    <Button size="xs" variant="outline" className="ml-2" onClick={coverage.reload}>
+                      重试
+                    </Button>
+                  </p>
+                )}
+                {!coverage.loading && !coverage.error && !coverageDetail.present && (
+                  <p className="text-[12px] leading-relaxed text-ink-3">未记录：这份报告没有覆盖记录。</p>
+                )}
+                {coverageDetail.present && <CoverageBody view={coverageDetail} />}
+              </section>
+            )}
             {report.status === 'ready' && (findings.data?.length ?? 0) > 0 && (
               <section className="space-y-2" aria-label="报告分级">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -759,6 +803,17 @@ function ReportSheetBody({ report, onOpenFact }: { report: ReportMeta; onOpenFac
                     </span>
                   ))}
                 </div>
+                {verificationTally.length > 0 && (
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="text-[12px] text-ink-3">验证方式</span>
+                    {verificationTally.map((t) => (
+                      <span key={t.key || 'unrecorded'} className="inline-flex items-baseline gap-1 text-[12px]">
+                        <span className="text-ink-3">{t.label}</span>
+                        <span className="zrcin-nums font-mono font-medium text-ink">{t.count}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <ul className="space-y-1">
                   {gradedFindings.map((f, i) => (
                     <li key={f.fact || i} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-5">
@@ -770,6 +825,9 @@ function ReportSheetBody({ report, onOpenFact }: { report: ReportMeta; onOpenFac
                           title with no ledger row behind it (the trace's ①). */}
                       {f.fact && <FactRef id={f.fact} onOpenFact={onOpenFact} />}
                       <span className="shrink-0 font-mono text-[11px] text-ink-3">{f.verdict}</span>
+                      <Badge size="sm" variant="muted" title="这条结论的验证方式">
+                        {verificationLabel(f.verification)}
+                      </Badge>
                     </li>
                   ))}
                 </ul>
@@ -785,5 +843,51 @@ function ReportSheetBody({ report, onOpenFact }: { report: ReportMeta; onOpenFac
         )}
       </div>
     </ScrollArea>
+  )
+}
+
+/** The four coverage categories (empty ones omitted) plus the per-tool checks. */
+function CoverageBody({
+  view,
+}: {
+  view: ReturnType<typeof coverageView>
+}) {
+  const categories = [
+    ['查了', view.examined],
+    ['排除', view.excluded],
+    ['不支持', view.unsupported],
+    ['没决', view.unresolved],
+  ] as const
+  const empty = categories.every(([, rows]) => rows.length === 0) && view.checks.length === 0
+  return (
+    <div className="space-y-1.5 text-[12px] leading-5">
+      {empty ? (
+        <p className="text-ink-3">记录为空：四类均无条目，也没有工具检查。</p>
+      ) : (
+        <>
+          {categories
+            .filter(([, rows]) => rows.length > 0)
+            .map(([label, rows]) => (
+              <p key={label} className="flex flex-wrap items-baseline gap-x-2">
+                <span className="shrink-0 text-ink-3">{label}</span>
+                <span className="zrcin-break min-w-0 flex-1 text-ink-2">{rows.join('；')}</span>
+              </p>
+            ))}
+          {view.checks.length > 0 && (
+            <ul className="space-y-0.5" aria-label="逐工具检查状态">
+              {view.checks.map((c, i) => (
+                <li key={`${c.tool}:${i}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className="font-mono text-ink">{c.tool}</span>
+                  <span className="text-ink-3">{coverageStatusLabel(c.status)}</span>
+                  {c.evidence && (
+                    <span className="zrcin-break min-w-0 flex-1 truncate font-mono text-[11px] text-ink-3">{c.evidence}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
   )
 }
