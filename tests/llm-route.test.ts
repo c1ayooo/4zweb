@@ -159,9 +159,40 @@ test('严格钉住开关只在手动指定时出现，开启时显示后果说�
   assert.match(html, /不会自动换号/)
 })
 
-test('未托管时页头入口不渲染', () => {
+test('没有账号链时页头入口不渲染', () => {
   const html = renderToStaticMarkup(React.createElement(LlmRouteSwitcher))
   assert.equal(html, '')
+})
+
+test('页头入口的出现条件：有链就显示，不看可用号数量', () => {
+  assert.equal(lib.hasChain(undefined), false)
+  assert.equal(lib.hasChain(null), false)
+  assert.equal(lib.hasChain({ keys: [] }), false)
+  // 只有一把 Key：显示（面板里能停用、能添加号）。
+  assert.equal(lib.hasChain(view({ keys: view().keys.slice(0, 1) })), true)
+  // 唯一一把被停用：链还在，照样显示。
+  assert.equal(lib.hasChain(view({ keys: [{ id: 'a1', connection_id: 'conn-a', label: 'A1', hint: '', disabled: true }] })), true)
+  assert.equal(lib.hasChain(view()), true)
+})
+
+test('只有一把 Key 时面板：该行是当前、不能手动指定、没有严格钉住区', () => {
+  const single = view({ keys: [view().keys[0]] })
+  const html = renderToStaticMarkup(
+    React.createElement(RouteList, {
+      view: single,
+      groups: lib.routeGroups(single),
+      readonly: false,
+      onPin: () => {}, onAuto: () => {}, onMove: () => {}, onToggle: () => {}, onStrict: () => {},
+    }),
+  )
+  assert.match(html, /当前/)
+  assert.match(html, /aria-current="true"/)
+  // 当前行即手动指定的目标：按钮禁用（disabled=""）。
+  assert.match(html, /<button[^>]*disabled=""[^>]*>/)
+  assert.ok(!html.includes('严格钉住'))
+  assert.ok(!html.includes('恢复自动'))
+  // 触发器只显示备注，不带 +N。
+  assert.equal(lib.triggerLabel(single), 'A1 主号')
 })
 
 // ---- 设置卡（RouteChainCard）的新写体与渲染 ----

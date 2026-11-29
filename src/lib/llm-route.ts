@@ -329,6 +329,13 @@ export function currentLine(view: LlmRouteView): string {
   return '未接管'
 }
 
+/** 页头入口的出现条件：只要有账号链（至少一把 Key）就显示——只有一把时，
+ *  面板里能做的是停用与「添加号」。没有链的部署，页头与从前逐字节一致。
+ *  （空链的 null 数组已在接口层归一成空数组。） */
+export function hasChain(view: Pick<LlmRouteView, 'keys'> | null | undefined): boolean {
+  return (view?.keys?.length ?? 0) > 0
+}
+
 /** 页头触发器的文案：当前号名 + 备用数。 */
 export function triggerLabel(view: LlmRouteView): string {
   const label = view.current.label || view.current.key_id || ''

@@ -8,16 +8,18 @@ import { cn } from '@cyber/theme'
 import { api } from '@/lib/api'
 import { usePoll } from '@/lib/hooks'
 import {
-  autoBody, pinBody, moveKey, routeGroups, strictBody, toggleKey, appendKey, triggerLabel,
+  autoBody, pinBody, moveKey, routeGroups, strictBody, toggleKey, appendKey, hasChain, triggerLabel,
   type RouteGroup, type RouteKeyRow,
 } from '@/lib/llm-route'
 import type { LlmRouteView } from '@/lib/types.ts'
 
 /**
  * 项目页头的账号链快捷切换（4zdesign/21；后端 cmd/zrcin/llm_route.go）。
- * 只有链上可用号 ≥2 时渲染——单号部署的页头与从前逐字节一致。
+ * 只要有账号链就渲染（hasChain：至少一把 Key）——没有链的部署页头与从前
+ * 逐字节一致；只有一把时，面板里能做的是停用与「添加号」。
  * 点行 = 手动指定（下一次模型调用生效）；行内箭头只调本连接内的顺序；
- * 停用/恢复与「添加号」也在这里完成；连接字段（地址/模型）在管理弹窗里改。
+ * 停用/恢复与「添加号」也在这里完成；连接字段（地址/模型）与添加另一家
+ * 供应商在设置页里做（底部入口）。
  * 动作即发请求、以响应回写，没有草稿态；失败用内联 Callout，无 toast。
  */
 export function LlmRouteSwitcher() {
@@ -26,7 +28,7 @@ export function LlmRouteSwitcher() {
   const [busy, setBusy] = useState(false)
   const [adding, setAdding] = useState(false)
 
-  if (!route.data?.managed) return null
+  if (!route.data || !hasChain(route.data)) return null
   const view = route.data
 
   async function run(body: Parameters<typeof api.saveLlmRoute>[0], what: string) {
@@ -78,15 +80,15 @@ export function LlmRouteSwitcher() {
           onToggle={(id, disabled) => void run(toggleKey(view, id, disabled), '停用')}
           onStrict={(on) => void run(strictBody(view, on), on ? '开启严格钉住' : '关闭严格钉住')}
         />
-        {!readonly && (
-          <AddKeyInline
-            view={view}
-            busy={busy}
-            onAdd={(entry) => void run(appendKey(view, entry), '添加号').then(() => setAdding(false))}
-            adding={adding}
-            onAdding={setAdding}
-          />
-        )}
+        {/* 添加号是对操作员数据的管理，休眠或在线切换不可用时照样可做（服务端
+            照常保存）；被挡住的只有切换类动作（见 readonly）。 */}
+        <AddKeyInline
+          view={view}
+          busy={busy}
+          onAdd={(entry) => void run(appendKey(view, entry), '添加号').then(() => setAdding(false))}
+          adding={adding}
+          onAdding={setAdding}
+        />
         <div className="mt-1 border-t border-hairline px-1.5 pt-1.5">
           <Button
             size="sm"
@@ -95,7 +97,7 @@ export function LlmRouteSwitcher() {
             onClick={() => {
               window.location.assign('/g/?view=settings&tab=model')
             }}
-            title="改某一家的地址与模型"
+            title="添加另一家供应商、改某一家的地址与模型"
           >
             <Settings2 className="h-4 w-4" aria-hidden="true" /> 管理账号
           </Button>
