@@ -617,6 +617,8 @@ export const api = {
 	nodeJoin: () => get<{server_url:string;args:string[];workspace:string;note:string}>(`${pbase()}/api/nodes/join`),
   setNodes: (nodes: string[], def: string) =>
     put<NodesResponse>(`${pbase()}/api/nodes`, { nodes, default: def }),
+  /** Removing a discovered node whose process is gone (docs/14 §2); the response is the fresh node list. */
+  forgetNode: (id: string) => del<NodesResponse>(`${pbase()}/api/nodes/${encodeURIComponent(id)}`),
 
   // ---- project: execution supervision and peer policy ----
   //

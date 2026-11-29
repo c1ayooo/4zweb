@@ -204,6 +204,8 @@ export interface NodeInfo {
   project_default?: boolean
   /** Present only for a node that joined over the tunnel (docs/14 §7.3). */
   remote?: RemoteNodeInfo
+  /** True when the Hub discovered this scan on its own (docs/14 §2): the row is runtime state, and the row menu offers removing it once its process is gone. A configured node never reads as discovered. */
+  discovered?: boolean
   /** The local node's own host sample; every other node's lives in remote. */
   resources?: NodeResources
   health?: NodeHealth
