@@ -40,11 +40,14 @@ test('the unresolved line names the dropped sessions, not just a count', () => {
 
 let server: Awaited<ReturnType<typeof createTestServer>>
 let RunBackgroundPanel: React.ComponentType<{ runID: string }>
+let ConfirmProvider: React.ComponentType
 
 before(async () => {
   server = await createTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
   const module = await server.ssrLoadModule('/src/components/RunBackground.tsx')
   RunBackgroundPanel = module.RunBackgroundPanel
+  const ui = await server.ssrLoadModule('/packages/ui/src/confirm-dialog.tsx')
+  ConfirmProvider = ui.ConfirmProvider
 })
 
 after(async () => {
@@ -54,7 +57,10 @@ after(async () => {
 test('the panel shell renders its contract without dialing the node', () => {
   // SSR runs no effects, so no fetch: the panel shows what it is and what
   // would appear here, exactly as the closed collapsible does in the view.
-  const html = renderToStaticMarkup(React.createElement(RunBackgroundPanel, { runID: 'r_1' }))
+  // useConfirm needs the app's provider, exactly as the shell mounts it.
+  const html = renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null, React.createElement(RunBackgroundPanel, { runID: 'r_1' })),
+  )
   assert.match(html, /后台会话/)
   assert.match(html, /宿主退出即清场/)
   assert.match(html, /读取/)

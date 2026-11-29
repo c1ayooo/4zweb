@@ -1020,6 +1020,22 @@ export interface RunBackgroundResponse {
   unresolved: RunBackgroundUnresolved[]
 }
 
+/** POST /api/runs/{id}/background/{sid}/output — one attach snapshot of recent output. */
+export interface RunBackgroundOutputResponse {
+  node: string
+  session: string
+  output: string
+}
+
+/** POST /api/runs/{id}/background/{sid}/kill — terminate one attributed session. */
+export interface RunBackgroundKillResponse {
+  ok: boolean
+  session: string
+  node: string
+  /** Whether the disposition line landed in the run journal. */
+  recorded: boolean
+}
+
 /**
  * What a retry would do, before it is committed (api retry-preview).
  *

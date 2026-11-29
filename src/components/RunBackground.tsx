@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { RefreshCw, SquareTerminal } from 'lucide-react'
-import { Badge, Button, Callout, Spinner, StatusIndicator } from '@cyber/ui'
+import { Badge, Button, Callout, Spinner, StatusIndicator, useConfirm } from '@cyber/ui'
 import { api } from '@/lib/api'
-import { backgroundExitText, backgroundStatusKind, backgroundUnresolvedText } from '@/lib/run-background.ts'
+import { backgroundExitText, backgroundKillable, backgroundStatusKind, backgroundUnresolvedText } from '@/lib/run-background.ts'
 import type { RunBackgroundResponse, RunBackgroundSession } from '@/lib/types.ts'
 
 function failureText(error: unknown): string {
@@ -24,6 +24,11 @@ export function RunBackgroundPanel({ runID }: { runID: string }) {
   const [data, setData] = useState<RunBackgroundResponse>()
   const [error, setError] = useState<unknown>()
   const [loading, setLoading] = useState(false)
+  const [outputs, setOutputs] = useState<Record<string, { text?: string; error?: string; loading?: boolean }>>({})
+  const [busy, setBusy] = useState('')
+  const [notice, setNotice] = useState('')
+  const [actionError, setActionError] = useState('')
+  const confirm = useConfirm()
 
   async function load() {
     if (loading) return
@@ -35,6 +40,48 @@ export function RunBackgroundPanel({ runID }: { runID: string }) {
       setError(e)
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function toggleOutput(sid: string) {
+    const current = outputs[sid]
+    if (current && (current.text !== undefined || current.error)) {
+      setOutputs((previous) => {
+        const next = { ...previous }
+        delete next[sid]
+        return next
+      })
+      return
+    }
+    setActionError('')
+    setOutputs((previous) => ({ ...previous, [sid]: { loading: true } }))
+    try {
+      const res = await api.runBackgroundOutput(runID, sid)
+      setOutputs((previous) => ({ ...previous, [sid]: { text: res.output } }))
+    } catch (e) {
+      setOutputs((previous) => ({ ...previous, [sid]: { error: e instanceof Error ? e.message : String(e) } }))
+    }
+  }
+
+  async function kill(sid: string) {
+    const ok = await confirm({
+      title: `终止 ${sid}？`,
+      description: '终止是立即动作：会话进程被打断，输出停在已产生的部分，不重放也不恢复。',
+      confirmLabel: '终止',
+      destructive: true,
+    })
+    if (!ok) return
+    setNotice('')
+    setActionError('')
+    setBusy(sid)
+    try {
+      const res = await api.runBackgroundKill(runID, sid)
+      setNotice(res.recorded ? `已终止 ${sid}，处置已落账。` : `已终止 ${sid}；处置未能落账（run 日志已关闭），响应里如实标注。`)
+      await load()
+    } catch (e) {
+      setActionError(`终止失败：${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy('')
     }
   }
 
@@ -77,6 +124,12 @@ export function RunBackgroundPanel({ runID }: { runID: string }) {
           </Button>
         </Callout>
       )}
+      {notice && (
+        <Callout tone="success" onDismiss={() => setNotice('')}>{notice}</Callout>
+      )}
+      {actionError && (
+        <Callout tone="destructive" onDismiss={() => setActionError('')}>{actionError}</Callout>
+      )}
       {data && sessions.length === 0 && unresolved.length === 0 && (
         <p className="text-[11px] leading-relaxed text-ink-3">这个 run 的日志没有登记过后台会话，节点注册表里也没有它的会话。</p>
       )}
@@ -95,8 +148,34 @@ export function RunBackgroundPanel({ runID }: { runID: string }) {
                     </span>
                   )}
                   {exit && <span className="font-mono text-[11px] text-ink-3">{exit}</span>}
-                  {startedText(session) && <span className="zrcin-nums ml-auto font-mono text-[11px] text-ink-3">{startedText(session)}</span>}
+                  {startedText(session) && <span className="zrcin-nums font-mono text-[11px] text-ink-3">{startedText(session)}</span>}
+                  <span className="ml-auto flex items-center gap-1">
+                    <Button size="xs" variant="ghost" onClick={() => void toggleOutput(session.id)} aria-label={`读取 ${session.id} 的近期输出`}>
+                      输出
+                    </Button>
+                    {backgroundKillable(session) && (
+                      <Button size="xs" variant="ghost" className="text-destructive" disabled={busy === session.id} onClick={() => void kill(session.id)} aria-label={`终止 ${session.id}`}>
+                        {busy === session.id ? <Spinner size="sm" className="h-3 w-3" /> : null}
+                        终止
+                      </Button>
+                    )}
+                  </span>
                 </div>
+                {outputs[session.id]?.loading && (
+                  <p className="mt-1 flex items-center gap-2 text-[11px] text-ink-3">
+                    <Spinner size="sm" className="h-3 w-3" /> 读取中…
+                  </p>
+                )}
+                {outputs[session.id]?.text !== undefined && (
+                  <pre className="zrcin-inset mt-1 max-h-48 overflow-auto whitespace-pre-wrap p-2 font-mono text-[11px] leading-relaxed text-ink-2">
+                    {outputs[session.id]!.text || '（快照为空：这个会话的缓冲里没有近期输出）'}
+                  </pre>
+                )}
+                {outputs[session.id]?.error && (
+                  <Callout tone="destructive">
+                    <span className="zrcin-break">读取失败：{outputs[session.id]!.error}</span>
+                  </Callout>
+                )}
               </li>
             )
           })}

@@ -35,3 +35,8 @@ export function backgroundUnresolvedText(unresolved: RunBackgroundUnresolved[]):
     .map((entry) => (entry.name ? `${entry.name} (${entry.id})` : entry.id))
     .join('、')}。`
 }
+
+/** Only a running session is killable; an exited one needs no termination. */
+export function backgroundKillable(session: RunBackgroundSession): boolean {
+  return backgroundStatusKind(session) === 'running'
+}
