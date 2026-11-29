@@ -52,6 +52,46 @@ function originLabel(origin: string) {
   return origin === 'executor' ? '执行者声明' : '指挥官提名'
 }
 
+/** 列表行的标签位：默认一枚「标签（N）」chip，点开才展开全部标签
+ *  （点标签即筛选，再点「收起」折回）。窄屏左栏高度有限，展开的标签
+ *  行最多占三行，曾把列表压到不足一行。当前筛选命中的标签排在首位
+ *  并高亮，展开时一眼能看到这次筛选命中的那条。 */
+function RowTags({ rowTags, tag }: { rowTags: readonly string[]; tag: string | null }) {
+  const [open, setOpen] = useState(false)
+  if (rowTags.length === 0) return null
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="shrink-0 rounded border border-hairline px-1.5 py-0.5 text-[11px] text-ink-3 tabular-nums transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        title={rowTags.join('、')}
+      >
+        标签（{rowTags.length}）
+      </button>
+    )
+  }
+  const ordered = tag && rowTags.includes(tag)
+    ? [tag, ...rowTags.filter((name) => name !== tag)]
+    : rowTags
+  return (
+    <>
+      {ordered.map((t) => (
+        <Badge key={t} size="sm" variant={tag === t ? 'primary' : 'muted'} className="min-w-0" title={t}>
+          <span className="truncate">{t}</span>
+        </Badge>
+      ))}
+      <button
+        type="button"
+        onClick={() => setOpen(false)}
+        className="shrink-0 px-1 text-[11px] text-ink-3 underline-offset-2 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        收起
+      </button>
+    </>
+  )
+}
+
 export function Playbooks() {
   const confirm = useConfirm()
 
@@ -362,11 +402,6 @@ export function Playbooks() {
                 const st = statusMeta(p.status)
                 const active = current?.id === p.id
                 const rowTags = p.tags ?? []
-                const orderedTags = tag && rowTags.includes(tag)
-                  ? [tag, ...rowTags.filter((name) => name !== tag)]
-                  : rowTags
-                const previewTags = orderedTags.slice(0, 2)
-                const remainingTags = orderedTags.slice(previewTags.length)
                 return (
                   <li
                     key={p.id}
@@ -385,22 +420,16 @@ export function Playbooks() {
                       <Badge size="sm" variant={st.variant} className="ml-auto shrink-0">
                         {st.label}
                       </Badge>
+                      {p.archived && <Badge size="sm" variant="muted" className="shrink-0">已归档</Badge>}
                     </div>
                     <div className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-ink-2">
                       {p.when}
                     </div>
                     <div className="mt-1 flex items-center gap-2">
                       <div className="flex min-w-0 flex-1 items-center gap-1">
-                        {previewTags.map((t) => (
-                          <Badge key={t} size="sm" variant={tag === t ? 'primary' : 'muted'} className="min-w-0" title={t}>
-                            <span className="truncate">{t}</span>
-                          </Badge>
-                        ))}
-                        {remainingTags.length > 0 && (
-                          <Badge size="sm" variant="muted" className="shrink-0 tabular-nums" title={remainingTags.join('、')}>
-                            +{remainingTags.length}
-                          </Badge>
-                        )}
+                        {/* 默认折叠成「标签（N）」：窄屏左栏高度有限，标签行
+                            最多占掉三行，把列表压到不足一行；点开才展开全部。 */}
+                        <RowTags rowTags={rowTags} tag={tag} />
                       </div>
                       <span className="shrink-0 font-mono text-[11px] text-ink-3">{fmtTime(p.updated_at).slice(5)}</span>
                     </div>
@@ -573,7 +602,7 @@ export function Playbooks() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-ink-2 hover:text-destructive"
+                  className="ml-4 text-ink-2 hover:text-destructive"
                   disabled={!!busy}
                   onClick={() => remove(current)}
                 >

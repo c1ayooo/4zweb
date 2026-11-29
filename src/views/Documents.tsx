@@ -45,7 +45,8 @@ export function Documents() {
       )}
       {/* 三卡两列：起点/终点并排，内置约束整行——它是模型真正执行的边界原文，
           长度与另外两份不在一个量级。分栏看容器宽度而非视口。 */}
-      <div className={documents.loading && !documents.data ? 'grid gap-4' : 'grid gap-4 @2xl:grid-cols-2'}>
+      {/* 骨架与数据用同一套列类：首屏到数据到达不再重排。 */}
+      <div className="grid gap-4 @2xl:grid-cols-2">
         {DOCUMENT_KINDS.map((kind) => (
           <DocumentCard
             key={kind}
@@ -58,7 +59,7 @@ export function Documents() {
           />
         ))}
       </div>
-      <p className="text-[11px] leading-relaxed text-ink-3">
+      <p className="mt-3 text-[11px] leading-relaxed text-ink-3">
         这些文档是模型读到的授权边界原文，本页不做机器匹配。需要给审计/挂起管线显式声明可匹配的测试范围（主机、路径、方法），
         请到「设置 → 项目设置 → 测试范围」配置；两者互不推导，一致性由你负责。
       </p>
