@@ -20,6 +20,30 @@ test('the policy view waits for the project row instead of asserting it', () => 
   assert.match(view, /\bproject \? <PolicyPanel project=\{project\} \/> : <Skeleton/)
 })
 
+test('the policy page carries both fence tabs', () => {
+  // 工单「命令目标围栏」: the traffic table and the command fence are two
+  // tabs of one 范围与拦截 panel — the command editor must not drift into a
+  // page of its own, and the traffic table must not lose its tab.
+  const panel = read('views/PolicyPanel.tsx')
+  assert.match(panel, /<TabsTrigger value="traffic">拦截流量<\/TabsTrigger>/)
+  assert.match(panel, /<TabsTrigger value="command">拦截命令与对象<\/TabsTrigger>/)
+  assert.match(panel, /<ScopeRulesCard/)
+  assert.match(panel, /<CommandRulesCard/)
+  // The command editor saves through the project PUT's command field — the
+  // single write path; no second save route may bypass the confirmation
+  // dialogs the card owns.
+  const card = read('components/CommandRulesCard.tsx')
+  assert.match(card, /api\.updateProject\(project\.id, \{ command: commandPayload\(target\) \}\)/)
+  assert.equal(card.match(/api\.updateProject/g)?.length, 1)
+  // The dangerous directions ask first, like the traffic table.
+  assert.match(card, /commandNeedsEnableConfirm|setConfirmEnable/)
+  assert.match(card, /setConfirmBlock/)
+  // The presets are loadable and land as ordinary rows.
+  assert.match(card, /COMMAND_FENCE_PRESETS/)
+  // The one-time copy from the traffic table's record rows.
+  assert.match(card, /seedCommandRulesFromTraffic/)
+})
+
 test('the policy nav reaches the panel under its own view id', () => {
   const view = read('views/GraphView.tsx')
   assert.match(view, /\{ id: 'policy', label: '策略', icon: SlidersHorizontal \}/)

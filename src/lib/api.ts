@@ -108,6 +108,7 @@ import type {
   AccountUpdateResult,
   EgressProxy,
   RuntimeSettings,
+  CommandSectionWire,
   ScopeRules,
   SettingsCheck,
   SettingsView,
@@ -548,6 +549,9 @@ export const api = {
       reviews_disabled?: boolean | null
       /** The machine-matchable test range; `null` clears the stored set. */
       scope_rules?: ScopeRules | null
+      /** The command fence (工单「命令目标围栏」); `null` clears the stored
+       *  section and the node judges no commands against it. */
+      command?: CommandSectionWire | null
       /** This project's own upstream proxy; `null` clears the stored endpoint
        *  and the project goes back to the node default route. */
       proxy?: EgressProxy | null
