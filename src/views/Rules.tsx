@@ -472,6 +472,13 @@ export function Rules() {
                     </pre>
                   )}
                   <div className="flex flex-wrap items-center justify-end gap-2">
+                    {/* Destructive leads the cluster: it must not sit beside the
+                        primary action it can be mistaken for at speed. */}
+                    {current.origin === 'instance' && (
+                      <Button size="sm" variant="ghost" className="mr-2 text-ink-2 hover:text-destructive" disabled={busy} onClick={remove} aria-label="删除规则">
+                        <Trash2 className="h-3.5 w-3.5" />删除
+                      </Button>
+                    )}
                     {current.origin === 'instance' && (
                       <Button size="sm" variant="outline" disabled={busy || !content.data} onClick={startEdit}>
                         <SquarePen className="h-3.5 w-3.5" />编辑
@@ -480,11 +487,6 @@ export function Rules() {
                     {current.origin === 'builtin' && (
                       <Button size="sm" variant="outline" disabled={busy || !content.data} onClick={startCopy}>
                         <FilePlus2 className="h-3.5 w-3.5" />另存为本实例规则
-                      </Button>
-                    )}
-                    {current.origin === 'instance' && (
-                      <Button size="sm" variant="ghost" disabled={busy} onClick={remove} aria-label="删除规则">
-                        <Trash2 className="h-3.5 w-3.5" />删除
                       </Button>
                     )}
                   </div>

@@ -259,6 +259,17 @@ export function Projects({
             would misread as data loss. */}
         <VulnLibraryQuarantineNotice quarantine={quarantine} />
 
+        {/* The import button lives in the page header actions, so its failure
+            report must sit at the same height — at the list's end it was
+            off-screen whenever the grid had any length. */}
+        {transferError && (
+          <div role="alert">
+            <Callout tone="destructive" icon={<TriangleAlert className="h-4 w-4" />}>
+              {transferError}
+            </Callout>
+          </div>
+        )}
+
         <section aria-labelledby="project-list-heading" aria-busy={loading || refreshing}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex min-h-6 items-baseline gap-2.5">
@@ -358,6 +369,16 @@ export function Projects({
                         <Button
                           size="icon-sm"
                           variant="ghost"
+                          className="text-ink-2 hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setDeleting(p)}
+                          aria-label={`删除项目「${p.name}」`}
+                          title="删除项目"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
                           onClick={() => void exportProject(p)}
                           disabled={exporting === p.id}
                           aria-label={`导出项目「${p.name}」`}
@@ -374,16 +395,6 @@ export function Projects({
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          className="text-ink-2 hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => setDeleting(p)}
-                          aria-label={`删除项目「${p.name}」`}
-                          title="删除项目"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
                         {!open && (
                           <Button size="sm" variant="secondary" className="ml-1 gap-1.5" aria-label={`打开项目「${p.name}」`} onClick={() => gotoProject(p.id)}>
                             打开 <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
@@ -397,14 +408,6 @@ export function Projects({
             </ul>
           )}
         </section>
-
-        {transferError && (
-          <div role="alert">
-            <Callout tone="destructive" icon={<TriangleAlert className="h-4 w-4" />}>
-              {transferError}
-            </Callout>
-          </div>
-        )}
 
         <details className="group rounded-lg border border-hairline bg-surface-1 px-4 py-3 open:space-y-2">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-caption font-medium text-ink-2 [&::-webkit-details-marker]:hidden">

@@ -334,10 +334,10 @@ export function Knowledge() {
                       {!current.candidate && (
                         <Badge variant={layerBadge(current.entry).variant} size="sm" className="shrink-0">{layerBadge(current.entry).label}</Badge>
                       )}
-                      <Button size="xs" variant="outline" disabled={busy} onClick={() => edit(current.entry, current.candidate)}>编辑候选</Button>
                       <Button size="xs" variant="ghost" disabled={busy} className="text-ink-2 hover:text-destructive" onClick={remove}>
                         <Trash2 className="h-3.5 w-3.5" />{current.candidate ? '删除候选' : '删除知识'}
                       </Button>
+                      <Button size="xs" variant="outline" disabled={busy} onClick={() => edit(current.entry, current.candidate)}>编辑候选</Button>
                       {current.candidate && !current.candidate.published && (
                         <Button size="xs" variant="soft" disabled={busy} aria-busy={busy} onClick={() => act(() => api.publishKB(current.candidate!.id, current.candidate!.version), '已发布到本实例，所有项目的世界知识查询立即生效。')}>
                           <Upload className="h-3.5 w-3.5" />发布到本实例

@@ -78,7 +78,9 @@ export function Notifications() {
 
   const [draft, setDraft] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<{ tone: 'success' | 'destructive'; text: string } | null>(null)
+  // Receipts carry the panel they belong to: a 测试/删除/启停 result rendered at
+  // the page top was off-screen whenever the channel list had scrolled (2026-11-29 review).
+  const [note, setNote] = useState<{ tone: 'success' | 'destructive'; text: string; scope: 'settings' | 'channels' | 'deliveries' } | null>(null)
 
   const eventKinds = meta.data?.event_kinds ?? []
   const channelKinds = meta.data?.channel_kinds ?? []
@@ -108,7 +110,7 @@ export function Notifications() {
   async function saveDraft() {
     if (!draft) return
     if (!draft.name.trim()) {
-      setNote({ tone: 'destructive', text: '通道名称不能为空' })
+      setNote({ tone: 'destructive', text: '通道名称不能为空', scope: 'channels' })
       return
     }
     setBusy(true)
@@ -121,11 +123,11 @@ export function Notifications() {
         await api.notifyCreateChannel({ ...draft, config })
       }
       setDraft(null)
-      setNote({ tone: 'success', text: '通道已保存' })
+      setNote({ tone: 'success', text: '通道已保存', scope: 'channels' })
       channels.reload()
       meta.reload()
     } catch (err) {
-      setNote({ tone: 'destructive', text: err instanceof Error ? err.message : String(err) })
+      setNote({ tone: 'destructive', text: err instanceof Error ? err.message : String(err), scope: 'channels' })
     } finally {
       setBusy(false)
     }
@@ -139,7 +141,7 @@ export function Notifications() {
       await api.notifyDeleteChannel(ch.id)
       channels.reload()
     } catch (err) {
-      setNote({ tone: 'destructive', text: err instanceof Error ? err.message : String(err) })
+      setNote({ tone: 'destructive', text: err instanceof Error ? err.message : String(err), scope: 'channels' })
     } finally {
       setBusy(false)
     }
@@ -150,9 +152,9 @@ export function Notifications() {
     setBusy(true)
     try {
       await api.notifyTestChannel(ch.id)
-      setNote({ tone: 'success', text: `测试消息已发往「${ch.name}」` })
+      setNote({ tone: 'success', text: `测试消息已发往「${ch.name}」`, scope: 'channels' })
     } catch (err) {
-      setNote({ tone: 'destructive', text: `测试发送失败：${err instanceof Error ? err.message : String(err)}` })
+      setNote({ tone: 'destructive', text: `测试发送失败：${err instanceof Error ? err.message : String(err)}`, scope: 'channels' })
     } finally {
       setBusy(false)
     }
@@ -165,7 +167,7 @@ export function Notifications() {
       await api.notifyUpdateChannel(ch.id, { ...ch, enabled })
       channels.reload()
     } catch (err) {
-      setNote({ tone: 'destructive', text: err instanceof Error ? err.message : String(err) })
+      setNote({ tone: 'destructive', text: err instanceof Error ? err.message : String(err), scope: 'channels' })
     } finally {
       setBusy(false)
     }
@@ -177,7 +179,7 @@ export function Notifications() {
       await api.notifyRetryDelivery(d.id)
       deliveries.reload()
     } catch (err) {
-      setNote({ tone: 'destructive', text: err instanceof Error ? err.message : String(err) })
+      setNote({ tone: 'destructive', text: err instanceof Error ? err.message : String(err), scope: 'deliveries' })
     } finally {
       setBusy(false)
     }
@@ -193,10 +195,10 @@ export function Notifications() {
         base_url: settings.base_url,
         digest_minutes: Number(settings.digest_minutes) || undefined,
       })
-      setNote({ tone: 'success', text: '全局设置已保存' })
+      setNote({ tone: 'success', text: '全局设置已保存', scope: 'settings' })
       meta.reload()
     } catch (err) {
-      setNote({ tone: 'destructive', text: err instanceof Error ? err.message : String(err) })
+      setNote({ tone: 'destructive', text: err instanceof Error ? err.message : String(err), scope: 'settings' })
     } finally {
       setBusy(false)
     }
@@ -224,19 +226,15 @@ export function Notifications() {
         </span>
       ) : null}
     >
-      {note && (
-        <Callout tone={note.tone === 'success' ? 'success' : 'destructive'} className="mb-3">
-          {note.text}
-        </Callout>
-      )}
       {meta.error && (
         <Callout tone="destructive" className="mb-3">
           通知配置读取失败：{meta.error}
         </Callout>
       )}
 
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5">
       {settings && (
-        <Panel title="全局设置" className="mb-4">
+        <Panel title="全局设置">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex items-center gap-3">
               <Switch checked={settings.enabled} onCheckedChange={(v) => setSettings({ ...settings, enabled: v })} aria-label="启用通知推送" />
@@ -253,10 +251,20 @@ export function Notifications() {
               <Button variant="outline" onClick={saveSettings} disabled={busy}>保存设置</Button>
             </div>
           </div>
+          {note?.scope === 'settings' && (
+            <Callout tone={note.tone === 'success' ? 'success' : 'destructive'} className="mt-3">
+              {note.text}
+            </Callout>
+          )}
         </Panel>
       )}
 
       <Panel title="通知通道" extra={<span className="text-[12px] text-ink-3">{channels.data?.length ?? 0} 个通道</span>}>
+        {note?.scope === 'channels' && (
+          <Callout tone={note.tone === 'success' ? 'success' : 'destructive'} className="mb-3">
+            {note.text}
+          </Callout>
+        )}
         {channels.loading && !channels.data ? (
           <SkeletonList count={3} />
         ) : (channels.data?.length ?? 0) === 0 ? (
@@ -265,7 +273,7 @@ export function Notifications() {
         ) : (
           <div className="divide-y">
             {(channels.data ?? []).map((ch) => (
-              <div key={ch.id} className="flex items-start justify-between gap-3 py-3">
+              <div key={ch.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-[13px] font-medium">
                     {ch.name}
@@ -275,7 +283,7 @@ export function Notifications() {
                   </div>
                   <div className="mt-1 truncate text-[12px] text-ink-3">{eventsSummary(ch, eventKinds)}</div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Switch checked={ch.enabled} onCheckedChange={(v) => toggleChannel(ch, v)} disabled={busy} aria-label={`启用通道 ${ch.name}`} />
                   <Button size="xs" variant="outline" onClick={() => testChannel(ch)} disabled={busy}>
                     <Send aria-hidden="true" className="size-3.5" /> 测试
@@ -291,7 +299,12 @@ export function Notifications() {
         )}
       </Panel>
 
-      <Panel title="投递历史" className="mt-4" extra={<span className="text-[12px] text-ink-3">最多保留 500 条，重启清空</span>}>
+      <Panel title="投递历史" extra={<span className="text-[12px] text-ink-3">最多保留 500 条 · 显示最近 100 条 · 重启清空</span>}>
+        {note?.scope === 'deliveries' && (
+          <Callout tone={note.tone === 'success' ? 'success' : 'destructive'} className="mb-3">
+            {note.text}
+          </Callout>
+        )}
         {deliveries.loading && !deliveries.data ? (
           <SkeletonList count={3} />
         ) : (deliveries.data?.length ?? 0) === 0 ? (
@@ -325,6 +338,7 @@ export function Notifications() {
         <ChannelDialog draft={draft} setDraft={setDraft} eventKinds={eventKinds} kindLabel={kindLabel}
           busy={busy} onSave={saveDraft} onClose={() => setDraft(null)} />
       )}
+      </div>
     </Page>
   )
 }

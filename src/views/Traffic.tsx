@@ -261,7 +261,6 @@ export function Traffic() {
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>调用</dt><dd className="zrcin-break min-w-0 text-ink-2">{current.record.operation?.call_id || '未提供'}</dd></div>
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>字节</dt><dd className="zrcin-break min-w-0 text-ink-2">请求 {typeof current.record.request_bytes === 'number' ? `${current.record.request_bytes.toLocaleString()} B` : '未记录'} · 响应 {typeof current.record.response_bytes === 'number' ? `${current.record.response_bytes.toLocaleString()} B` : '未记录'}</dd></div>
                   <div className="flex min-w-0 items-baseline gap-1.5"><dt>正文</dt><dd className={`zrcin-break min-w-0 ${currentFlags?.partial ? 'text-warning' : 'text-ink-2'}`}>{currentFlags?.partial ? capturePreviewBadge(currentFlags) : '已保存完整正文'}</dd></div>
-                  <div className="flex min-w-0 items-baseline gap-1.5"><dt>规则判定</dt><dd className="zrcin-break min-w-0 text-ink-2">{current.record.guardrail_action ? `${current.record.guardrail_action}${current.record.guardrail_rule_id ? ` · 规则 ${current.record.guardrail_rule_id}` : ''}` : '未判定'}</dd></div>
                 </dl>
                 <VerdictCard
                   action={current.record.guardrail_action}

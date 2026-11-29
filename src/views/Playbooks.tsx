@@ -572,7 +572,8 @@ export function Playbooks() {
                 )}
                 <Button
                   size="sm"
-                  variant="destructive"
+                  variant="ghost"
+                  className="text-ink-2 hover:text-destructive"
                   disabled={!!busy}
                   onClick={() => remove(current)}
                 >

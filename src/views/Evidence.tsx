@@ -35,7 +35,7 @@ export function EvidenceView() {
   return (
     <Page
       title="证据"
-      subtitle={`${items.length} 个文件 · ${fmtBytes(total)} · 点击预览；需要原件时再下载`}
+      subtitle="点击预览；需要原件时再下载。数量与总量见下方证据文件面板。"
       actions={
         <Button size="sm" variant="outline" onClick={list.reload} disabled={list.loading || list.refreshing}>
           <RefreshCw className={cn('h-3.5 w-3.5', list.refreshing && 'motion-safe:animate-spin')} /> 刷新

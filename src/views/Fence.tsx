@@ -58,7 +58,10 @@ export function Fence() {
   const [draft, setDraft] = useState<GlobalFence | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [receipt, setReceipt] = useState('')
+  // Receipt carries the list that triggered it: a save made deep in the page
+  // used to print its line at the very top, off-screen once the page had
+  // any length (2026-11-29 review).
+  const [receipt, setReceipt] = useState<{ text: string; scope: 'commands' | 'domains' | 'allow' } | null>(null)
   const [auditVersion, setAuditVersion] = useState(0)
   const confirm = useConfirm()
 
@@ -68,15 +71,15 @@ export function Fence() {
 
   const summary = useMemo(() => (draft ? fenceSummary(draft) : null), [draft])
 
-  async function commit(next: GlobalFence, note: string): Promise<boolean> {
+  async function commit(next: GlobalFence, note: string, scope: 'commands' | 'domains' | 'allow'): Promise<boolean> {
     if (busy) return false
     setBusy(true)
     setError('')
-    setReceipt('')
+    setReceipt(null)
     try {
       const saved = await api.saveGlobalFence(forSave(next))
       setDraft(normalizeClientFence(saved.fence))
-      setReceipt(note)
+      setReceipt({ text: note, scope })
       setAuditVersion((n) => n + 1)
       return true
     } catch (e) {
@@ -102,11 +105,11 @@ export function Fence() {
     if (!ok) return
     setBusy(true)
     setError('')
-    setReceipt('')
+    setReceipt(null)
     try {
       const out = await api.fencePreset()
       setDraft(normalizeClientFence(out.fence))
-      setReceipt(out.added > 0 ? `已载入 ${out.added} 条命令预设，下一轮起生效；每行可单独修改或删除。` : '预设已在清单里，没有新增行。')
+      setReceipt({ text: out.added > 0 ? `已载入 ${out.added} 条命令预设，下一轮起生效；每行可单独修改或删除。` : '预设已在清单里，没有新增行。', scope: 'commands' })
       setAuditVersion((n) => n + 1)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -126,7 +129,7 @@ export function Fence() {
       })
       if (!ok) return
     }
-    await commit({ ...draft, enabled_commands: next }, next ? '命令禁令已启用，下一轮起生效。' : '命令禁令已停用，清单保留。')
+    await commit({ ...draft, enabled_commands: next }, next ? '命令禁令已启用，下一轮起生效。' : '命令禁令已停用，清单保留。', 'commands')
   }
 
   async function toggleDomains(next: boolean) {
@@ -140,7 +143,7 @@ export function Fence() {
       })
       if (!ok) return
     }
-    await commit({ ...draft, enabled_domains: next }, next ? '域名禁令已启用，下一轮起生效。' : '域名禁令已停用，清单保留。')
+    await commit({ ...draft, enabled_domains: next }, next ? '域名禁令已启用，下一轮起生效。' : '域名禁令已停用，清单保留。', 'domains')
   }
 
   return (
@@ -171,7 +174,6 @@ export function Fence() {
         )}
         {load.loading && !load.data && <SkeletonList count={4} />}
         {error && <Callout tone="destructive">{error}</Callout>}
-        {receipt && <p className="text-[11.5px] leading-5 text-ink-2">{receipt}</p>}
 
         {draft && (
           <>
@@ -179,29 +181,32 @@ export function Fence() {
               <CommandList
                 fence={draft}
                 busy={busy}
+                receipt={receipt?.scope === 'commands' ? receipt.text : undefined}
                 onToggle={(next) => void toggleCommands(next)}
                 onPreset={() => void loadPreset()}
                 onAdd={(row) =>
-                  commit(withCommandAdded(draft, row), `已添加命令禁令：${row.pattern}`)
+                  commit(withCommandAdded(draft, row), `已添加命令禁令：${row.pattern}`, 'commands')
                 }
-                onUpdate={(id, patch) => commit(withCommandUpdated(draft, id, patch), '命令禁令已更新。')}
-                onRemove={(id) => commit(withCommandRemoved(draft, id), '命令禁令已删除。')}
+                onUpdate={(id, patch) => commit(withCommandUpdated(draft, id, patch), '命令禁令已更新。', 'commands')}
+                onRemove={(id) => commit(withCommandRemoved(draft, id), '命令禁令已删除。', 'commands')}
               />
               <DomainList
                 fence={draft}
                 busy={busy}
+                receipt={receipt?.scope === 'domains' ? receipt.text : undefined}
                 onToggle={(next) => void toggleDomains(next)}
-                onAdd={(host) => commit(withDomainAdded(draft, { id: '', host }), `已添加域名禁令：${host}`)}
-                onUpdate={(id, host) => commit(withDomainUpdated(draft, id, { host }), '域名禁令已更新。')}
-                onRemove={(id) => commit(withDomainRemoved(draft, id), '域名禁令已删除。')}
+                onAdd={(host) => commit(withDomainAdded(draft, { id: '', host }), `已添加域名禁令：${host}`, 'domains')}
+                onUpdate={(id, host) => commit(withDomainUpdated(draft, id, { host }), '域名禁令已更新。', 'domains')}
+                onRemove={(id) => commit(withDomainRemoved(draft, id), '域名禁令已删除。', 'domains')}
               />
             </div>
             <AllowDomainList
               fence={draft}
               busy={busy}
-              onToggle={(next) => commit({ ...draft, enabled_allow_domains: next }, next ? '默认放行已启用，下一轮起生效。' : '默认放行已停用，清单保留。')}
-              onAdd={(host) => commit(withAllowDomainAdded(draft, { id: '', host }), `已添加放行域名：${host}`)}
-              onRemove={(id) => commit(withAllowDomainRemoved(draft, id), '放行域名已移除。')}
+              receipt={receipt?.scope === 'allow' ? receipt.text : undefined}
+              onToggle={(next) => commit({ ...draft, enabled_allow_domains: next }, next ? '默认放行已启用，下一轮起生效。' : '默认放行已停用，清单保留。', 'allow')}
+              onAdd={(host) => commit(withAllowDomainAdded(draft, { id: '', host }), `已添加放行域名：${host}`, 'allow')}
+              onRemove={(id) => commit(withAllowDomainRemoved(draft, id), '放行域名已移除。', 'allow')}
               onPreset={async () => {
                 if (busy) return
                 const ok = await confirm({
@@ -212,11 +217,11 @@ export function Fence() {
                 if (!ok) return
                 setBusy(true)
                 setError('')
-                setReceipt('')
+                setReceipt(null)
                 try {
                   const out = await api.fencePreset('allow_domains')
                   setDraft(normalizeClientFence(out.fence))
-                  setReceipt(out.added > 0 ? `已载入 ${out.added} 条放行域名，下一轮起生效；每行可单独删除。` : '放行域名已在清单里，没有新增行。')
+                  setReceipt({ text: out.added > 0 ? `已载入 ${out.added} 条放行域名，下一轮起生效；每行可单独删除。` : '放行域名已在清单里，没有新增行。', scope: 'allow' })
                   setAuditVersion((n) => n + 1)
                 } catch (e) {
                   setError(e instanceof Error ? e.message : String(e))
@@ -237,6 +242,7 @@ export function Fence() {
 function AllowDomainList({
   fence,
   busy,
+  receipt,
   onToggle,
   onAdd,
   onRemove,
@@ -244,6 +250,7 @@ function AllowDomainList({
 }: {
   fence: GlobalFence
   busy: boolean
+  receipt?: string
   onToggle: (next: boolean) => void
   onAdd: (host: string) => Promise<boolean>
   onRemove: (id: string) => Promise<boolean>
@@ -265,6 +272,7 @@ function AllowDomainList({
       }
       bodyClassName="p-0"
     >
+      {receipt && <p className="border-b border-hairline px-3 py-2 text-[11.5px] leading-5 text-ink-2">{receipt}</p>}
       {rows.length === 0 ? (
         <p className="px-3 py-4 text-[12px] text-ink-3">
           还没有放行域名。DNS/DoH 入口与被动情报源用「载入基础设施预设」一键加入；命中放行行的请求转发并记录，不进待审。
@@ -289,6 +297,7 @@ function AllowDomainList({
 function CommandList({
   fence,
   busy,
+  receipt,
   onToggle,
   onPreset,
   onAdd,
@@ -297,6 +306,7 @@ function CommandList({
 }: {
   fence: GlobalFence
   busy: boolean
+  receipt?: string
   onToggle: (next: boolean) => void
   onPreset: () => void
   onAdd: (row: Omit<GlobalFenceCommand, 'id'>) => Promise<boolean>
@@ -317,6 +327,7 @@ function CommandList({
       }
       bodyClassName="p-0"
     >
+      {receipt && <p className="border-b border-hairline px-3 py-2 text-[11.5px] leading-5 text-ink-2">{receipt}</p>}
       {fence.commands.length === 0 ? (
         <p className="px-3 py-4 text-[12px] text-ink-3">还没有命令禁令。模式按 Go 正则匹配工具命令原文。</p>
       ) : (
@@ -462,6 +473,7 @@ function AddCommand({
 function DomainList({
   fence,
   busy,
+  receipt,
   onToggle,
   onAdd,
   onUpdate,
@@ -469,6 +481,7 @@ function DomainList({
 }: {
   fence: GlobalFence
   busy: boolean
+  receipt?: string
   onToggle: (next: boolean) => void
   onAdd: (host: string) => Promise<boolean>
   onUpdate: (id: string, host: string) => Promise<boolean>
@@ -493,6 +506,7 @@ function DomainList({
       }
       bodyClassName="p-0"
     >
+      {receipt && <p className="border-b border-hairline px-3 py-2 text-[11.5px] leading-5 text-ink-2">{receipt}</p>}
       {fence.domains.length === 0 ? (
         <p className="px-3 py-4 text-[12px] text-ink-3">
           还没有域名禁令。一行覆盖裸域及其全部子域；网段写 CIDR（10.0.0.0/8）。
