@@ -432,7 +432,7 @@ function OverviewView({
                   <span>指挥官上下文 {decider?.context_percent ?? '—'}%</span>
                   <span>交接未回执 {decider?.handoff_missing ?? 0} 轮{decider?.handoff_released ? '（已释放压力）' : ''}</span>
                   <span>非交接轮无动作 {decider?.no_action_rounds ?? 0} 轮</span>
-                  <span>待复核 {board.facts.reviewable_unverified ?? 0} · 笔记 {board.facts.notes ?? 0}</span>
+                  <span>未核验（可复核）{board.facts.reviewable_unverified ?? 0} · 笔记 {board.facts.notes ?? 0}</span>
                 </div>
                 {(board.handoff_warnings?.length ?? 0) > 0 && (
                   <Callout tone="warning" icon={<CircleAlert className="h-4 w-4" />}>
@@ -616,7 +616,7 @@ function StanceStrip({
           icon={<Target aria-hidden="true" className="size-3.5" />}
           value={fmtInt(blocked)}
           tone={blocked > 0 ? 'caution' : 'muted'}
-          hint={blocked > 0 ? '详见阻塞原因' : '当前列表无阻塞'}
+          hint={blocked > 0 ? '详见待派与阻塞' : '当前列表无阻塞'}
           onOpen={onNavigate ? () => onNavigate('graph') : undefined}
           openTitle="去图谱看被挡的前提"
         />
@@ -1397,7 +1397,7 @@ function FrontierPanel({
     <Panel
       title={
         <span className="flex items-center gap-1.5">
-          <Target className="h-3.5 w-3.5 text-ink-3" /> 阻塞原因
+          <Target className="h-3.5 w-3.5 text-ink-3" /> 待派与阻塞
           {blocked > 0 && (
             <Badge size="sm" variant="warning" title="当前列表中前提未就绪、挂起、停放或上轮失败的意图">
               {blocked} 被挡
@@ -1500,7 +1500,7 @@ function FrontierPanel({
             const changedText = frontierPremiseChangedText(f)
             const body = (
               <div className="min-w-0">
-                <div className="truncate text-[12.5px] text-ink">{f.title}</div>
+                <div className="truncate text-[12.5px] text-ink" title={f.title}>{f.title}</div>
                 {markers.length > 0 && (
                   <div className="mt-1 flex flex-wrap items-center gap-1">
                     {markers.map((marker) => (
@@ -1607,7 +1607,7 @@ function FactsDisclosure({
     >
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
         <Network className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
-        <span className="zrcin-section-title">最近事实</span>
+        <span className="zrcin-section-title">最近结论</span>
         <span className="zrcin-nums font-mono text-[11px] text-ink-3">{items.length}</span>
         <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-ink-3 transition-transform" />
       </summary>
@@ -1616,7 +1616,7 @@ function FactsDisclosure({
           <EmptyState
             compact
             icon={Network}
-            title="还没有事实"
+            title="还没有结论"
             description="执行者按交接契约写下结论后，项目图谱会把它们列在这里。"
             action={
               <Button size="xs" variant="outline" onClick={onOpen}>
@@ -1629,7 +1629,7 @@ function FactsDisclosure({
             {items.map((f) => {
               const body = (
                 <div className="min-w-0">
-                  <div className="truncate text-[12.5px] text-ink">{f.title}</div>
+                  <div className="truncate text-[12.5px] text-ink" title={f.title}>{f.title}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-3">
                     <span className="zrcin-break font-mono">{f.id}</span>
                     <span>证据 {f.evidence ?? 0}</span>
@@ -1657,7 +1657,7 @@ function FactsDisclosure({
                     <ListRow
                       data-testid="overview-fact-link"
                       onClick={() => onOpenNode(`f:${f.id}`)}
-                      title="在图谱中打开这条事实"
+                      title="在图谱中打开这条结论"
                       leading={
                         <Badge variant={kindVariant(f.kind)} size="sm" className="mt-0.5 shrink-0">
                           {f.kind}

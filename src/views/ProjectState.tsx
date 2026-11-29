@@ -58,7 +58,7 @@ import type {
  *
  * The page is one reading of two ledgers, not a merged one:
  *
- *  - 执行者名单按 **意图** 成组，一次意图一行。An intent can be attempted
+ *  - 意图名单按 **意图** 成组，一次意图一行。An intent can be attempted
  *    several times (failed → retry / steer / handoff); every new attempt used to
  *    appear as another chip because the old page listed raw runs. The roster
  *    therefore keys on intent id, and the attempts live inside the row's detail
@@ -264,7 +264,7 @@ function ProjectStateView({
               <div className="zrcin-panel min-h-0 flex-1 rounded-xl">
                 <EmptyState
                   icon={Gauge}
-                  title={error ? '暂时无法读取执行者状态' : '项目还没有执行者'}
+                  title={error ? '暂时无法读取意图状态' : '项目还没有意图'}
                   description={
                     error
                       ? '请重试读取，恢复连接后会自动更新。'
@@ -376,7 +376,7 @@ function LiveBadge({ board, unavailable }: { board?: BoardResponse; unavailable:
 }
 
 // ---------------------------------------------------------------------------
-// 执行者名单: one row per intent, grouped by what the battlefield needs first.
+// 意图名单: one row per intent, grouped by what the battlefield needs first.
 // ---------------------------------------------------------------------------
 
 function Roster({
@@ -411,7 +411,7 @@ function Roster({
     >
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline px-4">
         <Terminal className="h-4 w-4 shrink-0 text-ink-3" />
-        <span className="zrcin-section-title">执行者 · 意图</span>
+        <span className="zrcin-section-title">意图</span>
         <span className="ml-auto font-mono text-[11px] zrcin-nums text-ink-3">
           {counts.total} 个意图 · {counts.running} 在跑
         </span>
@@ -422,7 +422,7 @@ function Roster({
           <EmptyState
             compact
             icon={Gauge}
-            title="还没有执行者"
+            title="还没有意图"
             description="项目里还没有意图。指挥官/复核/报告的运行是支持运行，不会出现在这里；等指挥官派发第一条意图后，这里按意图显示尝试链。"
           />
         )}
@@ -780,7 +780,7 @@ function UnitDetail({
       <section className={cn('zrcin-panel flex min-h-0 flex-col rounded-xl', className)}>
         <EmptyState
           icon={Gauge}
-          title="没有执行者"
+          title="没有意图"
           description="项目里还没有意图。派发一条意图后，这里显示它的意图说明、尝试链和 case；指挥官与支持运行在顶部战况条里。"
         />
       </section>
@@ -1872,16 +1872,17 @@ interface SupportCounts {
 }
 
 /** The two axes of the roster: what a direction is doing, then its detail. */
-type GroupKey = 'live' | 'failed' | 'waiting' | 'queued' | 'held' | 'parked' | 'done'
+type GroupKey = 'live' | 'review_failed' | 'failed' | 'waiting' | 'queued' | 'held' | 'parked' | 'done'
 
-const GROUP_ORDER: GroupKey[] = ['live', 'failed', 'waiting', 'queued', 'held', 'parked', 'done']
+const GROUP_ORDER: GroupKey[] = ['live', 'review_failed', 'failed', 'waiting', 'queued', 'held', 'parked', 'done']
 
 const GROUP_LABEL: Record<GroupKey, string> = {
   live: '在跑',
-  failed: '失败 / 已停止',
+  review_failed: '复核未通过',
+  failed: '失败',
   waiting: '等待结果',
   queued: '排队',
-  held: '已停止',
+  held: '人工停止',
   parked: '已停放',
   done: '完成',
 }
@@ -1889,6 +1890,7 @@ const GROUP_LABEL: Record<GroupKey, string> = {
 /** Group dots are semantic tints, never saturated blocks. */
 const GROUP_DOT: Record<GroupKey, string> = {
   live: 'motion-safe:animate-pulse bg-success',
+  review_failed: 'bg-caution',
   failed: 'bg-destructive',
   waiting: 'bg-warning',
   queued: 'bg-info',
@@ -1930,6 +1932,7 @@ function buildUnits(intents: Intent[], runs: Run[], board?: BoardResponse): Unit
 function groupUnits(units: Unit[]): Record<GroupKey, Unit[]> {
   const out: Record<GroupKey, Unit[]> = {
     live: [],
+    review_failed: [],
     failed: [],
     waiting: [],
     queued: [],
@@ -1949,8 +1952,13 @@ function groupOf(intent: Intent): GroupKey {
       return 'live'
     case 'waiting':
       return 'waiting'
-    case 'failed':
+    // Review-failed is not a run failure: the run finished, the conclusion is
+    // what awaits re-review. Folding it into 失败 read "the run broke" when the
+    // real state is "the verdict was not accepted" — the third state of the
+    // 未核验 / 待复核 / 复核关闭 ladder.
     case 'review_failed':
+      return 'review_failed'
+    case 'failed':
       return 'failed'
     case 'parked':
       return 'parked'
