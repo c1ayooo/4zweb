@@ -60,6 +60,7 @@ import { BoardCounters } from '@/components/BoardCounters'
 import { ConsoleRail, useRailCompact } from '@/components/ConsoleRail'
 import { FreshnessPill } from '@/components/FreshnessPill'
 import { AppendGoalDialog } from '@/components/AppendGoalDialog'
+import { BackgroundDispositionDialog } from '@/components/BackgroundDispositionDialog'
 import { CreateIntentDialog } from '@/components/CreateIntentDialog'
 import { SealGoalDialog, type SealGoalRef } from '@/components/SealGoalDialog'
 import { ProjectChromeContext } from '@/components/Page'
@@ -79,7 +80,7 @@ import { useConsoleLocation, usePoll, type AsyncState } from '@/lib/hooks'
 import { decodeLocationPart, locationPath, navigate } from '@/lib/navigation'
 import { pageTitle } from '@/lib/page-title'
 import { createPrefetchRegistry } from '@/lib/prefetch'
-import type { BoardResponse, ProjectInfo } from '@/lib/types'
+import type { BoardResponse, ProjectBackgroundsResponse, ProjectInfo } from '@/lib/types'
 import { readViewMemory, writeViewMemory } from '@/lib/view-memory'
 
 // ---------------------------------------------------------------------------
@@ -470,6 +471,7 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
   }, [hash, factParam])
   const [deciding, setDeciding] = useState(false)
   const [pausing, setPausing] = useState(false)
+  const [disposition, setDisposition] = useState<ProjectBackgroundsResponse>()
   // The explicit "append a goal and continue" action (not chat): see
   // internal/api/goal_continue.go. goalRefreshSeq lets the always-mounted
   // overview reload its own goals poll after a successful append.
@@ -703,11 +705,19 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
     }
     setPausing(true)
     try {
-      if (projectStopped) await api.resumeProject(resumeGoalID)
-      else await api.pauseProject()
+      if (projectStopped) {
+        await api.resumeProject(resumeGoalID)
+      } else {
+        await api.pauseProject()
+        // The turns are cancelled; the node-side background commands are not.
+        // Surface what is still running so the operator disposes of it
+        // explicitly. A failed inventory is an error, not a clean bill.
+        const list = await api.projectBackgrounds()
+        if (list.sessions.length > 0 || list.nodes_failed.length > 0) setDisposition(list)
+      }
       refresh()
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : String(e))
+      setActionError(`后台会话盘点失败：${e instanceof Error ? e.message : String(e)}——请到运行页逐个 run 检查后台会话。`)
     } finally {
       setPausing(false)
     }
@@ -1032,6 +1042,14 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
       </div>
 
       <CreateIntentDialog open={creating} onOpenChange={setCreating} onCreated={(id) => { refresh(); openIntent(id) }} />
+      {disposition && (
+        <BackgroundDispositionDialog
+          open
+          initial={disposition}
+          onClose={() => setDisposition(undefined)}
+          onChanged={() => refresh()}
+        />
+      )}
       <AppendGoalDialog
         projectID={current}
         open={appendGoalOpen}

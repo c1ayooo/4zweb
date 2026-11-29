@@ -1036,6 +1036,24 @@ export interface RunBackgroundKillResponse {
   recorded: boolean
 }
 
+/** GET /api/backgrounds — one alive attributed session, with the run that left it. */
+export interface ProjectBackgroundRow {
+  run_id: string
+  intent_id?: string
+  session: RunBackgroundSession
+}
+
+export interface ProjectBackgroundNodeFailure {
+  node: string
+  reason: string
+}
+
+/** GET /api/backgrounds — the pause disposition's data source. */
+export interface ProjectBackgroundsResponse {
+  sessions: ProjectBackgroundRow[]
+  nodes_failed: ProjectBackgroundNodeFailure[]
+}
+
 /**
  * What a retry would do, before it is committed (api retry-preview).
  *
