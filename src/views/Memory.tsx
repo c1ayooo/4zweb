@@ -53,6 +53,8 @@ export function Memory() {
     <Page
       title="指挥官记忆"
       subtitle={state.data?.path ?? 'state.md'}
+      // 笔记是逐行阅读的文本；超宽屏限制编辑器宽度，保持可读量度。
+      className="mx-auto w-full max-w-[72rem]"
       actions={
         <Button size="sm" onClick={save} disabled={busy || !dirty || !state.data || !!conflict}>
           {busy ? <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" /> : <Save className="h-3.5 w-3.5" />}

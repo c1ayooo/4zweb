@@ -36,13 +36,16 @@ export function Documents() {
     <Page
       title="项目文档"
       subtitle="起点、终点、内置约束三份文档；模型每轮读当前版，每次保存留一版历史。"
+      className="@container"
     >
       {documents.error && (
         <Callout tone="destructive" className="mb-4">
           文档没读到：{documents.error}
         </Callout>
       )}
-      <div className={documents.loading && !documents.data ? 'grid gap-4' : 'grid gap-4 2xl:grid-cols-2'}>
+      {/* 三卡两列：起点/终点并排，内置约束整行——它是模型真正执行的边界原文，
+          长度与另外两份不在一个量级。分栏看容器宽度而非视口。 */}
+      <div className={documents.loading && !documents.data ? 'grid gap-4' : 'grid gap-4 @2xl:grid-cols-2'}>
         {DOCUMENT_KINDS.map((kind) => (
           <DocumentCard
             key={kind}
@@ -51,6 +54,7 @@ export function Documents() {
             loading={documents.loading && !documents.data}
             otherOpenGoals={kind === 'goal' ? otherOpenGoals : 0}
             onSaved={documents.reload}
+            className={kind === 'constraints' ? '@2xl:col-span-2' : undefined}
           />
         ))}
       </div>
@@ -68,12 +72,14 @@ function DocumentCard({
   loading,
   otherOpenGoals,
   onSaved,
+  className,
 }: {
   kind: DocumentKind
   doc?: ProjectDocument
   loading: boolean
   otherOpenGoals: number
   onSaved: () => void
+  className?: string
 }) {
   const meta = DOCUMENT_META[kind]
   // The goal document is the statement of the one current goal; say so in the
@@ -120,6 +126,7 @@ function DocumentCard({
   return (
     <Panel
       data-testid={`document-${kind}`}
+      className={className}
       title={
         <span className="flex items-center gap-2">
           {title}

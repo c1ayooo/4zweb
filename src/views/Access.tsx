@@ -22,8 +22,8 @@ import { BrowserOccupancy } from '@/components/BrowserOccupancy'
 import { api } from '@/lib/api'
 import { useConsoleLocation, usePoll, type AsyncState } from '@/lib/hooks'
 import { createRequestGate } from '@/lib/requests'
-import { canOperateBrowser } from '@/lib/access'
-import { fmtTime } from '@/lib/format'
+import { canOperateBrowser, MATERIAL_MAX_BYTES } from '@/lib/access'
+import { fmtBytes, fmtTime } from '@/lib/format'
 import { navigate } from '@/lib/navigation'
 import { findAuthorization } from '@/lib/record-links'
 import { authorizationOverlap, authorizationOverlapNote } from '@/lib/authorization-overlap'
@@ -122,7 +122,7 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
   function readMaterial(file?: File) {
     if (!file) return
     void fileReads.run(async () => {
-      if (file.size > 2 * 1024 * 1024) throw new Error('材料超过 2 MiB')
+      if (file.size > MATERIAL_MAX_BYTES) throw new Error(`材料超过 ${fmtBytes(MATERIAL_MAX_BYTES)}`)
       return file.text()
     }, {
       start: () => { setMaterial(''); setError(''); setReading(true) }, value: setMaterial,
@@ -509,7 +509,10 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
                       </Select>
                     </Field>
                     {!browser && (
-                      <Field label={mode === 'state' ? '状态 JSON（cookies / origins）' : '请求 JSON（method / url / headers / body）'}>
+                      <Field
+                        label={mode === 'state' ? '状态 JSON（cookies / origins）' : '请求 JSON（method / url / headers / body）'}
+                        hint={`文件不超过 ${fmtBytes(MATERIAL_MAX_BYTES)}；也可以直接把内容粘贴到下面。`}
+                      >
                         <input
                           aria-label="选择登录材料文件"
                           type="file"
