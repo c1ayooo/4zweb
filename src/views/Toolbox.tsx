@@ -14,6 +14,8 @@ import {
 } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
 import { api } from '@/lib/api'
+import { arsenalView } from '@/lib/arsenal'
+import { ArsenalTable } from '@/components/ArsenalTable'
 import { fmtBytes, fmtInt, fmtTime } from '@/lib/format'
 import { useLoad, usePoll } from '@/lib/hooks'
 import {
@@ -43,6 +45,9 @@ const categories = [
 export function Toolbox() {
   const data = usePoll(api.tools, 10000)
   const runtime = useLoad(api.runtimeTools, [])
+  // The package manager's catalogue is a command-channel read; it loads once
+  // and refreshes with the page's explicit refresh, never on a timer.
+  const catalog = useLoad(api.toolsCatalog, [])
   const [kind, setKind] = useState<CommandKind>('native')
   const [query, setQuery] = useState('')
   // The order is the operator's: the API sorts by calls, but "which tool keeps
@@ -61,7 +66,7 @@ export function Toolbox() {
   const max = rows.reduce((value, row) => Math.max(value, row.calls), 1)
   const connected = runtime.data?.state === 'connected'
   const refreshing = runtime.refreshing || data.refreshing
-  const refresh = () => { data.reload(); runtime.reload() }
+  const refresh = () => { data.reload(); runtime.reload(); catalog.reload() }
 
   const metrics = [
     { label: '宿主命令与技能', value: connected ? fmtInt(commands.length) : '—', hint: connected ? '来自运行中的默认宿主' : '等待宿主目录', icon: Wrench },
@@ -345,6 +350,8 @@ export function Toolbox() {
               </div>
             )}
           </Panel>
+
+          <ArsenalTable view={arsenalView(catalog.data, catalog.error)} refreshing={catalog.refreshing} onRefresh={catalog.reload} />
         </div>
       </div>
     </Page>

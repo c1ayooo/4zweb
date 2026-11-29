@@ -2332,6 +2332,18 @@ export interface SettingsView {
 /** The node's scanner egress proxy, per the operator's cyber.yaml
  *  (`cyberhub.proxy`). `env_override` mirrors CYBER_PROXY: the scanner
  *  prefers the environment over the file, so the console must say so. */
+/**
+ * The package manager's catalogue (`GET /api/tools/catalog`): the engine's
+ * own `arsenal list` output, verbatim — the console parses it for display,
+ * the shell does not re-shape it.
+ */
+export interface ToolCatalog {
+  state: 'connected' | 'unavailable'
+  output?: string
+  error?: string
+  checked_at: string
+}
+
 export interface NodeProxyView {
   configured: boolean
   /** The stored URL as written; empty = direct egress. */

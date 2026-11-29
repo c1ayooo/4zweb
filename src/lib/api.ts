@@ -125,6 +125,7 @@ import type {
   ShellOp,
   ShellOpResult,
   EgressCurrent,
+  ToolCatalog,
 } from './types'
 
 export interface ReadPage { next_cursor?: string; has_more: boolean; total: number; snapshot_version: {epoch: string; seq: number} }
@@ -436,6 +437,8 @@ export const api = {
   // The egress the node is walking out through right now (the engine's own
   // `proxy current`); an explicit refresh, no polling behind it.
   proxyCurrent: () => get<EgressCurrent>(`${pbase()}/api/proxy/current`),
+  // The package manager's catalogue (the engine's `arsenal list`, verbatim).
+  toolsCatalog: () => get<ToolCatalog>(`${pbase()}/api/tools/catalog`),
   // 实例围栏（spec #1 工单3/#9）：两条红线清单与它们的命中审计。修改即存，
   // 下一轮所有节点生效；清单关闭保留内容。
   globalFence: () => get<{ fence: GlobalFence }>('/api/fence'),
