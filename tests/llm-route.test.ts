@@ -298,6 +298,26 @@ test('当前生效行文案：链上号 → 备注 · 家 · 模型；不在链�
   assert.equal(lib.currentLine(bare), '未接管')
 })
 
+// 复现：空实例 GET /api/llm-route 真实返回 {"connections":null,"keys":null}
+// （Go nil slice 编码成 null），消费端直接读 keys.length 会整页崩成空白。
+// 边界：只归一这两个数组，其余字段（run/managed/current）原样透传。
+test('API 读面：空链的 null 数组归一为 []，其余字段原样', async () => {
+  const { api } = await server.ssrLoadModule('/src/lib/api.ts')
+  const original = globalThis.fetch
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    connections: null, keys: null, run: {}, managed: false, current: { configured: false },
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch
+  try {
+    const v = await api.llmRoute()
+    assert.deepEqual(v.connections, [])
+    assert.deepEqual(v.keys, [])
+    assert.deepEqual(v.run, {})
+    assert.equal(v.managed, false)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
 test('设置卡链态渲染：只读当前生效行、每行带家·模型、徽章与 aria-current', () => {
   const v = view()
   const html = renderToStaticMarkup(

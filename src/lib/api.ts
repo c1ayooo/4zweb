@@ -440,7 +440,12 @@ export const api = {
   saveSettings: (body: Partial<SettingsView>) => put<SettingsView>('/api/settings', body),
   // LLM 账号链（多账号路由）：读面只有 hint；写体 secret 只写，已知号留空 =
   // 保留已存值。PUT 的响应说 saved/queued，从不说节点已接受（确认在管理器里）。
-  llmRoute: () => get<LlmRouteView>('/api/llm-route'),
+  // 空链时服务端把两个 nil slice 编码成 null；在传输边界对齐到 TS 契约，
+  // 设置卡与页头开关拿到的永远是数组（否则 keys.length 在空实例上抛错）。
+  llmRoute: async () => {
+    const view = await get<LlmRouteView>('/api/llm-route')
+    return { ...view, connections: view.connections ?? [], keys: view.keys ?? [] }
+  },
   saveLlmRoute: (body: LlmRouteWrite) => put<LlmRouteSaveResult>('/api/llm-route', body),
   resetLlmRoute: (body: { key_id?: string; connection_id?: string } = {}) =>
     post<{ reset: boolean }>('/api/llm-route/reset', body),

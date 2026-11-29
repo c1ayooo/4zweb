@@ -242,3 +242,30 @@ test('runtime concurrency rejects an out-of-range value and focuses the field', 
   await act(async () => { await button('保存并发').props.onClick() })
   assert.deepEqual(writes, [{ auxiliary_concurrency: 3 }])
 })
+
+// 账号链的分支：链上还没有号时旧表单与起始态卡并存；一旦有号，卡片整体
+// 替换旧表单（模型字段改由 /api/llm-route 保存，不再出现可编辑的「模型名称」）。
+// 复现边界：keys 非空但可用号只有 1 个也必须替换——按链是否接管，不按可用数。
+test('a chain replaces the model form; an empty chain keeps it plus the start card', async () => {
+  const original = api.llmRoute
+  const chain: any = {
+    connections: [{ id: 'conn-1', label: '默认', base_url: 'http://gateway.test/v1', model: 'route' }],
+    keys: [{ id: 'k1', connection_id: 'conn-1', label: '主号', hint: '····1111' }],
+    run: {}, managed: false, current: { key_id: 'k1', configured: true },
+  }
+  try {
+    api.llmRoute = async () => ({ ...chain, keys: [] })
+    await mountSettings()
+    assert.ok(renderer!.root.findAllByProps({ 'aria-label': '模型名称' }).length > 0)
+    assert.ok(renderer!.root.findAllByProps({ 'data-testid': 'route-chain-start' }).length > 0)
+    await act(async () => { renderer!.unmount(); renderer = undefined })
+
+    api.llmRoute = async () => chain
+    await mountSettings()
+    assert.equal(renderer!.root.findAllByProps({ 'aria-label': '模型名称' }).length, 0,
+      'the chain owns model fields; the old form must not be reachable')
+    assert.ok(renderer!.root.findAllByProps({ 'data-testid': 'route-chain-current' }).length > 0)
+  } finally {
+    api.llmRoute = original
+  }
+})
