@@ -645,6 +645,16 @@ function ReportSheet({
                   <span className="zrcin-nums font-mono">{report.findings}</span> 条结论
                 </Badge>
               </div>
+              {report.repairs && report.repairs.length > 0 && (
+                <div className="text-[11px] leading-4 text-ink-3">
+                  修复轮：
+                  {report.repairs.map((r) => (
+                    <span key={r.round} className="zrcin-nums ml-1">
+                      第{r.round}轮→{r.outcome === 'ready' ? '已通过' : r.outcome === 'turn_failed' ? '轮失败' : '未通过'}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] leading-4 text-ink-3">
                 <span className="zrcin-nums">生成 {fmtTime(report.created_at)}</span>
                 {report.finished_at && <span className="zrcin-nums">完成 {fmtTime(report.finished_at)}</span>}

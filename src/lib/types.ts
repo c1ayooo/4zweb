@@ -1874,6 +1874,17 @@ export interface ReportMeta {
   findings: number
   run_id?: string
   checks?: ReportCheck[]
+  /** One bounded repair round per entry (4zdesign/29 ticket 16). Absent in
+   *  reports that passed validation first try — and in old reports. */
+  repairs?: ReportRepairRound[]
+}
+
+/** One entry of report.json's `repairs`: the rules fed back and what came out. */
+export interface ReportRepairRound {
+  round: number
+  at: string
+  failed: string[]
+  outcome: string
 }
 
 /**
