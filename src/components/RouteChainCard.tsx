@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import {
-  Badge, Button, Callout, Input, Select, SelectContent, SelectItem, SelectTrigger, useConfirm,
+  Badge, Button, Callout, Dialog, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, useConfirm,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import type { AsyncState } from '@/lib/hooks'
 import {
-  appendKey, currentLine, removeConnection, removeKey, routeGroups, startView,
-  updateConnectionBody, updateKeyBody, usableCount, type RouteGroup, type RouteKeyRow,
+  appendConnection, appendKey, currentLine, removeConnection, removeKey, routeGroups, startView,
+  updateConnectionBody, updateKeyBody, usableCount, wantsAddSupplier,
+  type RouteGroup, type RouteKeyRow,
 } from '@/lib/llm-route'
 import type { SettingsView, LlmRouteConnection, LlmRouteView, LlmRouteWrite } from '@/lib/types.ts'
 
@@ -53,7 +55,7 @@ function candidateBody(f: { connectionID?: string; baseURL: string; model: strin
   }
 }
 
-/** 一条模型记录的表单字段（数值已解析，apiKey 仅新建带）。 */
+/** 一家供应商的表单字段（数值已解析，apiKey 仅新建带）。 */
 export interface RecordFields {
   label: string
   baseURL: string
@@ -74,14 +76,16 @@ interface RecordFormInitial {
 }
 
 /**
- * 设置页的模型记录卡。路由数据由设置页统一读（AsyncState 注入）：
- *  - 链上还没有记录：起始态——表单预填当前生效连接（GET /api/settings），
- *    保存体是 startView(草稿字段, 主号, 记录名, Key?)：第一条记录直接落进
+ * 设置页的 LLM 供应商卡。路由数据由设置页统一读（AsyncState 注入）：
+ *  - 链上还没有 Key：起始态——表单预填当前生效连接（GET /api/settings），
+ *    保存体是 startView(草稿字段, 主号, 供应商名, Key?)：第一条记录直接落进
  *    路由文档，Key 留空由服务端继承当前生效的 Key。
- *  - 链上已有记录：每条记录一张卡（家 + 它的号），网格一行两个；模型字段
- *    的保存由路由 API 接管，不再向 /api/settings 发模型字段。
+ *  - 链上已有 Key：每家供应商一张卡（家 + 它的 Key），网格一行两个；标题行
+ *    的「添加供应商」打开对话框（appendConnection，新供应商排在链尾），深链
+ *    ?add=supplier 自动打开一次。模型字段的保存由路由 API 接管，不再向
+ *    /api/settings 发模型字段。
  * 所有保存路径都先过连接校验门（useCheckGate）：探测可用才放行。
- * 当前用哪个号、冷却到几点，是运行态：项目页头的切换面板里看与改。
+ * 当前用哪把 Key、冷却到几点，是运行态：项目页头的切换面板里看与改。
  */
 export function RouteChainCard({ route, settings }: {
   route: AsyncState<LlmRouteView>
@@ -90,6 +94,7 @@ export function RouteChainCard({ route, settings }: {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
   // 出现过的 id 全部记下：删除后不复用（写体 id 唯一且保存后不变）。
   const seenKeys = useRef(new Set<string>())
   const seenConnections = useRef(new Set<string>())
@@ -98,6 +103,15 @@ export function RouteChainCard({ route, settings }: {
     for (const k of route.data.keys) seenKeys.current.add(k.id)
     for (const c of route.data.connections) seenConnections.current.add(c.id)
   }, [route.data])
+  // 深链 ?add=supplier（页头面板的「添加供应商」跳过来）：打开一次对话框，
+  // 随即用 replaceState 把参数摘掉——刷新不再弹出。
+  useEffect(() => {
+    if (!wantsAddSupplier(window.location.search)) return
+    setAddOpen(true)
+    const url = new URL(window.location.href)
+    url.searchParams.delete('add')
+    window.history.replaceState(window.history.state, '', url)
+  }, [])
 
   async function run(body: LlmRouteWrite, what: string) {
     if (busy) return
@@ -130,13 +144,13 @@ export function RouteChainCard({ route, settings }: {
       fields.label,
       fields.apiKey || undefined,
     )
-    void run(body, '保存模型记录')
+    void run(body, '保存供应商')
   }
 
   const view = route.data
   if (route.error) {
     return (
-      <Panel title="模型记录">
+      <Panel title="LLM 供应商">
         <Callout tone="destructive">读取失败：{route.error}</Callout>
         <Button size="xs" variant="outline" className="mt-2" onClick={route.reload}>重试</Button>
       </Panel>
@@ -144,7 +158,7 @@ export function RouteChainCard({ route, settings }: {
   }
   if (!view) {
     return (
-      <Panel title="模型记录">
+      <Panel title="LLM 供应商">
         <p className="text-body text-ink-3" aria-busy="true">读取中…</p>
       </Panel>
     )
@@ -160,10 +174,10 @@ export function RouteChainCard({ route, settings }: {
     </div>
   )
 
-  // 起始态：还没有任何记录。
+  // 起始态：还没有任何供应商。
   if (view.keys.length === 0) {
     return (
-      <Panel title="模型记录" bodyClassName="space-y-3">
+      <Panel title="LLM 供应商" bodyClassName="space-y-3">
         {callouts}
         {settings.error ? (
           <Callout tone="destructive">读取失败：{settings.error}</Callout>
@@ -185,7 +199,7 @@ export function RouteChainCard({ route, settings }: {
           />
         )}
         <p className="text-caption text-ink-3">
-          还没有模型记录：表单预填了当前生效连接。填好地址与模型后先校验连接，校验通过才能保存；Key 留空则继承当前生效的 Key。
+          还没有供应商：表单预填了当前生效连接。填好地址与模型后先校验连接，校验通过才能保存；Key 留空则继承当前生效的 Key。
         </p>
       </Panel>
     )
@@ -195,7 +209,7 @@ export function RouteChainCard({ route, settings }: {
   const currentConnectionID = view.keys.find((k) => k.id === view.current.key_id)?.connection_id
   return (
     <Panel
-      title="模型记录"
+      title="LLM 供应商"
       extra={
         <div className="flex items-center gap-2">
           {view.run.dormant && <Badge size="sm" variant="warning">路由休眠</Badge>}
@@ -203,6 +217,7 @@ export function RouteChainCard({ route, settings }: {
           <Badge size="sm" variant={view.current.configured ? 'success' : 'muted'}>
             {view.current.configured ? '已配置' : '未配置'}
           </Badge>
+          <Button size="sm" onClick={() => setAddOpen(true)}>添加供应商</Button>
         </div>
       }
       bodyClassName="p-0"
@@ -222,25 +237,38 @@ export function RouteChainCard({ route, settings }: {
             group={group}
             current={group.connection.id === currentConnectionID}
             busy={busy}
-            onEdit={(fields) => void run(updateConnectionBody(view, group.connection.id, fields), '编辑记录')}
-            onDelete={() => void run(removeConnection(view, group.connection.id), '删除记录')}
-            onEditKey={(keyID, patch) => void run(updateKeyBody(view, keyID, patch), '编辑号')}
-            onDeleteKey={(keyID) => void run(removeKey(view, keyID), '删除号')}
+            onEdit={(fields) => void run(updateConnectionBody(view, group.connection.id, fields), '编辑供应商')}
+            onDelete={() => void run(removeConnection(view, group.connection.id), '删除供应商')}
+            onEditKey={(keyID, patch) => void run(updateKeyBody(view, keyID, patch), '编辑 Key')}
+            onDeleteKey={(keyID) => void run(removeKey(view, keyID), '删除 Key')}
             onAddKey={(label, apiKey) =>
-              void run(appendKey(view, { connectionId: group.connection.id, label, apiKey }, seenKeys.current), '添加号')}
+              void run(appendKey(view, { connectionId: group.connection.id, label, apiKey }, seenKeys.current), '添加 Key')}
           />
         ))}
       </div>
       <div className="border-t border-hairline px-3 py-2.5">
         <p className="text-caption text-ink-3">
-          共 {groups.length} 条模型记录，{view.keys.length} 个号，{usableCount(view)} 个可用。
+          {groups.length} 家供应商 · {view.keys.length} 个 Key · {usableCount(view)} 个可用
         </p>
       </div>
+      {addOpen && (
+        <SupplierDialog
+          view={view}
+          avoid={new Set([...seenKeys.current, ...seenConnections.current])}
+          busy={busy}
+          reload={route.reload}
+          onSaved={() => {
+            setAddOpen(false)
+            setNotice('供应商已保存。')
+          }}
+          onCancel={() => setAddOpen(false)}
+        />
+      )}
     </Panel>
   )
 }
 
-/** 一条模型记录卡：名称 + 字段清单 + 号列表 + 添加号。编辑/删除只动这条记录。 */
+/** 一家供应商的卡：名称 + 字段清单 + Key 列表 + 再添一把 Key。编辑/删除只动这家。 */
 function RecordCard({ group, current, busy, onEdit, onDelete, onEditKey, onDeleteKey, onAddKey }: {
   group: RouteGroup
   /** 这条记录正带着当前生效的号。 */
@@ -273,8 +301,8 @@ function RecordCard({ group, current, busy, onEdit, onDelete, onEditKey, onDelet
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label={`编辑记录 ${c.label}`}
-            title="改这条记录的地址、模型等字段"
+            aria-label={`编辑供应商 ${c.label}`}
+            title="改这家供应商的地址、模型等字段"
             disabled={busy}
             onClick={() => setEditing((v) => !v)}
           >
@@ -283,13 +311,13 @@ function RecordCard({ group, current, busy, onEdit, onDelete, onEditKey, onDelet
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label={`删除记录 ${c.label}`}
+            aria-label={`删除供应商 ${c.label}`}
             className="text-destructive"
             disabled={busy}
             onClick={() => {
               void confirm({
-                title: `删除记录 ${c.label}？`,
-                description: '该记录及其全部号离开路由。路由至少要有一个号，删除最后一条记录会被拒绝。',
+                title: `删除供应商 ${c.label}？`,
+                description: '该供应商及其全部 Key 离开路由。路由至少要有一把 Key，删除最后一家供应商会被拒绝。',
                 destructive: true,
               }).then((ok) => {
                 if (ok) onDelete()
@@ -356,7 +384,7 @@ function RecordCard({ group, current, busy, onEdit, onDelete, onEditKey, onDelet
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={`编辑号 ${row.key.label}`}
+                  aria-label={`编辑 Key ${row.key.label}`}
                   disabled={busy}
                   onClick={() => setEditingKey((id) => (id === row.key.id ? null : row.key.id))}
                 >
@@ -370,8 +398,8 @@ function RecordCard({ group, current, busy, onEdit, onDelete, onEditKey, onDelet
                   disabled={busy}
                   onClick={() => {
                     void confirm({
-                      title: `删除号 ${row.key.label}？`,
-                      description: '该号离开链，其余号按当前顺序继续。',
+                      title: `删除 Key ${row.key.label}？`,
+                      description: '该 Key 离开链，其余 Key 按当前顺序继续。',
                       destructive: true,
                     }).then((ok) => {
                       if (ok) onDeleteKey(row.key.id)
@@ -401,7 +429,7 @@ function RecordCard({ group, current, busy, onEdit, onDelete, onEditKey, onDelet
   )
 }
 
-/** 模型记录表单：新建（起始态第一条记录）与编辑（已有记录的连接字段）共用。
+/** 供应商表单：新建（起始态第一家）与编辑（已有供应商的连接字段）共用。
  *  保存前先过连接校验门：探测不可用不放行；字段一变，已通过的校验失效。 */
 type RecordFormProps =
   | { mode: 'create'; initial: RecordFormInitial; busy: boolean; onSave: (fields: RecordFields) => void }
@@ -436,7 +464,7 @@ function RecordForm(props: RecordFormProps) {
     const baseURL = draft.baseURL.trim()
     const model = draft.model.trim()
     if (!label || !baseURL || !model) {
-      setProblem('记录名称、接口地址与模型名称必填。')
+      setProblem('供应商名称、接口地址与模型名称必填。')
       return
     }
     const fields: RecordFields = {
@@ -467,8 +495,8 @@ function RecordForm(props: RecordFormProps) {
     >
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="space-y-1">
-          <span className={fieldLabel}>记录名称</span>
-          <Input className="h-8" aria-label="记录名称" value={draft.label} onChange={(e) => set('label', e.target.value)} placeholder="如 A 家" />
+          <span className={fieldLabel}>供应商名称</span>
+          <Input className="h-8" aria-label="供应商名称" value={draft.label} onChange={(e) => set('label', e.target.value)} placeholder="如 A 家" />
         </label>
         <label className="space-y-1">
           <span className={fieldLabel}>模型名称</span>
@@ -532,7 +560,7 @@ function RecordForm(props: RecordFormProps) {
   )
 }
 
-/** 行内编辑一个号：备注；Key 留空 = 保留已存值。换 Key 要先过校验门。 */
+/** 行内编辑一把 Key：备注；密钥留空 = 保留已存值。换 Key 要先过校验门。 */
 function KeyEditForm({ row, busy, onCancel, onSave }: {
   row: RouteKeyRow
   busy: boolean
@@ -588,8 +616,8 @@ function KeyEditForm({ row, busy, onCancel, onSave }: {
   )
 }
 
-/** 给一条记录添加号：新号必须带 Key，且先过校验门（按这条记录的已存字段
- *  补全探测）。 */
+/** 给一家供应商再添一把 Key（只作用于本卡这家）：新 Key 必须带密钥，且先过
+ *  校验门（按这家供应商的已存字段补全探测）。 */
 function AddKeyForm({ connection, busy, onAdd }: {
   connection: LlmRouteConnection
   busy: boolean
@@ -611,7 +639,7 @@ function AddKeyForm({ connection, busy, onAdd }: {
   if (!open) {
     return (
       <Button size="sm" variant="outline" className="self-start" disabled={busy} onClick={() => setOpen(true)}>
-        <Plus className="h-4 w-4" aria-hidden="true" /> 添加号
+        <Plus className="h-4 w-4" aria-hidden="true" /> 再添一把 Key
       </Button>
     )
   }
@@ -620,8 +648,8 @@ function AddKeyForm({ connection, busy, onAdd }: {
     <div className="zrcin-inset space-y-2 rounded-lg p-3">
       <Input
         className="h-8"
-        aria-label="新号备注"
-        placeholder="号备注，如 A2"
+        aria-label="Key 备注"
+        placeholder="Key 备注，如 A2"
         value={label}
         onChange={(e) => { setLabel(e.target.value); gate.clear() }}
       />
@@ -629,7 +657,7 @@ function AddKeyForm({ connection, busy, onAdd }: {
         className="h-8"
         type="password"
         autoComplete="off"
-        aria-label="新号 API Key"
+        aria-label="新 Key 的 API Key"
         placeholder="API Key（必填）"
         value={apiKey}
         onChange={(e) => { setApiKey(e.target.value); gate.clear() }}
@@ -662,4 +690,199 @@ function optionalInt(raw: string): number | undefined | 'invalid' {
   if (!t) return undefined
   if (!/^\d+$/.test(t)) return 'invalid'
   return Number(t)
+}
+
+/** 「添加供应商」对话框的字段：供应商一组 + 它的第一把 Key。新供应商没有
+ *  可继承的 Key，第一把必填。 */
+export interface SupplierFields extends RecordFields {
+  keyLabel: string
+}
+
+interface SupplierDraft {
+  label: string
+  baseURL: string
+  model: string
+  provider: string
+  contextWindow: string
+  maxTokens: string
+  keyLabel: string
+  apiKey: string
+}
+
+const emptySupplierDraft: SupplierDraft = {
+  label: '', baseURL: '', model: '', provider: '', contextWindow: '', maxTokens: '', keyLabel: '主号', apiKey: '',
+}
+
+export interface SupplierFormProps {
+  view: LlmRouteView
+  /** 历史上出现过的 id（连接与 Key）：写体不复用已删除的 id。 */
+  avoid: ReadonlySet<string>
+  busy: boolean
+  reload: () => void
+  onSaved: () => void
+  onCancel: () => void
+  initial?: Partial<SupplierDraft>
+}
+
+/** 对话框表单体：独立导出，测试直接喂渲染，不经 Portal。保存路径：本地校验
+ *  → 连接校验门（地址/模型/协议/Key 一起探测）→ appendConnection 写整份文档
+ *  → PUT → 重新 GET。失败停在对话框内联反馈；成功交给 onSaved（父组件关对
+ *  话框，以服务端返回为准回写）。 */
+export function SupplierForm({ view, avoid, busy, reload, onSaved, onCancel, initial }: SupplierFormProps) {
+  const [draft, setDraft] = useState<SupplierDraft>({ ...emptySupplierDraft, ...initial })
+  const [problem, setProblem] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const gate = useCheckGate()
+  const set = (key: keyof SupplierDraft, value: string) => {
+    setDraft((c) => ({ ...c, [key]: value }))
+    setProblem('')
+    setSaveError('')
+    gate.clear()
+  }
+  async function save() {
+    if (busy || saving || gate.checking) return
+    const context = optionalInt(draft.contextWindow)
+    const tokens = optionalInt(draft.maxTokens)
+    if (context === 'invalid' || tokens === 'invalid') {
+      setProblem('上下文窗口与输出上限必须是非负整数。')
+      return
+    }
+    const label = draft.label.trim()
+    const baseURL = draft.baseURL.trim()
+    const model = draft.model.trim()
+    const provider = draft.provider.trim()
+    const keyLabel = draft.keyLabel.trim() || '主号'
+    const apiKey = draft.apiKey.trim()
+    if (!label || !baseURL || !model) {
+      setProblem('供应商名称、接口地址与模型名称必填。')
+      return
+    }
+    if (!apiKey) {
+      setProblem('新供应商没有可继承的 Key：第一把 Key 必填。')
+      return
+    }
+    const ok = await gate.check(candidateBody({ baseURL, model, ...(provider ? { provider } : {}), apiKey }))
+    if (!ok) return
+    setSaving(true)
+    setSaveError('')
+    try {
+      await api.saveLlmRoute(appendConnection(view, {
+        label,
+        baseURL,
+        provider,
+        model,
+        ...(context !== undefined ? { contextWindow: context } : {}),
+        ...(tokens !== undefined ? { maxTokens: tokens } : {}),
+        keyLabel,
+        apiKey,
+      }, avoid))
+      await reload()
+      onSaved()
+    } catch (e) {
+      setSaveError(`保存供应商失败：${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setSaving(false)
+    }
+  }
+  const locked = busy || saving || gate.checking
+  const fieldLabel = 'block text-ui font-medium text-ink-2'
+  return (
+    <div className="space-y-3" data-testid="supplier-form">
+      <fieldset className="min-w-0 space-y-2">
+        <legend className="text-h4 text-ink">供应商</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1">
+            <span className={fieldLabel}>供应商名称</span>
+            <Input className="h-8" aria-label="供应商名称" value={draft.label} onChange={(e) => set('label', e.target.value)} placeholder="如 B 家" />
+          </label>
+          <label className="space-y-1">
+            <span className={fieldLabel}>模型名称</span>
+            <Input className="h-8" aria-label="模型名称" autoComplete="off" spellCheck={false} autoCapitalize="none" value={draft.model} onChange={(e) => set('model', e.target.value)} placeholder="网关暴露的模型" />
+          </label>
+          <label className="space-y-1">
+            <span className={fieldLabel}>接口地址</span>
+            <Input className="h-8" aria-label="接口地址" inputMode="url" autoComplete="url" spellCheck={false} autoCapitalize="none" value={draft.baseURL} onChange={(e) => set('baseURL', e.target.value)} placeholder="http://127.0.0.1:4000/v1" />
+          </label>
+          <label className="space-y-1">
+            <span className={fieldLabel}>协议（可空）</span>
+            <Select value={draft.provider || '__none__'} onValueChange={(v) => set('provider', v === '__none__' ? '' : v)}>
+              <SelectTrigger className="h-8" aria-label="协议">
+                <span>{draft.provider || '由引擎推断'}</span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">由引擎推断</SelectItem>
+                <SelectItem value="openai">openai</SelectItem>
+                <SelectItem value="anthropic">anthropic</SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+          <label className="space-y-1">
+            <span className={fieldLabel}>上下文窗口（可选）</span>
+            <Input className="h-8" inputMode="numeric" aria-label="上下文窗口" value={draft.contextWindow} onChange={(e) => set('contextWindow', e.target.value)} />
+          </label>
+          <label className="space-y-1">
+            <span className={fieldLabel}>输出上限（可选）</span>
+            <Input className="h-8" inputMode="numeric" aria-label="输出上限" value={draft.maxTokens} onChange={(e) => set('maxTokens', e.target.value)} />
+          </label>
+        </div>
+      </fieldset>
+      <fieldset className="min-w-0 space-y-2">
+        <legend className="text-h4 text-ink">第一把 Key</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1">
+            <span className={fieldLabel}>Key 备注</span>
+            <Input className="h-8" aria-label="第一把 Key 备注" value={draft.keyLabel} onChange={(e) => set('keyLabel', e.target.value)} placeholder="主号" />
+          </label>
+          <label className="space-y-1">
+            <span className={fieldLabel}>API Key（必填）</span>
+            <Input
+              className="h-8"
+              type="password"
+              autoComplete="off"
+              aria-label="第一把 Key 的 API Key"
+              value={draft.apiKey}
+              onChange={(e) => set('apiKey', e.target.value)}
+            />
+          </label>
+        </div>
+      </fieldset>
+      {problem && <Callout tone="destructive">{problem}</Callout>}
+      <div aria-live="polite" className="space-y-2">
+        {gate.checking && <Callout tone="info">连接校验中…</Callout>}
+        {gate.error && <Callout tone="destructive">{gate.error}</Callout>}
+        {gate.passed && !gate.error && <Callout tone="success">连接校验通过，可以保存。</Callout>}
+        {saveError && <Callout tone="destructive">{saveError}</Callout>}
+      </div>
+      <div className="flex gap-1.5">
+        <Button size="sm" variant="outline" className="flex-1" onClick={onCancel} disabled={locked}>取消</Button>
+        <Button
+          size="sm"
+          className="flex-1"
+          disabled={locked || !draft.apiKey.trim()}
+          aria-busy={gate.checking || saving}
+          onClick={() => void save()}
+        >
+          {gate.checking ? '校验中…' : saving ? '保存中…' : '校验并保存'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** 「添加供应商」对话框：Esc/遮罩可关（卡片级请求进行中除外）。 */
+export function SupplierDialog({ busy, onCancel, ...form }: Omit<SupplierFormProps, 'initial'>) {
+  return (
+    <Dialog open onOpenChange={(next) => { if (!next && !busy) onCancel() }}>
+      <DialogContent className="max-h-[90dvh] max-w-[calc(100%-2rem)] overflow-y-auto overscroll-contain sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>添加供应商</DialogTitle>
+          <DialogDescription>
+            一家供应商加它的第一把 Key：先校验连接，通过才保存；新供应商排在链尾。
+          </DialogDescription>
+        </DialogHeader>
+        <SupplierForm {...form} busy={busy} onCancel={onCancel} />
+      </DialogContent>
+    </Dialog>
+  )
 }

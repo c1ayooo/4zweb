@@ -16,6 +16,7 @@ let server: Awaited<ReturnType<typeof createTestServer>>
 let RouteList: React.ComponentType<any>
 let LlmRouteSwitcher: React.ComponentType<any>
 let RouteChainCard: React.ComponentType<any>
+let SupplierForm: React.ComponentType<any>
 let ConfirmProvider: React.ComponentType<any>
 let lib: typeof import('../src/lib/llm-route.ts')
 
@@ -25,7 +26,9 @@ before(async () => {
   const switcher = await server.ssrLoadModule('/src/components/LlmRouteSwitcher.tsx')
   RouteList = switcher.RouteList
   LlmRouteSwitcher = switcher.LlmRouteSwitcher
-  RouteChainCard = (await server.ssrLoadModule('/src/components/RouteChainCard.tsx')).RouteChainCard
+  const card = await server.ssrLoadModule('/src/components/RouteChainCard.tsx')
+  RouteChainCard = card.RouteChainCard
+  SupplierForm = card.SupplierForm
   ConfirmProvider = (await server.ssrLoadModule('@cyber/ui')).ConfirmProvider
 })
 
@@ -168,7 +171,7 @@ test('页头入口的出现条件：有链就显示，不看可用号数量', ()
   assert.equal(lib.hasChain(undefined), false)
   assert.equal(lib.hasChain(null), false)
   assert.equal(lib.hasChain({ keys: [] }), false)
-  // 只有一把 Key：显示（面板里能停用、能添加号）。
+  // 只有一把 Key：显示（面板里能停用、能添加 Key）。
   assert.equal(lib.hasChain(view({ keys: view().keys.slice(0, 1) })), true)
   // 唯一一把被停用：链还在，照样显示。
   assert.equal(lib.hasChain(view({ keys: [{ id: 'a1', connection_id: 'conn-a', label: 'A1', hint: '', disabled: true }] })), true)
@@ -381,9 +384,9 @@ test('设置卡链态渲染：只读当前生效行、一条记录一张卡、�
   assert.match(html, /····2222/)
   assert.match(html, /aria-current="true"/)
   // 行尾操作与底部计数。
-  assert.match(html, /编辑号 A1 主号/)
+  assert.match(html, /编辑 Key A1 主号/)
   assert.match(html, /删除 A1 主号/)
-  assert.match(html, /共 2 条模型记录，3 个号，3 个可用。/)
+  assert.match(html, /2 家供应商 · 3 个 Key · 3 个可用/)
   assert.ok(!html.includes('sk-'))
 })
 
@@ -402,5 +405,65 @@ test('设置卡起始态渲染：新建表单预填当前生效连接，校验�
   assert.match(html, /校验并保存/)
   // 没有任何已保存痕迹。
   assert.ok(!html.includes('当前生效：'))
-  assert.match(html, /还没有模型记录/)
+  assert.match(html, /还没有供应商/)
+})
+
+// ---- 「添加供应商」入口、对话框与深链 ----
+
+test('新建供应商的写体：追加链尾，第一个 Key 带 api_key，其余 Key 不带', () => {
+  const body = lib.appendConnection(view(), {
+    label: 'C 家', baseURL: 'https://c.example.com/v1', provider: 'anthropic', model: 'model-c',
+    keyLabel: 'C1', apiKey: 'sk-c1',
+  })
+  assert.deepEqual(body.connections.map((c) => c.id), ['conn-a', 'conn-b', 'conn-3'])
+  assert.deepEqual(body.keys.map((k) => k.id), ['a1', 'a2', 'b1', 'k4'])
+  const fresh = body.keys[3]
+  assert.equal(fresh.connection_id, 'conn-3')
+  assert.equal(fresh.label, 'C1')
+  assert.equal(fresh.api_key, 'sk-c1')
+  for (const k of body.keys.slice(0, 3)) assert.equal('api_key' in k, false)
+  // 手动指定原样带过（换供应商不动当前用哪把）。
+  assert.equal(lib.appendConnection(view({ pinned: 'b1' }), {
+    label: 'C 家', baseURL: 'https://c.example.com/v1', provider: '', model: 'model-c',
+    keyLabel: 'C1', apiKey: 'sk-c1',
+  }).pinned, 'b1')
+})
+
+test('添加供应商：第一把 Key 必填，留空时不允许提交', () => {
+  const props = {
+    view: view(), avoid: new Set<string>(), busy: false,
+    reload: () => {}, onSaved: () => {}, onCancel: () => {},
+  }
+  const blank = renderToStaticMarkup(React.createElement(SupplierForm, props))
+  assert.match(blank, /第一把 Key/)
+  assert.match(blank, /校验并保存/)
+  // Key 留空：保存按钮禁用，表单不允许提交（disabled="" 属性，不是类名里的
+  // disabled: 变体）。
+  assert.match(blank, /disabled=""/)
+  const filled = renderToStaticMarkup(
+    React.createElement(SupplierForm, { ...props, initial: { apiKey: 'sk-c1' } }),
+  )
+  assert.ok(!filled.includes('disabled=""')) // Key 就位：取消与保存都可点
+})
+
+test('链上已有 Key：设置卡出现「添加供应商」入口；起始态不出现', () => {
+  const chainHtml = renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null,
+      React.createElement(RouteChainCard, { route: state(view()), settings: state(settings()) })),
+  )
+  assert.match(chainHtml, /LLM 供应商/)
+  assert.match(chainHtml, /添加供应商/)
+  const emptyHtml = renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null,
+      React.createElement(RouteChainCard, { route: state(emptyView()), settings: state(settings()) })),
+  )
+  assert.ok(!emptyHtml.includes('添加供应商')) // 起始态保留预填表单，没有这个入口
+})
+
+test('深链 add=supplier：解析是纯函数，只认 supplier', () => {
+  assert.equal(lib.wantsAddSupplier('?view=settings&tab=model&add=supplier'), true)
+  assert.equal(lib.wantsAddSupplier('?add=supplier&tab=model'), true)
+  assert.equal(lib.wantsAddSupplier('?tab=model'), false)
+  assert.equal(lib.wantsAddSupplier('?add=key'), false)
+  assert.equal(lib.wantsAddSupplier(''), false)
 })

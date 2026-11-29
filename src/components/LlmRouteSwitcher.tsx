@@ -16,10 +16,10 @@ import type { LlmRouteView } from '@/lib/types.ts'
 /**
  * 项目页头的账号链快捷切换（4zdesign/21；后端 cmd/zrcin/llm_route.go）。
  * 只要有账号链就渲染（hasChain：至少一把 Key）——没有链的部署页头与从前
- * 逐字节一致；只有一把时，面板里能做的是停用与「添加号」。
+ * 逐字节一致；只有一把时，面板里能做的是停用与「添加 Key」。
  * 点行 = 手动指定（下一次模型调用生效）；行内箭头只调本连接内的顺序；
- * 停用/恢复与「添加号」也在这里完成；连接字段（地址/模型）与添加另一家
- * 供应商在设置页里做（底部入口）。
+ * 停用/恢复与「添加 Key」也在这里完成；连接字段（地址/模型）与添加另一家
+ * 供应商在设置页里做（底部两个入口，「添加供应商」走 ?add=supplier 深链）。
  * 动作即发请求、以响应回写，没有草稿态；失败用内联 Callout，无 toast。
  */
 export function LlmRouteSwitcher() {
@@ -80,12 +80,12 @@ export function LlmRouteSwitcher() {
           onToggle={(id, disabled) => void run(toggleKey(view, id, disabled), '停用')}
           onStrict={(on) => void run(strictBody(view, on), on ? '开启严格钉住' : '关闭严格钉住')}
         />
-        {/* 添加号是对操作员数据的管理，休眠或在线切换不可用时照样可做（服务端
+        {/* 添加 Key 是对操作员数据的管理，休眠或在线切换不可用时照样可做（服务端
             照常保存）；被挡住的只有切换类动作（见 readonly）。 */}
         <AddKeyInline
           view={view}
           busy={busy}
-          onAdd={(entry) => void run(appendKey(view, entry), '添加号').then(() => setAdding(false))}
+          onAdd={(entry) => void run(appendKey(view, entry), '添加 Key').then(() => setAdding(false))}
           adding={adding}
           onAdding={setAdding}
         />
@@ -95,9 +95,19 @@ export function LlmRouteSwitcher() {
             variant="ghost"
             className="w-full justify-start"
             onClick={() => {
+              window.location.assign('/g/?view=settings&tab=model&add=supplier')
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" /> 添加供应商
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="w-full justify-start"
+            onClick={() => {
               window.location.assign('/g/?view=settings&tab=model')
             }}
-            title="添加另一家供应商、改某一家的地址与模型"
+            title="改某一家的地址与模型"
           >
             <Settings2 className="h-4 w-4" aria-hidden="true" /> 管理账号
           </Button>
@@ -254,7 +264,7 @@ function KeyRowItem(props: {
   )
 }
 
-/** 面板内直接新建号：选家、起名、贴 Key，保存即入链。 */
+/** 面板内直接新建 Key：选家、起名、贴 Key，保存即入链。 */
 function AddKeyInline(props: {
   view: LlmRouteView
   busy: boolean
@@ -273,7 +283,7 @@ function AddKeyInline(props: {
     return (
       <div className="border-t border-hairline px-1.5 pt-1.5">
         <Button size="sm" variant="ghost" className="w-full justify-start" onClick={() => onAdding(true)}>
-          <Plus className="h-4 w-4" aria-hidden="true" /> 添加号
+          <Plus className="h-4 w-4" aria-hidden="true" /> 添加 Key
         </Button>
       </div>
     )
@@ -295,8 +305,8 @@ function AddKeyInline(props: {
       </Select>
       <Input
         className="h-8"
-        aria-label="号名称"
-        placeholder="号名称，如 A2"
+        aria-label="Key 备注"
+        placeholder="Key 备注，如 A2"
         value={label}
         onChange={(e) => setLabel(e.target.value)}
       />

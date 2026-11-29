@@ -342,3 +342,10 @@ export function triggerLabel(view: LlmRouteView): string {
   const spare = usableCount(view) - 1
   return spare > 0 ? `${label} +${spare}` : label
 }
+
+/** 深链：页头面板的「添加供应商」跳 /g/?view=settings&tab=model&add=supplier，
+ *  设置卡挂载时读它决定要不要自动打开对话框。只认 add=supplier；消费方打开
+ *  后用 replaceState 把参数摘掉，刷新不再弹出。 */
+export function wantsAddSupplier(search: string): boolean {
+  return new URLSearchParams(search).get('add') === 'supplier'
+}
