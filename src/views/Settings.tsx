@@ -96,7 +96,7 @@ export function SettingsPage() {
  return <Page title="设置" subtitle="管理模型网关、扩展工具和各项目的运行参数。">
   <div className="zrcin-settings @container mx-auto w-full max-w-[1680px] space-y-5">
    <SettingsTabs tab={tab} onTab={setTab} />
-   <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-8">
+   <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-5">
     <SettingsSection title="模型与扩展" description="模型网关连接，以及 scan 节点的 MCP 服务器与搜索扩展。">
      <div className="grid items-start gap-4 @3xl:grid-cols-2">
       <ModelConnection settings={settings} />
@@ -105,13 +105,15 @@ export function SettingsPage() {
     </SettingsSection>
     <SettingsSection title="复核与护栏" description="新项目的复核默认值、复核与报告的并发上限，以及护栏判定策略。">
      <div className="grid items-start gap-4 @3xl:grid-cols-2">
-      <ReviewDefaultPanel runtime={runtime} />
-      <RuntimeConcurrencyPanel runtime={runtime} />
+      {/* The guardrail policy decides interception behavior — it leads the
+          group and takes the full first row; the two toggles follow. */}
       {settings.data?.guardrail && (
        <div className="@3xl:col-span-2">
         <GuardrailPolicyCard guardrail={settings.data.guardrail} jev={settings.data.jev} settings={settings} />
        </div>
       )}
+      <ReviewDefaultPanel runtime={runtime} />
+      <RuntimeConcurrencyPanel runtime={runtime} />
      </div>
     </SettingsSection>
     <SettingsSection title="流量捕获" description="scan 节点的捕获模式、HTTPS 解密与正文保留上限。">
@@ -121,10 +123,10 @@ export function SettingsPage() {
      </div>
     </SettingsSection>
    </div>
-   <div role="tabpanel" id="settings-panel-account" aria-labelledby="settings-tab-account" hidden={tab !== 'account'} className="space-y-8">
+   <div role="tabpanel" id="settings-panel-account" aria-labelledby="settings-tab-account" hidden={tab !== 'account'} className="space-y-5">
     <AccountPanel />
    </div>
-   <div role="tabpanel" id="settings-panel-projects" aria-labelledby="settings-tab-projects" hidden={tab !== 'projects'} className="space-y-8">
+   <div role="tabpanel" id="settings-panel-projects" aria-labelledby="settings-tab-projects" hidden={tab !== 'projects'} className="space-y-5">
     {index.error && <Callout tone="destructive">{index.error}</Callout>}
     {index.loading && !index.data && <Skeleton className="h-36 w-full rounded-xl" />}
     {index.data && index.data.projects.length === 0 && <EmptyState title="暂无项目" description="创建项目后，可在这里调整它的运行参数。" />}
@@ -147,7 +149,7 @@ export function SettingsPage() {
 /**
  * A titled settings group: the one heading + one-line description that names
  * what the cards inside decide, then the cards. Every tabpanel uses the same
- * rhythm — `space-y-8` between groups, `space-y-3` inside one, `gap-4` grids —
+ * rhythm — `space-y-5` between groups, `space-y-3` inside one, `gap-4` grids —
  * so a new group is a copy of this shape, not a new layout.
  */
 function SettingsSection({ title, description, children }: {
@@ -202,7 +204,7 @@ function SettingsTabs({ tab, onTab }: { tab: SettingsTab; onTab: (tab: SettingsT
     variant="ghost"
     className="min-w-0 gap-2 px-3.5"
     onClick={() => onTab(item.id)}
-   ><Icon className="size-4 shrink-0" aria-hidden="true" />{item.label}</Button>
+   ><Icon className="size-4 shrink-0" aria-hidden="true" /><span className="@max-[22rem]:hidden">{item.label}</span></Button>
   ))}
  </div>
 }
@@ -417,7 +419,8 @@ function ModelConnection({settings}:{settings:AsyncState<SettingsView>}) {
     {busy === 'check' && <Spinner size="sm" />}
     {busy === 'check' ? '检测中…' : '检测连接'}
    </Button>
-   {dirty && <span className="text-caption text-ink-3">有未保存的修改</span>}
+   {/* Tooltip alone cannot explain a disabled button (UI DESIGN §8.4). */}
+   {dirty && <span className="text-caption text-ink-3">有未保存的修改，保存后可检测</span>}
   </div>
  </Panel>
 }
@@ -658,7 +661,7 @@ export function TrafficRetentionPanel({ settings }: { settings: AsyncState<Setti
  }
  const storedBytes = data?.traffic_body_retention_bytes
  return <Panel
-  title="流量捕获"
+  title="捕获保留上限"
   extra={<Badge variant="outline" size="sm">scan 节点 · 所有项目共享</Badge>}
   bodyClassName="@container space-y-3"
   data-testid="traffic-retention"
@@ -706,8 +709,6 @@ export function TrafficRetentionPanel({ settings }: { settings: AsyncState<Setti
    <div className="flex flex-wrap items-center gap-2 @md:pt-[26px]">
     <Button
      type="button"
-     size="sm"
-     variant="secondary"
      onClick={() => void save()}
      disabled={busy || !data || !dirty}
      aria-busy={busy}
@@ -981,7 +982,7 @@ function RuntimeConcurrencyPanel({ runtime }: { runtime: AsyncState<RuntimeSetti
      />
     </SettingsField>
     <div className="flex flex-wrap items-center gap-2 @md:pt-[26px]">
-     <Button type="button" size="sm" variant="secondary" onClick={() => void save()} disabled={busy || !runtime.data || !dirty} aria-busy={busy}>
+     <Button type="button" onClick={() => void save()} disabled={busy || !runtime.data || !dirty} aria-busy={busy}>
       {busy && <Spinner size="sm" className="h-3.5 w-3.5" />}
       {busy ? '保存中…' : '保存并发'}
      </Button>

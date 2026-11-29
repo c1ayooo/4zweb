@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { KeyRound, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Callout, Field, Input, useConfirm } from '@cyber/ui'
+import { Badge, Button, Callout, Field, Input, Switch, useConfirm } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import { settingsApplyNotice } from '@/lib/settings'
@@ -164,14 +164,8 @@ function CaptureEditor({ capture, settings }: {
         </div>
         <p className="text-[11px] leading-4 text-ink-3">{CAPTURE_MODES.find(m => m.id === draft.mode)?.hint}</p>
 
-        <label className="flex items-center gap-2 text-[12px] text-ink-2">
-          <input
-            type="checkbox"
-            className="h-3.5 w-3.5 accent-[var(--primary)]"
-            checked={draft.decrypt}
-            aria-label="解密 HTTPS（decrypt_https）"
-            onChange={e => setDraft(d => ({ ...d, decrypt: e.target.checked }))}
-          />
+        <label className="flex items-center gap-3 text-[12px] text-ink-2">
+          <Switch checked={draft.decrypt} aria-label="解密 HTTPS（decrypt_https）" onCheckedChange={(next) => setDraft(d => ({ ...d, decrypt: next }))} />
           解密 HTTPS（decrypt_https）——仅 record 模式生效
         </label>
 
