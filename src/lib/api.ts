@@ -44,6 +44,7 @@ import type {
   GuardrailResolveResult,
   ImportResult,
   ImportPreview,
+  RuleUploadReport,
   GlobalFence,
   FenceHitsResponse,
   IOAObservations,
@@ -1036,6 +1037,17 @@ export const api = {
       body: JSON.stringify({ path, revision }),
     }),
   importRules: (path: string) => post<ImportResult>('/api/rules/import', { path }),
+  // The body is the raw file; name, category and overwrite travel in the
+  // query. A conflict comes back as a per-file verdict the operator resolves,
+  // never a silent overwrite.
+  uploadRules: (file: File, opts?: { category?: string; overwrite?: boolean }) => {
+    const query = queryString({
+      name: file.name,
+      category: opts?.category,
+      overwrite: opts?.overwrite ? 'true' : undefined,
+    })
+    return upload<RuleUploadReport>(`/api/rules/upload${query}`, file)
+  },
   rulesStatus: () => get<RulesStatus>('/api/rules/status'),
   importTraffic: (path: string, fenceHosts: string[] = []) =>
     post<ImportResult>(`${pbase()}/api/traffic/import`, { path, fence_hosts: fenceHosts }),

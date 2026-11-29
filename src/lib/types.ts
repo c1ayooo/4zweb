@@ -1696,6 +1696,28 @@ export interface RuleContent {
   content: string
 }
 
+/** One uploaded file's verdict (POST /api/rules/upload). The server explains
+ *  every entry it did not import instead of silently dropping it; a conflict
+ *  names what it duplicates and waits for the operator's overwrite. */
+export interface RuleUploadFile {
+  source: string
+  target?: string
+  action: 'imported' | 'skipped' | 'conflict' | 'failed'
+  reason?: string
+  covers_builtin?: boolean
+  duplicate_of?: string
+}
+
+/** What one rules upload did, per file and in total. */
+export interface RuleUploadReport {
+  imported: number
+  skipped: number
+  conflicts: number
+  paths?: string[]
+  errors?: string[]
+  files: RuleUploadFile[]
+}
+
 /** The node's report of what it runs, as its state file was written. */
 export interface RulesNodeState {
   brick?: number

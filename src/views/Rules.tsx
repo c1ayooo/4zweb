@@ -537,6 +537,54 @@ export function Rules() {
             </Panel>
           ) : null}
 
+          <Panel title="上传规则" bodyClassName="space-y-3">
+            <Field label="文件" hint="单个 .yaml / .yml 最大 2 MiB；.zip / .tar.gz 最大 64 MiB，解压后 256 MiB">
+              <Input
+                type="file"
+                accept=".yaml,.yml,.zip,.tar.gz,.tgz"
+                onChange={(e) => { setUploadFile(e.target.files?.[0] ?? null); setUploadReport(null) }}
+                disabled={busy}
+                aria-label="规则文件"
+                className="text-[12px]"
+              />
+            </Field>
+            <Field label="指纹分类" hint="指纹文件落 fingers/ 下的一层目录；留空用压缩包内目录，默认 custom">
+              <Input
+                value={uploadCategory}
+                onChange={(e) => setUploadCategory(e.target.value)}
+                placeholder="custom"
+                className="font-mono text-[12px]"
+                disabled={busy}
+                aria-label="上传分类"
+              />
+            </Field>
+            {uploadReport && uploadReport.files.length > 0 && (
+              <ul role="list" data-testid="rule-upload-report" className="space-y-1.5" aria-label="上传结果">
+                {uploadReport.files.map((f, i) => (
+                  <li key={i} className="flex items-start gap-2 text-[12px] leading-5">
+                    <Badge size="sm" variant={UPLOAD_BADGE[f.action]} className="shrink-0">{UPLOAD_LABEL[f.action]}</Badge>
+                    <span className="min-w-0 zrcin-break">
+                      <span className="font-mono text-ink-2">{f.source}</span>
+                      {f.target && f.target !== f.source && <> → <span className="font-mono text-ink-3">{f.target}</span></>}
+                      {f.reason && <span className="text-ink-3">（{f.reason}）</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex justify-end gap-2">
+              {uploadReport && uploadReport.conflicts > 0 && uploadFile && (
+                <Button size="sm" data-testid="rule-upload-overwrite" onClick={() => runUpload(true)} disabled={busy} aria-busy={busy}>
+                  {busy ? '覆盖中…' : '覆盖冲突并重传'}
+                </Button>
+              )}
+              <Button size="sm" variant="outline" data-testid="rule-upload" onClick={() => runUpload(false)} disabled={busy || !uploadFile} aria-busy={busy}>
+                {busy ? <Spinner size="sm" className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
+                {busy ? '上传中…' : '上传'}
+              </Button>
+            </div>
+          </Panel>
+
           <Panel title="按路径导入" bodyClassName="space-y-3">
             <Field label="文件或目录" hint="相对 <data> 目录，或绝对路径；目录会递归导入">
               <Input
