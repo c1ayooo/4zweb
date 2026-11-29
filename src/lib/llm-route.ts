@@ -90,13 +90,14 @@ export function usableCount(view: LlmRouteView): number {
 }
 
 /** 写体基座：读面整体回传，secret 一律留空（保留已存值）。 */
-export function writeBody(view: LlmRouteView, patch: { pinned?: string }): LlmRouteWrite {
+export function writeBody(view: LlmRouteView, patch: { pinned?: string; strict_pin?: boolean }): LlmRouteWrite {
   return {
     connections: view.connections.map((c) => ({ ...c })),
     keys: view.keys.map((k) => ({
       id: k.id, connection_id: k.connection_id, label: k.label, disabled: k.disabled,
     })),
     pinned: patch.pinned ?? view.pinned ?? '',
+    strict_pin: patch.strict_pin ?? view.strict_pin ?? false,
   }
 }
 
@@ -104,9 +105,14 @@ export function pinBody(view: LlmRouteView, keyID: string): LlmRouteWrite {
   return writeBody(view, { pinned: keyID })
 }
 
-/** 恢复自动：清掉手动指定。 */
+/** 恢复自动：清掉手动指定（严格钉住随之失效）。 */
 export function autoBody(view: LlmRouteView): LlmRouteWrite {
-  return writeBody(view, { pinned: '' })
+  return writeBody(view, { pinned: '', strict_pin: false })
+}
+
+/** 开/关严格钉住：只在手动指定时有意义（服务端校验 pinned 非空）。 */
+export function strictBody(view: LlmRouteView, on: boolean): LlmRouteWrite {
+  return writeBody(view, { pinned: view.pinned ?? '', strict_pin: on })
 }
 
 /** 组内上移/下移：交换 keys 数组里的相邻两项（同连接连续性天然保持）。 */

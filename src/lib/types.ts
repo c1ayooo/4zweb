@@ -3054,6 +3054,8 @@ export interface LlmRouteView {
   connections: LlmRouteConnection[]
   keys: LlmRouteKey[]
   pinned?: string
+  /** 严格钉住：失败只冷却该号、不顺延（凭据类照旧暂停项目） */
+  strict_pin?: boolean
   run: LlmRouteRunState
   managed: boolean
   current: LlmRouteCurrent
@@ -3070,6 +3072,7 @@ export interface LlmRouteWrite {
     disabled?: boolean
   }>
   pinned?: string
+  strict_pin?: boolean
 }
 
 export interface LlmRouteSaveResult {

@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, KeyRound, Plus, Settings2, ShieldOff, RotateCcw } from 'lucide-react'
+import { ArrowDown, ArrowUp, KeyRound, Lock, Plus, Settings2, ShieldOff, RotateCcw } from 'lucide-react'
 import {
   Badge, Button, Callout, Input, Popover, PopoverContent, PopoverTrigger,
-  Select, SelectContent, SelectItem, SelectTrigger,
+  Select, SelectContent, SelectItem, SelectTrigger, Switch,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
 import { api } from '@/lib/api'
 import { usePoll } from '@/lib/hooks'
 import {
-  autoBody, pinBody, moveKey, routeGroups, toggleKey, appendKey, triggerLabel,
+  autoBody, pinBody, moveKey, routeGroups, strictBody, toggleKey, appendKey, triggerLabel,
   type RouteGroup, type RouteKeyRow,
 } from '@/lib/llm-route'
 import type { LlmRouteView } from '@/lib/types.ts'
@@ -76,6 +76,7 @@ export function LlmRouteSwitcher() {
           onAuto={() => void run(autoBody(view), '恢复自动')}
           onMove={(id, dir) => void run(moveKey(view, id, dir), '调序')}
           onToggle={(id, disabled) => void run(toggleKey(view, id, disabled), '停用')}
+          onStrict={(on) => void run(strictBody(view, on), on ? '开启严格钉住' : '关闭严格钉住')}
         />
         {!readonly && (
           <AddKeyInline
@@ -113,8 +114,9 @@ export function RouteList(props: {
   onAuto: () => void
   onMove: (id: string, dir: -1 | 1) => void
   onToggle: (id: string, disabled: boolean) => void
+  onStrict: (on: boolean) => void
 }) {
-  const { view, groups, readonly, onPin, onAuto, onMove, onToggle } = props
+  const { view, groups, readonly, onPin, onAuto, onMove, onToggle, onStrict } = props
   return (
     <div role="list" aria-label="LLM 账号链">
       {groups.map((group) => (
@@ -142,10 +144,26 @@ export function RouteList(props: {
         </div>
       ))}
       {view.pinned && (
-        <div className="border-t border-hairline px-1.5 pt-1.5">
+        <div className="space-y-1 border-t border-hairline px-1.5 pt-1.5">
           <Button size="sm" variant="ghost" className="w-full justify-start" onClick={onAuto} disabled={readonly}>
             <RotateCcw className="h-4 w-4" aria-hidden="true" /> 恢复自动
           </Button>
+          <label className="flex items-center justify-between gap-2 px-1 py-1 text-caption text-ink-2">
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" /> 严格钉住
+            </span>
+            <Switch
+              checked={Boolean(view.strict_pin)}
+              disabled={readonly}
+              onCheckedChange={onStrict}
+              aria-label="严格钉住：失败只冷却该号，不顺延到下一个"
+            />
+          </label>
+          {view.strict_pin && (
+            <p className="px-1 pb-1 text-[11px] leading-4 text-ink-3">
+              该号被拒或限流时只冷却它：凭据类照旧暂停项目，不会自动换号。
+            </p>
+          )}
         </div>
       )}
     </div>

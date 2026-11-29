@@ -99,9 +99,21 @@ test('添加号挂在所属连接的块尾并带上 secret', () => {
   assert.equal(fresh?.connection_id, 'conn-a')
 })
 
-test('恢复自动清 pinned', () => {
+test('恢复自动清 pinned，严格钉住随之失效', () => {
+  const v = view({ pinned: 'b1', strict_pin: true })
+  const body = lib.autoBody(v)
+  assert.equal(body.pinned, '')
+  assert.equal(body.strict_pin, false)
+})
+
+test('严格钉住写体：只在手动指定下开启，secret 留空', () => {
   const v = view({ pinned: 'b1' })
-  assert.equal(lib.autoBody(v).pinned, '')
+  const on = lib.strictBody(v, true)
+  assert.equal(on.strict_pin, true)
+  assert.equal(on.pinned, 'b1')
+  for (const k of on.keys) assert.equal(k.api_key, undefined)
+  // 关闭
+  assert.equal(lib.strictBody(on, false).strict_pin, false)
 })
 
 test('RouteList 渲染：分组、当前徽章、冷却徽章、aria-current', async () => {
@@ -111,7 +123,7 @@ test('RouteList 渲染：分组、当前徽章、冷却徽章、aria-current', a
       view: v,
       groups: lib.routeGroups(v),
       readonly: false,
-      onPin: () => {}, onAuto: () => {}, onMove: () => {}, onToggle: () => {},
+      onPin: () => {}, onAuto: () => {}, onMove: () => {}, onToggle: () => {}, onStrict: () => {},
     }),
   )
   assert.match(html, /A 家/)
@@ -121,6 +133,23 @@ test('RouteList 渲染：分组、当前徽章、冷却徽章、aria-current', a
   assert.match(html, /冷却/)
   assert.match(html, /····1111/)
   assert.ok(!html.includes('sk-'))
+})
+
+test('严格钉住开关只在手动指定时出现，开启时显示后果说明', async () => {
+  const render = (v: LlmRouteView) =>
+    renderToStaticMarkup(
+      React.createElement(RouteList, {
+        view: v,
+        groups: lib.routeGroups(v),
+        readonly: false,
+        onPin: () => {}, onAuto: () => {}, onMove: () => {}, onToggle: () => {}, onStrict: () => {},
+      }),
+    )
+  assert.ok(!render(view()).includes('严格钉住'))
+  const pinned = view({ pinned: 'b1', strict_pin: true })
+  const html = render(pinned)
+  assert.match(html, /严格钉住/)
+  assert.match(html, /不会自动换号/)
 })
 
 test('未托管时页头入口不渲染', () => {
