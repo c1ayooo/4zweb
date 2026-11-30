@@ -3,7 +3,7 @@ import { KeyRound, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
 import { Badge, Button, Callout, Field, Input } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
-import { settingsApplyNotice } from '@/lib/settings'
+import { guardrailModeStatus, guardrailModeTarget, settingsApplyNotice } from '@/lib/settings'
 import type { AsyncState } from '@/lib/hooks'
 import {
   guardrailAllowPrefixesExplainText,
@@ -18,7 +18,7 @@ import {
   guardrailScopeSummary,
   guardrailUsesLLM,
 } from '@/lib/settings'
-import type { SettingsGuardrailSummary, SettingsJEVSummary, SettingsView } from '@/lib/types'
+import type { GuardrailModeResult, SettingsGuardrailSummary, SettingsJEVSummary, SettingsView } from '@/lib/types'
 
 /**
  * Summary of the operator's `guardrail` policy, plus two editors: the judge
@@ -121,6 +121,8 @@ export function GuardrailPolicyCard({
         </div>
       </dl>
 
+      <ModeSwitcher guardrail={guardrail} />
+
       <DecisionEditor guardrail={guardrail} settings={settings} />
 
       <JEVEditor jev={jev} settings={settings} />
@@ -152,13 +154,56 @@ export function GuardrailPolicyCard({
   )
 }
 
-/** The one editable piece of the guardrail surface: the JEV judge's
- *  credentials. The stored key never comes back to the console, so an empty
- *  key field means "keep it" and removing it is an explicit action — a save
- *  that did not touch the credential can never wipe it. Base URL and model
- *  are not secrets: empty clears them back to the engine default. The policy
- *  reads the file at scan start, so a change is restart-gated like the other
- *  product sections. */
+/** The live switch (28 号工单 07): one button — 全部转人工 flips every node's
+ *  mode to safe online (runs, sessions and the pending queue survive; the
+ *  pending approvals are never released), clicking again switches back — and
+ *  one status line answering both the standing mode and the per-node outcome
+ *  of the last click. The engine sends no per-switch receipt, so a quiet
+ *  confirmation window is worded as "未报告拒绝", never as a confirmed
+ *  binding. Mode-only edits ride the online push; a decision save with any
+ *  other field change still needs a restart (the decision editor below). */
+function ModeSwitcher({ guardrail }: { guardrail: SettingsGuardrailSummary }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState<GuardrailModeResult | null>(null)
+  const mode = guardrail.mode?.trim() || 'auto'
+  const target = guardrailModeTarget(mode)
+  const lock = useRef(false)
+
+  async function switchMode() {
+    if (lock.current) return
+    lock.current = true; setBusy(true); setError('')
+    try {
+      setResult(await api.switchGuardrailMode(target))
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { lock.current = false; setBusy(false) }
+  }
+
+  const status = guardrailModeStatus(result, mode)
+  return (
+    <div className="space-y-2 border-t border-hairline pt-2.5" data-testid="guardrail-mode-switch">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant={target === 'safe' ? 'default' : 'outline'}
+          disabled={busy}
+          aria-label={target === 'safe' ? '全部转人工' : '切回自动'}
+          onClick={() => { void switchMode() }}
+        >
+          {busy ? '切换中…' : target === 'safe' ? '全部转人工' : '切回自动'}
+        </Button>
+        <span
+          className={`text-[12px] ${status.tone === 'success' ? 'text-success' : status.tone === 'warning' ? 'text-warning' : 'text-ink-2'}`}
+          role="status"
+        >
+          {status.text}
+        </span>
+      </div>
+      {error && <p className="text-[12px] text-destructive" role="alert">{error}</p>}
+    </div>
+  )
+}
+
 /** The decision editor: who judges (provider), what a verdict does (mode),
  *  the fail-open stance (on_error), the grey rollout (shadow), and the llm
  *  judge subsection — the path that needs no JEV at all: any OpenAI-compatible

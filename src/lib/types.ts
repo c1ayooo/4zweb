@@ -2359,9 +2359,32 @@ export interface SettingsGuardrailDecisionWrite {
   llm?: { base_url?: string; model?: string; api_key?: string; clear_api_key?: boolean }
 }
 
+/** 一键转人工的逐节点结果：applied=已生效（evidence 说明是正面证据还是
+ *  「窗口内未拒绝」）、rejected=未生效（detail 是宿主拒绝原文）、
+ *  unconfirmed=未确认（掉线或没有可读的宿主）。引擎不为模式切换回报回执，
+ *  所以 reject-window 一档必须照实说出它是「未报告拒绝」。 */
+export interface GuardrailModeOutcome {
+  agent: string
+  name?: string
+  state: 'applied' | 'rejected' | 'unconfirmed' | string
+  evidence: string
+  detail?: string
+}
+
+/** POST /api/guardrail/mode 的应答。applied=current 表示点的就是当前模式
+ *  （什么都没发生）；saved 表示已落盘但没有在跑的宿主可推；online 表示
+ *  已推送并带逐节点确认。 */
+export interface GuardrailModeResult {
+  mode: string
+  previous_mode?: string
+  applied: 'current' | 'saved' | 'online' | string
+  note?: string
+  error?: string
+  nodes?: GuardrailModeOutcome[]
+}
+
 /** Instance-level LLM configuration; the key itself is never returned. */
-export interface SettingsView {
-  base_url: string
+export interface SettingsView {  base_url: string
   api_key?: string
   route_managed?: boolean
   api_key_set: boolean
