@@ -14,12 +14,6 @@ let GuardrailPolicyCard: React.ComponentType<any>
 let api: any
 let renderer: ReactTestRenderer | undefined
 
-// Radix Select touches DOM globals in a mount effect; react-test-renderer has
-// no DOM. The stub only has to exist — nothing in these tests reads it.
-if (typeof (globalThis as any).HTMLFormElement === 'undefined') {
-  (globalThis as any).HTMLFormElement = class HTMLFormElement {}
-}
-
 function settingsView(over: Partial<SettingsView> = {}): SettingsView {
   return {
     base_url: 'http://gw/v1', model: 'm', provider: 'openai', api_key_set: true, configured: true,
@@ -85,7 +79,13 @@ test('the decision editor renders the stored decision and the llm judge opens on
     guardrail: { configured: false, provider: 'llm', mode: 'auto', llm: { configured: true, model: 'j', base_url: 'http://j/v1', api_key_set: true } },
   }))
   assert.ok(text.includes('裁判决策'), text)
-  assert.ok(text.includes('llm — OpenAI 兼容模型'), text)
+  // Radix 的收起态触发器在 react-test-renderer 里拿不到已选文案（item 文本
+  // 依赖真实 DOM 节点），改为读它为表单兼容渲染的隐藏原生 select 镜像。
+  const hiddenSelects = renderer!.root.findAll((n) => n.type === 'select')
+  assert.ok(
+    hiddenSelects.some((n) => n.props.defaultValue === 'llm'),
+    `the stored provider must render as the selected value: ${text}`,
+  )
   assert.ok(text.includes('不需要 JEV'), 'the llm path must say it needs no JEV')
   // llm selected → the judge subsection is open.
   assert.ok(text.includes('裁判 Base URL'), text)

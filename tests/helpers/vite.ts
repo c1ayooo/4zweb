@@ -1,5 +1,13 @@
 import { createServer, type InlineConfig, type Plugin, type ViteDevServer } from 'vite'
 
+// Radix Select registers a form-reset listener in a mount effect and names
+// `HTMLFormElement` directly; the suites render with react-test-renderer, which
+// has no DOM, so the name is undefined and the mount throws. The stub only has
+// to exist — nothing in these tests reads it.
+if (typeof (globalThis as any).HTMLFormElement === 'undefined') {
+  (globalThis as any).HTMLFormElement = class HTMLFormElement {}
+}
+
 // These suites load modules with `ssrLoadModule`, so Vite's browser dependency
 // pre-bundling has nothing to do. It is also the one build step that still shells
 // out to esbuild, and on locked-down Windows hosts every esbuild output write

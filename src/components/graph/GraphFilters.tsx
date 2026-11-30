@@ -9,7 +9,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { ListFilter, Search } from 'lucide-react'
-import { Button, Chip, Input } from '@cyber/ui'
+import { Button, Chip, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@cyber/ui'
 import { api } from '@/lib/api'
 import { useLoad } from '@/lib/hooks'
 import { GRAPH_TIME_RANGES } from '@/lib/graph-filter'
@@ -206,24 +206,27 @@ export function GraphFilters({
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <select
-            className="h-8 min-w-0 flex-1 rounded-md border border-hairline bg-surface-2/50 px-2 text-[12px] text-ink-2 outline-none transition-colors hover:border-ink-3/40 focus-visible:border-ring/60 focus-visible:ring-2 focus-visible:ring-ring/35"
+          <Select
             value={searchMode}
-            aria-label="检索模式"
-            onChange={(e) => {
-              setSearchMode(e.target.value)
+            onValueChange={(v) => {
+              setSearchMode(v)
               setSearchCursor('')
               setGlobalMatches([])
             }}
           >
-            <option value="lexical">全文检索</option>
-            <option value="semantic" disabled={!embedding.data?.configured}>
-              语义检索
-            </option>
-            <option value="hybrid" disabled={!embedding.data?.configured}>
-              混合检索
-            </option>
-          </select>
+            <SelectTrigger aria-label="检索模式" className="h-8 min-w-0 flex-1 rounded-md text-[12px] text-ink-2">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="lexical" className="text-[12px]">全文检索</SelectItem>
+              <SelectItem value="semantic" disabled={!embedding.data?.configured} className="text-[12px]">
+                语义检索
+              </SelectItem>
+              <SelectItem value="hybrid" disabled={!embedding.data?.configured} className="text-[12px]">
+                混合检索
+              </SelectItem>
+            </SelectContent>
+          </Select>
           {embedding.data?.configured && (
             <Button size="xs" variant="ghost" disabled={indexing} onClick={() => void buildIndex()}>
               构建索引
@@ -275,19 +278,25 @@ export function GraphFilters({
           <div className="space-y-2 pt-2">
             <div className="flex items-center gap-2">
               <span className="shrink-0 text-[11px] text-ink-3">时间</span>
-              <select
-                className="h-7 min-w-0 flex-1 rounded-md border border-hairline bg-surface-2/50 px-1.5 text-[11px] text-ink-2 outline-none transition-colors hover:border-ink-3/40 focus-visible:border-ring/60 focus-visible:ring-2 focus-visible:ring-ring/35"
+              <Select
                 value={filters.timeRange}
-                aria-label="时间范围（按事实创建时间）"
-                title="只按事实创建时间过滤；没有时间戳的事实视为「时间未知」而保留"
-                onChange={(e) => patch({ timeRange: e.target.value as GraphFiltersState['timeRange'] })}
+                onValueChange={(v) => patch({ timeRange: v as GraphFiltersState['timeRange'] })}
               >
-                {GRAPH_TIME_RANGES.map((range) => (
-                  <option key={range.id} value={range.id}>
-                    {range.label}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  aria-label="时间范围（按事实创建时间）"
+                  title="只按事实创建时间过滤；没有时间戳的事实视为「时间未知」而保留"
+                  className="h-7 min-w-0 flex-1 rounded-md text-[11px] text-ink-2"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {GRAPH_TIME_RANGES.map((range) => (
+                    <SelectItem key={range.id} value={range.id} className="text-[11px]">
+                      {range.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-[12px] text-ink-2 transition-colors hover:text-ink">
               <input

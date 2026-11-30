@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Crosshair, RefreshCw } from 'lucide-react'
-import { Button, Callout, EmptyState, SkeletonList } from '@cyber/ui'
+import { Button, Callout, EmptyState, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SkeletonList } from '@cyber/ui'
 import { api, projectID } from '@/lib/api'
 import { usePoll } from '@/lib/hooks'
 import {
@@ -93,26 +93,26 @@ export function FocusPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="focus-panel">
-      <div className="shrink-0 border-b border-hairline px-5 py-3 text-[12px] leading-5 text-ink-2 sm:px-6 lg:px-8">
+      <div className="shrink-0 border-b border-hairline px-4 py-3 text-[12px] leading-5 text-ink-2">
         焦点是本次派发的有界索引：热层是必要前提、固定与参考事实，温层是来源链与同一记录实体的跨分支观察，冷层是其余事实。索引截断或未列出不等于事实不存在；冷层、完整前提目录（
         <code className="font-mono text-[11px] text-ink-3">.zrcin/context.json</code>）与按 id 读取始终可用。只读，不是新结论。
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-5 py-2 sm:px-6 lg:px-8">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 py-2">
         {intent ? null : (
-          <select
-            aria-label="焦点意图"
-            className="h-8 min-w-0 max-w-[320px] rounded-md border border-hairline bg-surface-2/60 px-2 text-[12px] text-ink transition-colors hover:border-ink-3/40 focus-visible:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
-            value={picked}
-            onChange={(event) => setPicked(event.target.value)}
-          >
-            <option value="">选择一个意图…</option>
-            {intents.data?.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.title}（{row.id}）
-              </option>
-            ))}
-          </select>
+          <Select value={picked} onValueChange={setPicked}>
+            <SelectTrigger aria-label="焦点意图" className="h-8 min-w-0 max-w-[320px] rounded-md text-[12px]">
+              {/* 空串 = 未选择：Radix 的 item 不接受空 value，用 placeholder 呈现 */}
+              <SelectValue placeholder="选择一个意图…" />
+            </SelectTrigger>
+            <SelectContent>
+              {intents.data?.map((row) => (
+                <SelectItem key={row.id} value={row.id} className="text-[12px]">
+                  {row.title}（{row.id}）
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
         <div className="flex items-center gap-2" data-testid="focus-layer-switch">
           {FOCUS_LAYERS.map((option) => (
@@ -142,7 +142,7 @@ export function FocusPanel({
         </Button>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-hairline px-5 py-2 text-[11px] text-ink-3 sm:px-6 lg:px-8" data-testid="focus-counts">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-hairline px-4 py-2 text-[11px] text-ink-3" data-testid="focus-counts">
         <span className="zrcin-nums font-mono">热 {counts.hot}</span>
         <span className="zrcin-nums font-mono">温 {counts.warm}</span>
         <span className="zrcin-nums font-mono">冷 {counts.cold}</span>
@@ -151,12 +151,12 @@ export function FocusPanel({
       </div>
 
       {intents.error && (
-        <div role="alert" className="shrink-0 px-5 pt-3 sm:px-6 lg:px-8">
+        <div role="alert" className="shrink-0 px-4 pt-3">
           <Callout tone="destructive">意图列表读取失败：{intents.error}</Callout>
         </div>
       )}
       {error && (
-        <div role="alert" className="shrink-0 px-5 pt-3 sm:px-6 lg:px-8">
+        <div role="alert" className="shrink-0 px-4 pt-3">
           <Callout tone="destructive">
             <div className="flex flex-wrap items-center gap-2">
               <span>焦点读取失败：{error}</span>
@@ -167,7 +167,7 @@ export function FocusPanel({
       )}
 
       <div
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3 [scrollbar-color:var(--ink-3)_transparent] [scrollbar-width:thin] sm:px-6 lg:px-8"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 [scrollbar-color:var(--ink-3)_transparent] [scrollbar-width:thin]"
         aria-busy={loading}
       >
         {loading && !page && <SkeletonList count={5} />}
@@ -200,7 +200,7 @@ export function FocusPanel({
         )}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-hairline px-5 py-2 sm:px-6 lg:px-8">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-hairline px-4 py-2">
         <span role="status" aria-live="polite" className="zrcin-nums font-mono text-[11px] text-ink-3">
           已载入 {page?.facts.length ?? 0} / {page?.total ?? 0}
         </span>

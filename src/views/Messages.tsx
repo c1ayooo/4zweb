@@ -14,6 +14,11 @@ import {
   PopoverContent,
   PopoverTrigger,
   ScrollArea,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   SkeletonList,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
@@ -502,20 +507,20 @@ function FilterSelect({
   return (
     <label className="flex min-w-0 flex-1 items-center gap-1 text-[11px] text-ink-3">
       <span className="shrink-0">{label}</span>
-      <select
-        className="h-7 min-w-0 flex-1 rounded-md border border-hairline bg-card px-1.5 text-[11px] text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 @3xl:w-[156px]"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-label={`按${label}筛选`}
-      >
-        <option value="all">全部</option>
-        <option value="commander">指挥官</option>
-        <option value="operator">操作员</option>
-        <option value="executors">全部执行者</option>
-        {people.filter((p) => p.id.startsWith('pt_')).map((p) => (
-          <option key={p.id} value={p.id}>{p.title}</option>
-        ))}
-      </select>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger aria-label={`按${label}筛选`} className="h-7 min-w-0 flex-1 rounded-md bg-card text-[11px] text-ink-2 @3xl:w-[156px]">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all" className="text-[11px]">全部</SelectItem>
+          <SelectItem value="commander" className="text-[11px]">指挥官</SelectItem>
+          <SelectItem value="operator" className="text-[11px]">操作员</SelectItem>
+          <SelectItem value="executors" className="text-[11px]">全部执行者</SelectItem>
+          {people.filter((p) => p.id.startsWith('pt_')).map((p) => (
+            <SelectItem key={p.id} value={p.id} className="text-[11px]">{p.title}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </label>
   )
 }
