@@ -14,7 +14,7 @@ import {
 } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
 import { api } from '@/lib/api'
-import { arsenalView, type ArsenalActionState } from '@/lib/arsenal'
+import { arsenalSourceLabel, arsenalView, type ArsenalActionState } from '@/lib/arsenal'
 import { ArsenalTable } from '@/components/ArsenalTable'
 import { AuditToolReadiness } from '@/components/AuditToolReadiness'
 import { fmtBytes, fmtInt, fmtTime } from '@/lib/format'
@@ -327,19 +327,22 @@ export function Toolbox() {
               <EmptyState icon={Package} title="没有检测到工具文件" description="安装到实例或用户 arsenal 目录后刷新查看。" />
             ) : (
               <div className="divide-y divide-hairline">
-                {arsenal.map(tool => (
-                  <div key={tool.name} className="py-2.5 first:pt-0 last:pb-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="zrcin-break font-mono text-[12px] font-medium text-ink">{tool.name}</span>
-                      {tool.version && <Badge size="sm" variant="secondary">{tool.version}</Badge>}
-                      {tool.source && <Badge size="sm" variant="muted">{tool.source}</Badge>}
-                      <span className="zrcin-nums ml-auto font-mono text-[11px] text-ink-3">{fmtBytes(tool.size)}</span>
+                {arsenal.map(tool => {
+                  const source = arsenalSourceLabel(tool.source, tool.managed_by)
+                  return (
+                    <div key={tool.name} className="py-2.5 first:pt-0 last:pb-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="zrcin-break font-mono text-[12px] font-medium text-ink">{tool.name}</span>
+                        {tool.version && <Badge size="sm" variant="secondary">{tool.version}</Badge>}
+                        {source && <Badge size="sm" variant="muted">{source}</Badge>}
+                        <span className="zrcin-nums ml-auto font-mono text-[11px] text-ink-3">{fmtBytes(tool.size)}</span>
+                      </div>
+                      {tool.dirs?.map(dir => (
+                        <p key={dir} className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">{dir}</p>
+                      ))}
                     </div>
-                    {tool.dirs?.map(dir => (
-                      <p key={dir} className="zrcin-break mt-1 font-mono text-[11px] leading-4 text-ink-3">{dir}</p>
-                    ))}
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
 

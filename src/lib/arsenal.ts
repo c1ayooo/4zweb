@@ -2,15 +2,20 @@ import type { ToolCatalog } from './types.ts'
 
 /**
  * The engine's `arsenal list` output, parsed for display. The contract is the
- * engine's own table (`status name [org] description`, a trailing
- * `n/m installed` line): rows the parser cannot read are counted and shown,
- * never dropped silently — a format drift must be visible, not quiet.
+ * engine's own table (`marker name [org] description`, a trailing
+ * `n/m installed` line): `#` marks a binary restored from the embedded bundle,
+ * `*` one installed at runtime, and a blank marker is not installed. Rows the
+ * parser cannot read are counted and shown, never dropped silently — a format
+ * drift must be visible, not quiet.
  */
+export type ArsenalSource = 'embedded' | 'runtime'
+
 export interface ArsenalRow {
   name: string
   installed: boolean
   version?: string
-  org?: string
+  /** Where the installed binary came from; absent when nothing is installed. */
+  source?: ArsenalSource
   description?: string
 }
 
@@ -22,7 +27,7 @@ export interface ArsenalCatalog {
   unparsed: string[]
 }
 
-const LINE = /^\s*(\*)?\s*(v[0-9][\w.\-]*)?\s*([A-Za-z0-9][\w.\-]*)\s+\[([^\]]*)\]\s*(.*)$/
+const LINE = /^\s*([*#])?\s*(v[0-9][\w.\-]*)?\s*([A-Za-z0-9][\w.\-]*)\s+\[([^\]]*)\]\s*(.*)$/
 const TOTALS = /^(\d+)\/(\d+)\s+installed$/
 
 export function parseArsenalList(text: string): ArsenalCatalog {
@@ -40,17 +45,33 @@ export function parseArsenalList(text: string): ArsenalCatalog {
       out.unparsed.push(line)
       continue
     }
+    const marker = m[1]
     const version = m[2] ? m[2].replace(/^v/, '') : undefined
-    const org = m[4].trim()
     out.rows.push({
       name: m[3],
-      installed: m[1] === '*',
-      version: m[1] === '*' ? version : undefined,
-      org: org || undefined,
+      installed: marker !== undefined,
+      version: marker ? version : undefined,
+      source: marker === '#' ? 'embedded' : marker === '*' ? 'runtime' : undefined,
       description: m[5].trim() || undefined,
     })
   }
   return out
+}
+
+/**
+ * One display label for both source vocabularies: the catalogue's
+ * embedded/runtime and the install manifest's bundle/github/manual. The
+ * engine's authority is `managed_by`: crtm sets it only while the embedded
+ * bundle still owns the binary, and a runtime install that happened to resolve
+ * from the bundle records `source: bundle` with no `managed_by`. The
+ * catalogue's own `embedded` marker comes from the engine's `#` listing, which
+ * applies the same rule. A row with neither has no label — the table renders a
+ * dash, never a guess.
+ */
+export function arsenalSourceLabel(source?: string, managedBy?: string): '内嵌' | '现装' | undefined {
+  if (managedBy || source === 'embedded') return '内嵌'
+  if (source) return '现装'
+  return undefined
 }
 
 /** What the toolbox panel renders for one catalog read. */
