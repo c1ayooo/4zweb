@@ -885,7 +885,7 @@ function ExecutorPanel({
 }: {
   board: BoardResponse
   runs: Run[]
-  bound: { id: string; transport?: string; endpoint?: string; bin?: string }[]
+  bound: { id: string; endpoint?: string }[]
   defaultNode: string
   onNavigate?: (view: string) => void
   className?: string
@@ -1831,7 +1831,7 @@ function Onboarding({
 }: {
   project?: ProjectInfo
   scope: string
-  bound: { id: string; transport?: string }[]
+  bound: { id: string; endpoint?: string }[]
   defaultNode: string
   deciderPaused: boolean
   canStart: boolean
