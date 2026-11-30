@@ -4,6 +4,8 @@
 import { TabBar, type TabItem } from '@/components/TabBar'
 import { EgressCurrentCard } from '@/components/EgressCurrentCard'
 import { NodeProxyCard } from '@/components/NodeProxyCard'
+import { pageBodyPad, pageGutter } from '@/components/Page'
+import { cn } from '@cyber/theme'
 import { useLoad } from '@/lib/hooks'
 import { api } from '@/lib/api'
 import { Nodes } from './Nodes'
@@ -45,7 +47,7 @@ export function ExecutionEnv({
         ) : tab === 'shells' ? (
           <Shells />
         ) : tab === 'proxy' ? (
-          <div className="mx-auto max-w-3xl space-y-3 px-4 py-4">
+          <div className={cn('w-full space-y-3', pageBodyPad, pageGutter)} data-testid="proxy-tab-body">
             <NodeProxyCard settings={settings} />
             <EgressCurrentCard />
           </div>

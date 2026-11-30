@@ -168,6 +168,20 @@ test('an explicit ?tab=proxy deep link opens the proxy tab', async () => {
   assert.equal(proxy.props['aria-selected'], true, 'an explicit ?tab= must win over the group default')
 })
 
+// 复现：代理 tab 曾自带 `mx-auto max-w-3xl px-4 py-4`，在宽屏上把两张卡
+// 挤成一条窄居中列，两侧留白远大于其它页面（UI DESIGN.md §5.7 的宽度
+// 三档里它属于全宽页）。边界：容器类必须逐字复用 Page 导出的
+// pageGutter/pageBodyPad，不许再出现居中窄容器或手写内边距字面量。
+test('the proxy tab body uses the shared page gutters, not a centered narrow column', async () => {
+  await openRuntime('?view=runtime&tab=proxy')
+  const bodies = renderer!.root.findAllByProps({ 'data-testid': 'proxy-tab-body' })
+  assert.equal(bodies.length, 1, 'exactly one proxy tab body')
+  const className = bodies[0].props.className as string
+  assert.match(className, /px-3\.5 sm:px-6 lg:px-8 3xl:px-10/, 'the responsive page gutter')
+  assert.match(className, /py-4 sm:py-5 3xl:py-6/, 'the responsive page body pad')
+  assert.doesNotMatch(className, /mx-auto|max-w-/, 'no centered max-width column left behind')
+})
+
 test('the WebShell tab opens on click and survives a deep link', async () => {
   await openRuntime('?view=runtime&tab=nodes')
   const before = history.length
