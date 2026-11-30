@@ -35,6 +35,7 @@ import { RunEvidenceView } from '@/components/RunEvidenceView'
 import { CancelReasonCallout } from './CancelReasonCallout'
 import { RunSummaryLine } from './RunSummaryLine'
 import { api } from '@/lib/api'
+import { auditDispatchDecision } from '@/lib/audit-tools'
 import { evidencePreviewFile, type PreviewFile } from '@/lib/evidence-preview'
 import { factDocLong, factDocText } from '@/lib/fact-doc'
 import { fmtBytes, fmtInt, fmtTime, kindVariant, runStatusLabel, severityLabel, severityVariant, shortID, statusKind, statusLabel } from '@/lib/format'
@@ -224,6 +225,7 @@ function NodeWorkspace({
   const [handoffNote, setHandoffNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  const [auditHint, setAuditHint] = useState<{ title: string; detail: string } | null>(null)
   const [parking, setParking] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [rejecting, setRejecting] = useState(false)
@@ -318,6 +320,35 @@ function NodeWorkspace({
     } finally {
       setBusy(false)
     }
+  }
+
+  // Audit intents confirm once before dispatch when tools look missing, the
+  // catalogue cannot be read, or the target is another node the local
+  // catalogue cannot answer for (lib/audit-tools.ts owns the rule and its
+  // wording). Everything else goes straight through.
+  async function dispatchIntent() {
+    if (!intent) return
+    if (!auditHint && intent.kind === 'audit') {
+      setBusy(true)
+      try {
+        const [needs, catalog] = await Promise.all([api.auditTools(), api.toolsCatalog()])
+        const decision = auditDispatchDecision(needs, catalog, intent)
+        if (decision.action === 'confirm') {
+          setAuditHint({ title: decision.title, detail: decision.detail })
+          return
+        }
+      } catch (e) {
+        setAuditHint({
+          title: '无法核对审计工具',
+          detail: `读取工具目录失败：${e instanceof Error ? e.message : String(e)}。仍要派发请再点一次。`,
+        })
+        return
+      } finally {
+        setBusy(false)
+      }
+    }
+    setAuditHint(null)
+    await run(() => api.runIntent(intent.id), '已派发')
   }
 
   async function sendIntervene() {
@@ -1001,13 +1032,21 @@ function NodeWorkspace({
               Disabled buttons keep their label, so the state is readable. */}
           <div className="space-y-2 border-t border-hairline pt-3">
             <div className="zrcin-eyebrow">操作</div>
+            {auditHint && (
+              <Callout tone="warning">
+                <span className="font-medium">{auditHint.title}</span>：{auditHint.detail}
+              </Callout>
+            )}
             <div className="flex flex-wrap gap-2">
             {/* A done direction cannot be claimed for a fresh run; "续跑" below
                 continues its session instead. Showing 派发 on done only produced
-                "无法认领（状态为 done）". */}
+                "无法认领（状态为 done）". An audit intent confirms once first
+                when its tools look missing or cannot be checked: the readiness
+                answer is display text, so the hint never refuses — the second
+                click is the operator saying go. */}
             {intent && intent.status === 'pending' && (
-              <Button size="xs" variant="soft" disabled={busy} onClick={() => run(() => api.runIntent(intent.id), '已派发')}>
-                <Play className="h-3.5 w-3.5" /> 派发
+              <Button size="xs" variant="soft" disabled={busy} onClick={dispatchIntent}>
+                <Play className="h-3.5 w-3.5" /> {auditHint ? '仍要派发' : '派发'}
               </Button>
             )}
             {intent &&

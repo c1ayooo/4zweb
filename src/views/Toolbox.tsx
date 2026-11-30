@@ -16,6 +16,7 @@ import { Page, Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import { arsenalView, type ArsenalActionState } from '@/lib/arsenal'
 import { ArsenalTable } from '@/components/ArsenalTable'
+import { AuditToolReadiness } from '@/components/AuditToolReadiness'
 import { fmtBytes, fmtInt, fmtTime } from '@/lib/format'
 import { useLoad, usePoll } from '@/lib/hooks'
 import {
@@ -46,8 +47,10 @@ export function Toolbox() {
   const data = usePoll(api.tools, 10000)
   const runtime = useLoad(api.runtimeTools, [])
   // The package manager's catalogue is a command-channel read; it loads once
-  // and refreshes with the page's explicit refresh, never on a timer.
+  // and refreshes with the page's explicit refresh, never on a timer. The
+  // audit block pairs the same read with the project's requirement face.
   const catalog = useLoad(api.toolsCatalog, [])
+  const auditNeeds = useLoad(api.auditTools, [])
   // Install/update are minutes-long explicit actions; the in-flight tool
   // disables the table's actions until the engine answers, and the verbatim
   // answer stays visible until the next action. The catalogue refresh after a
@@ -81,7 +84,7 @@ export function Toolbox() {
   const max = rows.reduce((value, row) => Math.max(value, row.calls), 1)
   const connected = runtime.data?.state === 'connected'
   const refreshing = runtime.refreshing || data.refreshing
-  const refresh = () => { data.reload(); runtime.reload(); catalog.reload() }
+  const refresh = () => { data.reload(); runtime.reload(); catalog.reload(); auditNeeds.reload() }
 
   const metrics = [
     { label: '宿主命令与技能', value: connected ? fmtInt(commands.length) : '—', hint: connected ? '来自运行中的默认宿主' : '等待宿主目录', icon: Wrench },
@@ -131,6 +134,10 @@ export function Toolbox() {
             </div>
           ))}
         </div>
+
+        {/* Audit intents' tool readiness: only when the project actually has
+            audit intents, so a plain project gains no block at all. */}
+        <AuditToolReadiness needs={auditNeeds.data} catalogView={arsenalView(catalog.data, catalog.error)} />
 
         <Panel
           title="宿主能力目录"
