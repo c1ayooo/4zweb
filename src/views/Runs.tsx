@@ -16,6 +16,7 @@ import { RunBackgroundPanel } from '@/components/RunBackground'
 import { RunSubagentsPanel } from '@/components/RunSubagents'
 import { RunFramesPanel } from '@/components/RunFrames'
 import { RunEvaluator } from '@/components/RunEvaluator'
+import { RunJevTakeover } from '@/components/RunJevTakeover'
 import { RunCommandsPanel, RunHistoryPanel } from '@/components/RunNativeSession'
 import { TokenBreakdownCard } from '@/components/TokenBreakdownCard'
 import { api, ApiError } from '@/lib/api'
@@ -555,6 +556,9 @@ export function Runs({
                 {/* Evaluator verdict: the pass/fail/error sentence already lives
                     in a status event; surface it before the raw stream. */}
                 <RunEvaluator events={events} />
+                {/* JEV 接管段：哪里接管（哪个 Reflex）、交回原因、库变更状态。
+                    无 JEV 行的 run 渲染 null，事件流不动。 */}
+                <RunJevTakeover events={events} />
               </div>
 
               {/* One 12px toolbar: history, copy, evidence. */}

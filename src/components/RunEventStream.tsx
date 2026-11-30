@@ -3,7 +3,7 @@ import { useLatestScroll } from '@/lib/latest-scroll'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowDownToLine } from 'lucide-react'
 import { Badge, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@cyber/ui'
-import { eventArguments, eventFailed, groupRunEvents, runEventMetrics, type EventGroup } from '@/lib/run-events'
+import { eventArguments, eventFailed, groupRunEvents, isReflexToolRow, runEventMetrics, type EventGroup } from '@/lib/run-events'
 import { evaluatorBadgeVariant, evaluatorRoundText, evaluatorVerdictLabel, parseEvaluatorEvent } from '@/lib/run-evaluator'
 import { guardrailActionLabel, guardrailActionVariant, parseGuardrailEvent } from '@/lib/guardrail'
 import { GuardrailEventRow } from '@/components/GuardrailEventRow'
@@ -116,6 +116,9 @@ const GroupCard = memo(function GroupCard({ group, events, runID, sessionID, ope
             </Badge>
             {guardrail.tool && <span className="font-mono text-[11px] text-ink-2">{guardrail.tool}</span>}
           </>
+        )}
+        {isReflexToolRow(first) && (
+          <Badge size="sm" variant="info" title="由 JEV 的 Reflex 执行">Reflex</Badge>
         )}
         <span className="truncate font-mono text-info @max-md:max-w-24">{first.tool || first.role || `回合 ${group.turn || 1}`}</span>
         {first.text && (
