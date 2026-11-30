@@ -79,6 +79,19 @@ export function TokenBreakdownCard({
           <span className="text-ink-3">{view.scanIntelTotal.label}</span>
           <span className="zrcin-nums font-mono text-ink">{view.scanIntelTotal.text}</span>
         </span>
+        {/* Reflex 接管的四类：接管替模型执行工具的判定与学习成本，同一行式样，
+            单列在全部之外。 */}
+        <span className="text-ink-3">Reflex 接管</span>
+        {view.reflex.map((entry) => (
+          <span key={entry.key} className="inline-flex items-baseline gap-1" title={entry.detail || undefined}>
+            <span className="text-ink-3">{entry.label}</span>
+            <span className="zrcin-nums font-mono font-medium text-ink">{entry.text}</span>
+          </span>
+        ))}
+        <span className="inline-flex items-baseline gap-1" title={view.reflexTotal.detail || undefined}>
+          <span className="text-ink-3">{view.reflexTotal.label}</span>
+          <span className="zrcin-nums font-mono text-ink">{view.reflexTotal.text}</span>
+        </span>
         <span className="ml-auto inline-flex items-baseline gap-1.5">
           <span className="text-ink-3">全部（含裁判·扫描复核）</span>
           <span className="zrcin-nums font-mono text-[14px] font-semibold text-ink">{view.all.text}</span>
