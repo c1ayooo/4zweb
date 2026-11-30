@@ -2398,6 +2398,10 @@ export interface SettingsView {
    *  removes the key (direct egress). Never echoed back — the refreshed
    *  node_proxy projection is the source of truth after a save. */
   node_proxy_write?: { proxy: string }
+  node_clash?: NodeClashView
+  /** Write-only: each non-empty field overwrites its key; only clear removes
+   *  the entry (whole — an empty mapping is a shape the node rejects). */
+  node_clash_write?: NodeClashWrite
 }
 
 /** The node's scanner egress proxy, per the operator's cyber.yaml
@@ -2410,6 +2414,32 @@ export interface NodeProxyView {
   env_override?: string
   source?: string
   reason?: string
+}
+/**
+ * The clash subscription's policy (`gateway.clash`): the engine declares the
+ * section (defaults refresh 30m, strategy adaptive) and its typed validation
+ * is the one rule. A change rides the shared document online.
+ */
+export interface NodeClashView {
+  present: boolean
+  url?: string
+  refresh?: string
+  proxy?: string
+  strategy?: string
+  type?: string
+  name?: string
+  country?: string
+  reason?: string
+}
+export interface NodeClashWrite {
+  url?: string
+  refresh?: string
+  proxy?: string
+  strategy?: string
+  type?: string
+  name?: string
+  country?: string
+  clear?: boolean
 }
 /**
  * The package manager's catalogue (`GET /api/tools/catalog`): the engine's
