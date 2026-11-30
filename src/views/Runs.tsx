@@ -12,6 +12,7 @@ import { RunEvidenceView } from '@/components/RunEvidenceView'
 import { RunReview } from '@/components/RunReview'
 import { GuardrailCard } from '@/components/GuardrailCard'
 import { RunBackgroundPanel } from '@/components/RunBackground'
+import { RunSubagentsPanel } from '@/components/RunSubagents'
 import { RunFramesPanel } from '@/components/RunFrames'
 import { RunEvaluator } from '@/components/RunEvaluator'
 import { RunCommandsPanel, RunHistoryPanel } from '@/components/RunNativeSession'
@@ -859,6 +860,24 @@ export function Runs({
                   </summary>
                   <div className="max-h-[38vh] space-y-4 overflow-y-auto overscroll-contain px-3 py-2">
                     <RunBackgroundPanel runID={current.id} />
+                  </div>
+                </RememberedRunDetails>
+              )}
+
+              {/* The run session's live native subagents: the engine's own
+                  registry, read on demand like the background sessions. Empty
+                  is an answer, not an error. */}
+              {current.session_id && (
+                <RememberedRunDetails
+                  key={`subagents-${current.id}`}
+                  memoryKey={`runs.subagents.${current.id}`}
+                  className="shrink-0 border-b border-hairline bg-surface-2/20"
+                >
+                  <summary className="cursor-pointer select-none px-3 py-2 text-[12px] text-ink-2 transition-colors hover:bg-surface-2/60">
+                    子代理（活注册表）
+                  </summary>
+                  <div className="max-h-[38vh] space-y-4 overflow-y-auto overscroll-contain px-3 py-2">
+                    <RunSubagentsPanel runID={current.id} />
                   </div>
                 </RememberedRunDetails>
               )}
