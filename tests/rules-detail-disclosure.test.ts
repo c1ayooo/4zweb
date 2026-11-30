@@ -17,7 +17,7 @@ let ConfirmProvider: React.ComponentType<any>
 let renderer: ReactTestRenderer | undefined
 
 const RULE = {
-  kind: 'poc',
+  kind: 'pocs',
   origin: 'builtin',
   name: 'activemq-default-password',
   id: 'activemq-login',
@@ -26,6 +26,7 @@ const RULE = {
   tags: ['activemq-manager'],
 }
 const CONTENT = 'id: activemq-login\ninfo:\n  name: activemq-default-password\n'
+const KIND = { id: 'pocs', label: 'POC', extensions: ['.yaml', '.yml'], format: 'nuclei 模板，单文档或列表；身份是 id', layout: 'pocs/<文件名>.yaml', identity: 'id', builtin_content: true, category: false }
 
 const globals = globalThis as Record<string, any>
 const saved: Record<string, any> = {}
@@ -55,9 +56,10 @@ before(async () => {
   globals.fetch = async (url: string) => {
     const path = String(url)
     let body: unknown = {}
-    if (path.startsWith('/api/rules/content')) body = { content: CONTENT }
+    if (path.startsWith('/api/rules/kinds')) body = { kinds: [KIND] }
+    else if (path.startsWith('/api/rules/content')) body = { content: CONTENT }
     else if (path.startsWith('/api/rules/status')) body = { reported: false }
-    else if (path.startsWith('/api/rules')) body = { rules: [RULE], matched: 1 }
+    else if (path.startsWith('/api/rules')) body = { rules: [RULE], matched: 1, builtin: { pocs: 1 } }
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' },

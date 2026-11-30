@@ -63,7 +63,11 @@ const realTests = (output, file) =>
 
 function runOne(file) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--test', join('tests', file)], { cwd: root })
+    // Pin the child to TAP: Node 24's default reporter is `spec` even when
+    // stdout is a pipe, and the accounting below reads TAP points and
+    // summaries. TAP is identical on every supported Node, so pinning it
+    // changes nothing on older versions.
+    const child = spawn(process.execPath, ['--test', '--test-reporter=tap', join('tests', file)], { cwd: root })
     let stdout = ''
     const budget = setTimeout(() => {
       child.kill('SIGKILL')
