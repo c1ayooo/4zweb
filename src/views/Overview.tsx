@@ -1022,7 +1022,7 @@ function ExecutorPanel({
               size="sm"
               variant={n.id === defaultNode ? 'primary' : 'secondary'}
               className="font-mono"
-              title={n.transport === 'aop' ? n.endpoint : n.bin}
+              title={n.endpoint}
             >
               {n.id}
               {n.id === defaultNode ? ' · 首选' : ''}

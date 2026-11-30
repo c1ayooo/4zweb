@@ -414,9 +414,9 @@ function RegisterPanel({ onClose, onCreated }: { onClose: () => void; onCreated:
   const [error, setError] = useState('')
   const [created, setCreated] = useState<ShellRegistration | null>(null)
 
-  // Every AOP node is a valid vantage: the console's own host, tunnel nodes
-  // (operations leave that node) and direct nodes (shared case directory).
-  const vantages = (nodes.data?.nodes ?? []).filter((n) => n.transport !== 'audit' && !n.local)
+  // Every configured node is a valid vantage: the console's own host, tunnel
+  // nodes (operations leave that node) and direct nodes (shared case directory).
+  const vantages = (nodes.data?.nodes ?? []).filter((n) => !n.local)
 
   async function submit() {
     if (busy || !url.trim()) return

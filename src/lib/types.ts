@@ -187,12 +187,10 @@ export interface NodeInfo {
   note?: string
   /** The instance default from nodes.json (not the project default). */
   default?: boolean
-  /** How a request reaches it: an AOP host (the local machine is one too), or a local cyber-audit run. */
-  transport?: 'audit' | 'aop'
-  /** The AOP host URL, when transport is aop. */
+  /** How a request reaches it: an AOP host (the local machine is one too). */
+  transport?: 'aop'
+  /** The AOP host URL. */
   endpoint?: string
-  /** The audit binary; empty for an AOP node. */
-  bin?: string
   /** True when the console can open a shell on it (AOP hosts only). */
   terminal?: boolean
   /** The node's declared build recipe (docs/04 §3.1): ["scan-capture"] = capture-only. */
