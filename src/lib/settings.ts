@@ -1,5 +1,7 @@
 import type {
+  GuardrailModeOutcome,
   GuardrailModeResult,
+  JEVSwitchResult,
   MCPServerConfig,
   ProjectInfo,
   ScopeRules,
@@ -325,6 +327,23 @@ export function guardrailPolicyFlags(guardrail?: SettingsGuardrailSummary): Guar
   }
 }
 
+/** Per-node outcome summary shared by the two live switches: counts, and every
+ *  node that did not take the push, so "no rejection reported" stays worded as
+ *  absence of evidence. */
+function modeOutcomeParts(nodes: GuardrailModeOutcome[]): { parts: string[]; problems: number } {
+  const applied = nodes.filter(n => n.state === 'applied').length
+  const problems = nodes.filter(n => n.state !== 'applied')
+  const parts: string[] = []
+  if (applied > 0) parts.push(`${applied} 个节点已生效`)
+  for (const n of problems) {
+    const who = n.name?.trim() || n.agent
+    if (n.state === 'rejected') parts.push(`${who} 未生效：${n.detail || '宿主拒绝'}`)
+    else parts.push(`${who} 未确认：${n.detail || '无回执'}`)
+  }
+  if (parts.length === 0) parts.push('Hub 没有已连接的节点')
+  return { parts, problems: problems.length }
+}
+
 /** The live switch's one status line, kept pure for the tests. The card shows
  *  the standing mode when nothing was clicked; a click's answer summarizes the
  *  per-node outcomes — and a "no rejection reported" window is worded as such,
@@ -338,18 +357,43 @@ export function guardrailModeStatus(
   if (result.error) return { tone: 'warning', text: `已保存为 ${result.mode}，但未推送成功：${result.error}` }
   if (result.applied === 'current') return { tone: 'info', text: `已是 ${modeLabel}，没有切换` }
   if (result.applied === 'saved') return { tone: 'warning', text: result.note || `已保存为 ${result.mode}；下次启动时生效` }
-  const nodes = result.nodes ?? []
-  const applied = nodes.filter(n => n.state === 'applied').length
-  const problems = nodes.filter(n => n.state !== 'applied')
-  const parts: string[] = []
-  if (applied > 0) parts.push(`${applied} 个节点已生效`)
-  for (const n of problems) {
-    const who = n.name?.trim() || n.agent
-    if (n.state === 'rejected') parts.push(`${who} 未生效：${n.detail || '宿主拒绝'}`)
-    else parts.push(`${who} 未确认：${n.detail || '无回执'}`)
-  }
-  if (parts.length === 0) parts.push('Hub 没有已连接的节点')
-  return { tone: problems.length > 0 ? 'warning' : 'success', text: `已切换为 ${result.mode}；${parts.join('；')}` }
+  const { parts, problems } = modeOutcomeParts(result.nodes ?? [])
+  return { tone: problems > 0 ? 'warning' : 'success', text: `已切换为 ${result.mode}；${parts.join('；')}` }
+}
+
+/** The engine's default private-evidence projection budget (bytes) and the
+ *  platform task-book floor measured on this deployment (the system prompt
+ *  plus the brief alone exceed the default, which is why takeover needs the
+ *  card to write a bigger budget). */
+export const JEV_PROJECTION_DEFAULT = 32 * 1024
+export const JEV_PROJECTION_TASK_BOOK_FLOOR = 36 * 1024
+
+/** One line when takeover runs on a budget that cannot cover the platform task
+ *  book: the switch is on, the controller will still see a truncated
+ *  projection and decline to take over. */
+export function jevProjectionNotice(projectionBytes: number | undefined, mode: string): string | null {
+  if (mode !== 'auto') return null
+  const effective = projectionBytes && projectionBytes > 0 ? projectionBytes : JEV_PROJECTION_DEFAULT
+  if (effective >= JEV_PROJECTION_TASK_BOOK_FLOOR) return null
+  return `接管已开，但投影预算 ${Math.round(effective / 1024)} KB 低于平台任务书地板（约 36 KB），多半不会触发接管：保存一次凭据或重新开启接管会写入 52 KiB。`
+}
+
+/** The JEV switches' one status line. A push the engine refused
+ *  (an engine from before the jev section rode the shared document) is worded
+ *  as a restart, never as an applied switch. */
+export function jevSwitchStatus(
+  result: JEVSwitchResult | null,
+  mode: string,
+  learning: string,
+): { tone: 'success' | 'warning' | 'info'; text: string } {
+  const label = `接管 ${mode} · 学习 ${learning}`
+  if (!result) return { tone: 'info', text: `当前：${label}` }
+  if (result.error) return { tone: 'warning', text: `已保存为 ${label}，但未推送成功：${result.error}；需要重启后生效` }
+  if (result.applied === 'current') return { tone: 'info', text: `已是 ${label}，没有切换` }
+  if (result.applied === 'restart') return { tone: 'warning', text: result.note || `已保存为 ${label}；节点重建一次后生效` }
+  if (result.applied === 'saved') return { tone: 'warning', text: result.note || `已保存为 ${label}；下次启动时生效` }
+  const { parts, problems } = modeOutcomeParts(result.nodes ?? [])
+  return { tone: problems > 0 ? 'warning' : 'success', text: `已切换为 ${label}；${parts.join('；')}` }
 }
 
 /** The switch's target: the one other mode. Kept pure for the tests. */

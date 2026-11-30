@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url'
 import React from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { createTestServer } from './helpers/vite.ts'
+import { installFormElementShim } from './helpers/dom.ts'
+
+installFormElementShim()
 import {
   guardrailAllowPrefixesExplainText,
   guardrailAllowPrefixesSummary,
@@ -20,6 +23,7 @@ import {
   guardrailUsesLLM,
 } from '../src/lib/settings.ts'
 import type { SettingsGuardrailSummary } from '../src/lib/types.ts'
+
 
 // ---- pure rules --------------------------------------------------------------
 

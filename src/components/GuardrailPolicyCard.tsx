@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { KeyRound, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Callout, Field, Input } from '@cyber/ui'
+import { Badge, Button, Callout, Field, Input, Switch } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
-import { guardrailModeStatus, guardrailModeTarget, settingsApplyNotice } from '@/lib/settings'
+import { guardrailModeStatus, guardrailModeTarget, jevProjectionNotice, jevSwitchStatus, settingsApplyNotice } from '@/lib/settings'
 import type { AsyncState } from '@/lib/hooks'
 import {
   guardrailAllowPrefixesExplainText,
@@ -18,7 +18,7 @@ import {
   guardrailScopeSummary,
   guardrailUsesLLM,
 } from '@/lib/settings'
-import type { GuardrailModeResult, SettingsGuardrailSummary, SettingsJEVSummary, SettingsView } from '@/lib/types'
+import type { GuardrailModeResult, JEVSwitchResult, SettingsGuardrailSummary, SettingsJEVSummary, SettingsView } from '@/lib/types'
 
 /**
  * Summary of the operator's `guardrail` policy, plus two editors: the judge
@@ -404,12 +404,22 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
   const [apply, setApply] = useState<{ tone: 'success' | 'warning' | 'info'; text: string } | null>(null)
   const baseline = useRef({ base_url: '', model: '' })
   const lock = useRef(false)
+  // The two runtime switches: the standing values come from the projection and
+  // the last switch's answer updates them until the next settings refresh.
+  const [live, setLive] = useState({ mode: jev?.mode || 'off', learning: jev?.learning || 'auto' })
+  const [switchResult, setSwitchResult] = useState<JEVSwitchResult | null>(null)
+  const [switchBusy, setSwitchBusy] = useState(false)
+  const [switchError, setSwitchError] = useState('')
+  const switchLock = useRef(false)
   useEffect(() => {
     const next = { base_url: jev?.base_url || '', model: jev?.model || '' }
     const old = baseline.current
     baseline.current = next
     setDraft(current => (current.base_url === old.base_url && current.model === old.model ? { ...current, ...next } : current))
   }, [jev])
+  useEffect(() => {
+    setLive({ mode: jev?.mode || 'off', learning: jev?.learning || 'auto' })
+  }, [jev?.mode, jev?.learning])
   const configured = jev?.configured ?? false
   const dirty = draft.base_url.trim() !== baseline.current.base_url
     || draft.model.trim() !== baseline.current.model
@@ -436,6 +446,19 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { lock.current = false; setBusy(false) }
   }
 
+  async function switchSwitches(mode: string, learning: string) {
+    if (switchLock.current) return
+    switchLock.current = true; setSwitchBusy(true); setSwitchError(''); setSwitchResult(null)
+    try {
+      const result = await api.switchJEVSwitches(mode, learning)
+      setSwitchResult(result)
+      setLive({ mode: result.mode || mode, learning: result.learning || learning })
+    } catch (e) { setSwitchError(e instanceof Error ? e.message : String(e)) } finally { switchLock.current = false; setSwitchBusy(false) }
+  }
+  const switchStatus = jevSwitchStatus(switchResult, live.mode, live.learning)
+  const projectionNotice = jevProjectionNotice(jev?.projection_bytes, live.mode)
+  const takeoverOn = live.mode === 'auto'
+
   // An older server has no jev projection: render nothing rather than an
   // editor whose save would be rejected.
   if (!jev) return null
@@ -450,8 +473,51 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
         <Badge size="sm" variant={configured ? 'success' : 'muted'}>
           {configured ? 'JEV 凭据已配置' : 'JEV 凭据未配置（llm 模式不需要）'}
         </Badge>
-        <span className="text-[11px] text-ink-3">extensions.jev · scan 启动时读取</span>
+        <span className="text-[11px] text-ink-3">jev 段 · 凭据重启读取</span>
       </div>
+
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-hairline bg-surface-2/40 px-3 py-2.5">
+        <div className="flex items-center gap-3">
+          <Switch
+            id="jev-takeover"
+            checked={takeoverOn}
+            disabled={switchBusy || (!configured && !takeoverOn)}
+            onCheckedChange={next => { void switchSwitches(next ? 'auto' : 'off', live.learning) }}
+            aria-label="JEV 接管开关"
+          />
+          <label htmlFor="jev-takeover" className="cursor-pointer text-[12px] font-medium text-ink">
+            接管 · {takeoverOn ? '自动' : '关'}
+          </label>
+        </div>
+        <div className="flex items-center gap-3">
+          <Switch
+            id="jev-learning"
+            checked={live.learning === 'auto'}
+            disabled={switchBusy || !configured}
+            onCheckedChange={next => { void switchSwitches(live.mode, next ? 'auto' : 'frozen') }}
+            aria-label="JEV 学习开关"
+          />
+          <label htmlFor="jev-learning" className="cursor-pointer text-[12px] font-medium text-ink">
+            学习 · {live.learning === 'frozen' ? '冻结' : '自动'}
+          </label>
+        </div>
+      </div>
+      <p className="text-[11px] leading-relaxed text-ink-3">热接管通过不等于省钱，冷学习一次可能上百万 token。</p>
+      {projectionNotice && <p className="text-[11px] leading-relaxed text-warning">{projectionNotice}</p>}
+      {!configured && (
+        <p className="text-[11px] leading-relaxed text-ink-3">
+          {takeoverOn
+            ? '没有 JEV 凭据：可以切回关，不能开启或改学习。'
+            : '没有 JEV 凭据，接管与学习开关不可用（先在下方保存 api_key）。'}
+        </p>
+      )}
+      <span
+        className={`text-[12px] ${switchStatus.tone === 'success' ? 'text-success' : switchStatus.tone === 'warning' ? 'text-warning' : 'text-ink-2'}`}
+        role="status"
+      >
+        {switchStatus.text}
+      </span>
+      {switchError && <p className="text-[12px] text-destructive" role="alert">{switchError}</p>}
 
       {jev.reason && (
         <Callout tone="warning" icon={<TriangleAlert className="h-4 w-4" aria-hidden="true" />}>
@@ -521,7 +587,7 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy}
+            disabled={busy || takeoverOn}
             aria-label="清除 JEV 密钥"
             onClick={() => { void save(true) }}
           >
@@ -529,6 +595,9 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
           </Button>
         )}
       </div>
+      {configured && takeoverOn && (
+        <p className="text-[11px] text-ink-3">接管开启时不能清除密钥——先把接管切回关。</p>
+      )}
     </div>
   )
 }

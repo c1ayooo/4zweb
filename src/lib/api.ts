@@ -121,6 +121,7 @@ import type {
   RuntimeSettings,
   CommandSectionWire,
   GuardrailModeResult,
+  JEVSwitchResult,
   ScopeRules,
   SettingsCheck,
   SettingsView,
@@ -478,6 +479,10 @@ export const api = {
   /** 一键转人工（POST /api/guardrail/mode）：一次操作员动作。应答带逐节点
    *  确认；applied=current 表示点的就是当前模式，什么都没发生。 */
   switchGuardrailMode: (mode: string) => post<GuardrailModeResult>('/api/guardrail/mode', { mode }),
+  /** JEV 的两个运行时开关（POST /api/jev/switch）：接管（off/auto）与学习
+   *  （auto/frozen）一次提交两个当前值；应答带 applied 与逐节点确认。 */
+  switchJEVSwitches: (mode: string, learning: string) =>
+    post<JEVSwitchResult>('/api/jev/switch', { mode, learning }),
   /** 节点自检（POST /api/nodes/doctor）：一次操作员动作——doctor --online 会拿
    *  真凭据出网测连接（模型与配了密钥的测绘源），没有自动轮询。 */
   nodeDoctor: () => post<NodeDoctorReport>('/api/nodes/doctor'),
