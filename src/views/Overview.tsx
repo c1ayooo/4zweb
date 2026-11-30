@@ -1610,7 +1610,7 @@ function FactsDisclosure({
 }) {
   return (
     <details
-      className="zrcin-panel col-span-full shrink-0 rounded-xl [&[open]>summary>svg]:rotate-180"
+      className="zrcin-panel min-w-0 col-span-full shrink-0 rounded-xl [&[open]>summary>svg]:rotate-180"
       data-testid="overview-facts"
     >
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
