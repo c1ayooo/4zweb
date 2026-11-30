@@ -1,7 +1,7 @@
 // Presentation for the nodes page's tunnel rows (docs/14 §9, §10.6): the
 // server owns the lifecycle state, this module only turns it into the one
 // quiet status line a row shows, plus the few formatters the rows share.
-import type { DeployJob, DeployStep, EnrollmentView, NodeHealth, NodeInfo, NodeResources, RemoteNode, RemoteNodeInfo } from './types.ts'
+import type { DeployJob, DeployStep, EnrollmentView, NodeHealth, NodeInfo, NodeResources, RemoteNode, RemoteNodeInfo, RoutingView } from './types.ts'
 
 export type RemoteStatusKind = 'online' | 'reconnecting' | 'offline' | 'destroying' | 'destroyed' | 'unknown'
 
@@ -386,13 +386,31 @@ export function nodeCardData(
           { label: 'scan 重启', value: String(session?.scan_restarts ?? 0) },
           { label: '运行时长', value: formatUptime(session?.uptime_seconds) },
           { label: '最近心跳', value: formatSince(session?.last_seen_at, now) || '—' },
-          // Only while it is true: a node running the platform's default has
-          // nothing to say about it.
-          ...(session?.proxy_pending ? [{ label: '出网代理', value: '变更待生效：节点空闲后重启 scan，期间不派任务' }] : []),
+          // Only while the state says something: a delivered node has nothing
+          // to add. The routing verdict rides either source — /api/nodes for
+          // direct and local rows, the heartbeat row for tunnel nodes.
+          ...routingLine(node.routing ?? session?.routing),
         ]
   const health = {
     state: (session?.health?.state ?? node.health?.state ?? '') as NodeHealth['state'],
     reasons: session?.health?.reasons ?? node.health?.reasons ?? [],
   }
   return { identity, runtime, resources: nodeResourceRows(res), rings: resourceRings(res), health }
+}
+
+/** routingLine renders the non-delivered egress states as one runtime row:
+ *  pending (not onboarded yet), inherited (the node's own exit) and failed
+ *  (with the engine's reason). A delivered node gets no row at all. */
+function routingLine(routing?: RoutingView): CardRow[] {
+  if (!routing) return []
+  switch (routing.state) {
+    case 'pending':
+      return [{ label: '出网代理', value: '待下发：节点上线后自动送达，期间不派任务' }]
+    case 'inherited':
+      return [{ label: '出网代理', value: `节点自带出口：${routing.egress || '—'}` }]
+    case 'failed':
+      return [{ label: '出网代理', value: `下发失败：${routing.error || '原因未知'}` }]
+    default:
+      return []
+  }
 }

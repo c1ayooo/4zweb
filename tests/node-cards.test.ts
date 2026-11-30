@@ -55,20 +55,38 @@ test('a node without a sample says so instead of showing zeros', () => {
   assert.ok(html.includes('—'), 'the rings must render dashes for missing counters')
 })
 
-test('a node whose egress change has not applied yet says so on its card', () => {
+test('a node whose egress is not delivered yet says so on its card', () => {
   const node = { id: 'scan_6032', name: 'verify-node', transport: 'aop' } as NodeInfo
-  const pending = nodeCardData(node, { ...session, proxy_pending: true } as RemoteNode)
+  const pending = nodeCardData(node, { ...session, routing: { state: 'pending' } } as RemoteNode)
   const html = renderToStaticMarkup(React.createElement(NodeCards, {
     data: { ...pending, tone: 'warning' as const, label: '降级' }, ariaLabel: 'verify-node 的详情卡片',
   }))
-  for (const text of ['出网代理', '变更待生效']) {
-    assert.ok(html.includes(text), `the card must say the node is held for its egress change: missing ${text}`)
+  for (const text of ['出网代理', '待下发']) {
+    assert.ok(html.includes(text), `the card must say the egress is not delivered yet: missing ${text}`)
   }
-  // A node running the platform's default shows no such line.
-  const applied = nodeCardData(node, session)
+  // A delivered node shows no such line.
+  const applied = nodeCardData(node, { ...session, routing: { state: 'delivered' } } as RemoteNode)
   assert.ok(!renderToStaticMarkup(React.createElement(NodeCards, {
     data: { ...applied, tone: 'warning' as const, label: '降级' }, ariaLabel: 'verify-node 的详情卡片',
-  })).includes('变更待生效'))
+  })).includes('待下发'))
+})
+
+test('a node with its own exit or a failed delivery says so on its card', () => {
+  const node = { id: 'scan_6032', name: 'verify-node', transport: 'aop' } as NodeInfo
+  const inherited = nodeCardData(node, { ...session, routing: { state: 'inherited', egress: 'http://10.0.0.9:8080' } } as RemoteNode)
+  const html = renderToStaticMarkup(React.createElement(NodeCards, {
+    data: { ...inherited, tone: 'muted' as const, label: '在线' }, ariaLabel: 'verify-node 的详情卡片',
+  }))
+  for (const text of ['节点自带出口', 'http://10.0.0.9:8080']) {
+    assert.ok(html.includes(text), `the card must show the node's own exit: missing ${text}`)
+  }
+  const failed = nodeCardData(node, { ...session, routing: { state: 'failed', error: 'subscription unreachable' } } as RemoteNode)
+  const failedHtml = renderToStaticMarkup(React.createElement(NodeCards, {
+    data: { ...failed, tone: 'warning' as const, label: '降级' }, ariaLabel: 'verify-node 的详情卡片',
+  }))
+  for (const text of ['下发失败', 'subscription unreachable']) {
+    assert.ok(failedHtml.includes(text), `the card must carry the failure reason: missing ${text}`)
+  }
 })
 
 // 复现：环形图曾被减配成只有百分比，具体数值与说明只能去别处找。环的

@@ -5,7 +5,7 @@ import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import { settingsApplyNotice } from '@/lib/settings'
 import { useLoad, type AsyncState } from '@/lib/hooks'
-import { type NodeClashWrite, type NodeProxyView, type SettingsView } from '@/lib/types'
+import { type NodeClashWrite, type NodeProxyDelivery, type NodeProxyView, type SettingsView } from '@/lib/types'
 
 /** True when a proxy address names a clash subscription — the only case the
  *  policy options exist for (the engine balances the subscription's nodes). */
@@ -48,14 +48,12 @@ function nodeProxyProblem(url: string): string {
 }
 
 /**
- * The scanner egress default — the operator's cyber.yaml
- * `extensions.cyberhub.proxy`, the route every node of this instance starts
- * from (tunnel nodes included: the platform hands it to their launchers). A
+ * The node default egress — the operator's cyber.yaml `cyberhub.proxy`. A
  * project-level proxy (project settings 出网代理) overrides it per session;
- * this card sets what applies when a project has none. MITM is executed by
- * the harness proxy; the console never dials anything itself. The value is
- * read by scan at process start, so the response's restart notice is part of
- * the contract, not an error.
+ * this card sets what applies when a project has none. Saving pushes the
+ * value to every online node over the native traffic namespace at once: no
+ * restart, running turns keep their connections, new connections take the
+ * new exit. The delivery summary says where it landed.
  */
 export function NodeProxyCard({ settings }: { settings: AsyncState<SettingsView> }) {
   return (
@@ -63,7 +61,7 @@ export function NodeProxyCard({ settings }: { settings: AsyncState<SettingsView>
       {settings.error && <Callout tone="destructive">{settings.error}</Callout>}
       {settings.data?.node_proxy
         ? <ProxyEditor proxy={settings.data.node_proxy} settings={settings} />
-        : !settings.loading && <Callout tone="info">当前实例没有代理配置投影（旧版服务端）。节点出网代理需在 cyber.yaml 中手工编辑 extensions.cyberhub.proxy。</Callout>}
+        : !settings.loading && <Callout tone="info">当前实例没有代理配置投影（旧版服务端）。节点出网代理需在 cyber.yaml 中手工编辑 cyberhub.proxy。</Callout>}
     </div>
   )
 }
@@ -133,13 +131,18 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
       baseline.current = next.node_proxy?.proxy || ''
       setDraft(baseline.current)
       setApply(settingsApplyNotice(next))
+      // The save response's delivery summary is a pre-push snapshot: the
+      // fan-out lands moments later, so one delayed refresh makes the card
+      // say the outcome instead of the previous round's.
+      void api.settings().then(fresh => settings.setData(fresh)).catch(() => {})
+      window.setTimeout(() => { void api.settings().then(fresh => settings.setData(fresh)).catch(() => {}) }, 3000)
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { lock.current = false; setBusy(false) }
   }
 
   return (
     <Panel
       title="出网代理（节点默认）"
-      extra={<Badge variant="outline" size="sm">extensions.cyberhub.proxy · scan 启动时读取</Badge>}
+      extra={<Badge variant="outline" size="sm">cyberhub.proxy · 保存即在线下发</Badge>}
       bodyClassName="space-y-3"
       data-testid="node-proxy"
     >
@@ -152,7 +155,6 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
         <Badge size="sm" variant={proxy.configured ? 'success' : 'muted'}>
           {proxy.configured ? '已配置' : '直连（未配置）'}
         </Badge>
-        {proxy.env_override && <Badge size="sm" variant="warning">CYBER_PROXY 环境变量覆盖中</Badge>}
       </div>
 
       {proxy.reason && (
@@ -160,11 +162,6 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
           {proxy.reason}
         </Callout>
       )}
-
-      <p className="text-[12px] leading-relaxed text-ink-2">
-        所有扫描节点（含远程节点）的工具流量默认经此代理转发；某个项目在项目设置里配置了自己的出网代理时，
-        该项目以自己的为准。记录与拦截（MITM）发生在执行节点的代理内部，与上游选择无关。
-      </p>
 
       <Field
         label="代理地址"
@@ -236,23 +233,16 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
         </div>
       )}
 
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[12px] leading-relaxed">
-        <div className="flex min-w-0 items-baseline gap-1.5">
-          <dt className="shrink-0 text-ink-3">当前保存</dt>
-          <dd className="zrcin-break min-w-0 font-mono text-[11px] text-ink-2">
-            {proxy.configured ? proxy.proxy : '未配置（直连）'}
-          </dd>
-        </div>
-        {proxy.source && (
-          <div className="flex min-w-0 items-baseline gap-1.5">
-            <dt className="shrink-0 text-ink-3">生效来源</dt>
-            <dd className="zrcin-break min-w-0 text-[11px] text-ink-2">{proxy.source}</dd>
-          </div>
-        )}
-      </dl>
+      <div className="flex min-w-0 items-baseline gap-1.5 text-[12px] leading-relaxed">
+        <span className="shrink-0 text-ink-3">当前保存</span>
+        <span className="zrcin-break min-w-0 font-mono text-[11px] text-ink-2">
+          {proxy.configured ? proxy.proxy : '未配置（直连）'}
+        </span>
+      </div>
 
       {error && <p className="text-[12px] text-destructive" role="alert">{error}</p>}
       {apply && <Callout tone={apply.tone}>{apply.text}</Callout>}
+      <DeliverySummary delivery={proxy.delivery} />
 
       <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-2.5">
         <Button
@@ -274,9 +264,37 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
           重置
         </Button>
         <span className="text-[11px] text-ink-3">
-          保存后写入 cyber.yaml：代理地址 scan 启动时读取，需重启本机宿主；订阅策略随共享文档在线生效。
+          保存后立即下发到在线节点；在跑的回合不中断，新连接走新出口；订阅策略随共享文档在线生效。
         </span>
       </div>
     </Panel>
+  )
+}
+
+/** DeliverySummary is the honest answer to "did the value land": one count
+ *  for the delivered nodes, plus the rows that need attention — a node with
+ *  its own exit, or a failure with the engine's reason. */
+function DeliverySummary({ delivery }: { delivery?: NodeProxyDelivery }) {
+  if (!delivery) return null
+  const delivered = delivery.delivered?.length ?? 0
+  const inherited = delivery.inherited ?? []
+  const failed = delivery.failed ?? []
+  if (delivered === 0 && inherited.length === 0 && failed.length === 0) return null
+  return (
+    <div className="space-y-1 border-t border-hairline pt-2.5 text-[12px] leading-relaxed">
+      {delivered > 0 && (
+        <p className="text-ink-2">已送达 {delivered} 个节点。</p>
+      )}
+      {inherited.map(row => (
+        <p key={row.node} className="text-ink-2">
+          {row.node}：节点自带出口 <span className="font-mono text-[11px]">{row.egress || '—'}</span>，不覆盖。
+        </p>
+      ))}
+      {failed.map(row => (
+        <p key={row.node} className="text-destructive">
+          {row.node}：下发失败{row.error ? `：${row.error}` : ''}。再次保存即重试。
+        </p>
+      ))}
+    </div>
   )
 }
