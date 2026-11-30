@@ -1035,7 +1035,7 @@ function AccountPanel() {
   setPassBusy(true); setPassError(''); setPassNotice('')
   try {
    await api.updateAccount({ currentPassword: currentPass, newPassword: nextPass })
-   setPassNotice('密码已更新，当前会话仍然有效；下次登录请使用新密码。')
+   setPassNotice('密码已更新，其它设备上的登录已全部失效。')
    setCurrentPass(''); setNextPass(''); setConfirmPass('')
   } catch (e) {
    setPassError(e instanceof Error ? e.message : String(e))
