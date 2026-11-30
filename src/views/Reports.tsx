@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, CheckCircle2, Download, FileText, Plus, XCircle } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, Download, FileText, Plus, type LucideIcon, XCircle } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -622,6 +622,30 @@ function UnverifiedDialog({
  */
 type ReportBody = { text: string; refused?: undefined } | { text?: undefined; refused: string }
 
+/** One deliverable file behind the sheet header: the shared anchor shape. */
+function ReportFileLink({
+  report,
+  path,
+  label,
+  icon: Icon,
+}: {
+  report: ReportMeta
+  path: string
+  label: string
+  icon: LucideIcon
+}) {
+  return (
+    <a
+      className="inline-flex items-center gap-1 text-ink-2 hover:text-primary"
+      href={api.reportFileURL(report.id, path)}
+      target="_blank"
+      rel="noreferrer"
+    >
+      <Icon className="h-3 w-3" /> {label}
+    </a>
+  )
+}
+
 function ReportSheet({
   report,
   onOpenChange,
@@ -659,25 +683,16 @@ function ReportSheet({
                 <span className="zrcin-nums">生成 {fmtTime(report.created_at)}</span>
                 {report.finished_at && <span className="zrcin-nums">完成 {fmtTime(report.finished_at)}</span>}
                 {report.status === 'ready' ? (
-                  <a
-                    className="inline-flex items-center gap-1 text-ink-2 hover:text-primary"
-                    href={api.reportFileURL(report.id, 'index.md')}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <Download className="h-3 w-3" /> 下载 index.md
-                  </a>
+                  <>
+                    <ReportFileLink report={report} path="index.md" label="下载 index.md" icon={Download} />
+                    {report.kind === 'audit' && (
+                      <ReportFileLink report={report} path="log.md" label="调查日志" icon={FileText} />
+                    )}
+                  </>
                 ) : report.status === 'draft' ? (
                   <span>正文待生成</span>
                 ) : (
-                  <a
-                    className="inline-flex items-center gap-1 text-ink-2 hover:text-primary"
-                    href={api.reportFileURL(report.id, 'checks.json')}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <FileText className="h-3 w-3" /> checks.json
-                  </a>
+                  <ReportFileLink report={report} path="checks.json" label="checks.json" icon={FileText} />
                 )}
               </div>
             </>
@@ -861,7 +876,8 @@ function ReportSheetBody({ report, onOpenFact }: { report: ReportMeta; onOpenFac
   )
 }
 
-/** The four coverage categories (empty ones omitted) plus the per-tool checks. */
+/** The four coverage categories (empty ones omitted) plus the per-tool checks;
+ *  an audit record's reviewed scope leads when it names one. */
 function CoverageBody({
   view,
 }: {
@@ -876,6 +892,12 @@ function CoverageBody({
   const empty = categories.every(([, rows]) => rows.length === 0) && view.checks.length === 0
   return (
     <div className="space-y-1.5 text-[12px] leading-5">
+      {view.scope && (
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="shrink-0 text-ink-3">范围</span>
+          <span className="zrcin-break min-w-0 flex-1 text-ink-2">{view.scope}</span>
+        </p>
+      )}
       {empty ? (
         <p className="text-ink-3">记录为空：四类均无条目，也没有工具检查。</p>
       ) : (

@@ -42,8 +42,12 @@ export interface CoverageCheck {
   evidence?: string
 }
 
-/** The coverage record a ready report carries (`coverage.json`). */
+/** The coverage record a ready report carries (`coverage.json`). An audit
+ *  report's record additionally names the reviewed scope (`scope`) and the
+ *  auditor's confirmation (`reviewed`); the plain record has neither. */
 export interface CoverageRecord {
+  reviewed?: boolean
+  scope?: string
   examined?: string[]
   excluded?: string[]
   unsupported?: string[]
@@ -63,6 +67,8 @@ export interface CoverageRecord {
 export interface CoverageView {
   present: boolean
   damaged: boolean
+  /** The reviewed scope an audit record names; "" for a plain record. */
+  scope: string
   examined: string[]
   excluded: string[]
   unsupported: string[]
@@ -82,7 +88,7 @@ export function coverageStatusLabel(status: string): string {
 
 export function coverageView(record: CoverageRecord | null): CoverageView {
   if (!record) {
-    return { present: false, damaged: false, examined: [], excluded: [], unsupported: [], unresolved: [], checks: [] }
+    return { present: false, damaged: false, scope: '', examined: [], excluded: [], unsupported: [], unresolved: [], checks: [] }
   }
   const strings = (rows?: string[]) => (Array.isArray(rows) ? rows.filter((r) => typeof r === 'string') : [])
   const checks = Array.isArray(record.checks)
@@ -93,6 +99,7 @@ export function coverageView(record: CoverageRecord | null): CoverageView {
   return {
     present: true,
     damaged,
+    scope: typeof record.scope === 'string' ? record.scope.trim() : '',
     examined: strings(record.examined),
     excluded: strings(record.excluded),
     unsupported: strings(record.unsupported),

@@ -103,3 +103,26 @@ test('parseCoverageText separates a JSON object from damaged bytes', () => {
   assert.equal(parseCoverageText('42'), null)
   assert.throws(() => parseCoverageText('{not json'), SyntaxError)
 })
+
+test('an audit record carries its reviewed scope; a plain one has none', () => {
+  const audit = coverageView({
+    reviewed: true,
+    scope: 'examples/demo 的认证与订单模块',
+    examined: ['internal/auth/login.go'],
+    excluded: [],
+    unsupported: [],
+    unresolved: [],
+    checks: [{ tool: 'rg', status: 'completed', evidence: 'rg.txt' }],
+  })
+  assert.equal(audit.present, true)
+  assert.equal(audit.scope, 'examples/demo 的认证与订单模块')
+
+  // The plain contract has no scope field; absence renders as empty, never as
+  // a guessed label.
+  const plain = coverageView({ examined: [], excluded: [], unsupported: [], unresolved: [], checks: [] })
+  assert.equal(plain.scope, '')
+
+  // A non-string scope (hand-edited file) is treated as absent, not rendered.
+  const damaged = coverageView({ scope: 42 } as never)
+  assert.equal(damaged.scope, '')
+})
