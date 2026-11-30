@@ -17,6 +17,7 @@ import { RunSubagentsPanel } from '@/components/RunSubagents'
 import { RunFramesPanel } from '@/components/RunFrames'
 import { RunEvaluator } from '@/components/RunEvaluator'
 import { RunJevTakeover } from '@/components/RunJevTakeover'
+import { RunJevBackgroundPanel } from '@/components/RunJevBackground'
 import { RunCommandsPanel, RunHistoryPanel } from '@/components/RunNativeSession'
 import { TokenBreakdownCard } from '@/components/TokenBreakdownCard'
 import { api, ApiError } from '@/lib/api'
@@ -889,6 +890,25 @@ export function Runs({
                   </summary>
                   <div className="max-h-[38vh] space-y-4 overflow-y-auto overscroll-contain px-3 py-2">
                     <RunSubagentsPanel runID={current.id} />
+                  </div>
+                </RememberedRunDetails>
+              )}
+
+              {/* The JEV background learning after this turn ended: the Hub's
+                  persisted session history read by cursor, on one click. Its
+                  rows never reach the run journal, so the event stream and the
+                  breakdown cannot show them. */}
+              {current.session_id && (
+                <RememberedRunDetails
+                  key={`jevbg-${current.id}`}
+                  memoryKey={`runs.jevbg.${current.id}`}
+                  className="shrink-0 border-b border-hairline bg-surface-2/20"
+                >
+                  <summary className="cursor-pointer select-none px-3 py-2 text-[12px] text-ink-2 transition-colors hover:bg-surface-2/60">
+                    后台学习（JEV）
+                  </summary>
+                  <div className="max-h-[38vh] space-y-4 overflow-y-auto overscroll-contain px-3 py-2">
+                    <RunJevBackgroundPanel runID={current.id} />
                   </div>
                 </RememberedRunDetails>
               )}

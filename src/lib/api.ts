@@ -104,6 +104,7 @@ import type {
   RunSubagentKillResponse,
   RunSubagentsResponse,
   RunBackgroundResponse,
+  RunJevBackgroundResponse,
   RunFramesIndex,
   RunFrameBody,
   CommanderSessionView,
@@ -1049,6 +1050,10 @@ export const api = {
     get<RunCommandsResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/commands`),
   runBackground: (id: string) =>
     get<RunBackgroundResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/background`),
+  // The run session's post-turn JEV learning account (host session history,
+  // read by cursor on one click).
+  runJevBackground: (id: string) =>
+    get<RunJevBackgroundResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/jev-background`),
   // The model-request originals: a capped index, then one masked body.
   // The commander session: health read (/status verbatim) and the operator's
   // manual compaction. `unlock` is the operator's confirmation to cancel the
