@@ -2004,6 +2004,10 @@ export interface ReportMeta {
   source_digest: string
   findings: number
   run_id?: string
+  /** The contract this report was written against: `audit` for an audit
+   *  direction's report. Absent is the plain contract — old reports never
+   *  carried the field. */
+  kind?: 'audit'
   checks?: ReportCheck[]
   /** One bounded repair round per entry (4zdesign/29 ticket 16). Absent in
    *  reports that passed validation first try — and in old reports. */
