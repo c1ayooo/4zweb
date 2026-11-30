@@ -1073,6 +1073,53 @@ export interface RunBackgroundResponse {
   unresolved: RunBackgroundUnresolved[]
 }
 
+/** One Reflex usage class of the background-learning account. Absent numbers
+ *  were not model-reported; calls is always the finished rows seen. */
+export interface JevBackgroundUsageClass {
+  calls: number
+  input?: number
+  output?: number
+  total?: number
+  /** Calls whose usage the engine did not report. */
+  missing?: number
+  /** Rows with input/output but no total. */
+  missing_totals?: number
+}
+
+/** One background library transition (compiling / published / retired / failed / …). */
+export interface JevBackgroundLibraryChange {
+  state: string
+  reason?: string
+  reflex_id?: string
+  claim_id?: string
+  at?: string
+}
+
+/** GET /api/runs/{id}/jev-background — the run session's post-turn JEV learning and
+ *  compilation account, read from the Hub's persisted session history by cursor.
+ *  Numbers are model-reported; an absent one is unknown, not zero. */
+export interface RunJevBackgroundResponse {
+  run_id: string
+  session_id: string
+  source?: string
+  usage: {
+    judgment: JevBackgroundUsageClass
+    parameters: JevBackgroundUsageClass
+    claims: JevBackgroundUsageClass
+    compile: JevBackgroundUsageClass
+    total: JevBackgroundUsageClass
+  }
+  library?: JevBackgroundLibraryChange[]
+  library_dropped?: number
+  events_scanned: number
+  background_events: number
+  deduped?: number
+  unplaced?: number
+  skipped?: number
+  truncated?: boolean
+  dedupe_note?: string
+}
+
 /** POST /api/runs/{id}/background/{sid}/output — one attach snapshot of recent output. */
 export interface RunBackgroundOutputResponse {
   node: string
