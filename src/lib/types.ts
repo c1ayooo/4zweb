@@ -2079,7 +2079,8 @@ export interface RuleSourceResponse {
 export interface RuleSourceSyncResponse {
   started: boolean
   canceled?: boolean
-  target?: string
+  /** The commit a rollback started from. */
+  rollback?: string
   status?: RuleSourceStatus
 }
 

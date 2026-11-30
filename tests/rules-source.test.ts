@@ -22,6 +22,7 @@ interface Recorded {
 }
 let requests: Recorded[] = []
 let sourceView: any
+let sourceFailure = false
 
 const globals = globalThis as Record<string, any>
 const saved: Record<string, any> = {}
@@ -91,6 +92,9 @@ before(async () => {
   globals.fetch = async (url: string, init?: any) => {
     const path = String(url)
     const method = (init?.method ?? 'GET').toUpperCase()
+    if (sourceFailure && method === 'GET' && path.startsWith('/api/rules/source')) {
+      return json({ error: '规则源不可用' }, 500)
+    }
     if (path.startsWith('/api/rules/source')) {
       requests.push({ method, path, body: init?.body })
       if (method === 'PUT') {
@@ -124,6 +128,7 @@ afterEach(async () => {
     renderer = undefined
   })
   requests = []
+  sourceFailure = false
 })
 
 after(async () => {
@@ -177,10 +182,50 @@ test('a running pass offers cancel instead of a second start', async () => {
   await mount()
   assert.match(markup(), /同步中：下载规则包/)
   assert.ok(byTestId('rule-source-cancel'), 'cancel is the action while a pass runs')
-  assert.equal(byTestId('rule-source-sync'), undefined, 'no second start while one runs')
+  assert.equal(byTestId('rule-source-sync').props.disabled, true, 'no second start while one runs')
   await act(async () => { byTestId('rule-source-cancel').props.onClick() })
   await act(async () => { await Promise.resolve(); await Promise.resolve() })
   assert.ok(requests.some(r => r.method === 'POST' && r.path.endsWith('/api/rules/source/cancel')))
+})
+
+test('a failed first read never renders an editable empty form', async () => {
+  sourceFailure = true
+  await mount()
+  const text = markup()
+  assert.match(text, /读取规则源失败/)
+  assert.match(text, /规则源不可用/)
+  assert.equal(byTestId('rule-source-save'), undefined, 'no save from a state that never loaded')
+  assert.equal(byTestId('rule-source-sync'), undefined, 'no sync from a state that never loaded')
+})
+
+test('a failed pass keeps its reason visible', async () => {
+  sourceView = fixture({
+    state: {
+      last_result: {
+        at: '2026-12-01T00:00:00Z',
+        commit: 'abcdef1234567890',
+        status: 'failed',
+        added: 0,
+        updated: 0,
+        deleted: 0,
+        skipped: 0,
+        error: 'GitHub 令牌无效或已过期（HTTP 401）',
+      },
+    },
+  })
+  await mount()
+  const text = markup()
+  assert.match(text, /同步失败：GitHub 令牌无效或已过期/)
+  assert.match(text, /当前提交 abcdef12/, 'the applied commit stays visible after a failure')
+  assert.match(text, /新增 0/)
+})
+
+test('a never-synced source says so without inventing a schedule', async () => {
+  sourceView = fixture({ settings: { interval_hours: 0 }, state: { last_result: undefined } })
+  await mount()
+  const text = markup()
+  assert.match(text, /尚未同步/)
+  assert.ok(!text.includes('自动检查一次'), 'the field hint already explains the interval')
 })
 
 test('a save never sends an empty token, and clearing is explicit', async () => {

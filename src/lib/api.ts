@@ -1168,7 +1168,7 @@ export const api = {
   },
   rulesStatus: () => get<RulesStatus>('/api/rules/status'),
   // The GitHub rule source: its settings and the one pass the console triggers.
-  // "立即检查" and "立即同步" both call syncRuleSource; the server answers 409
+  // The pass checks the head first and applies a change; the server answers 409
   // with its live status when a pass is already running.
   ruleSource: () => get<RuleSourceResponse>('/api/rules/source'),
   saveRuleSource: (body: {
