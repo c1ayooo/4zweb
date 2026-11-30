@@ -272,7 +272,7 @@ const VIEW_ALIASES: Record<string, { view: ViewID; tab?: TabID }> = {
 // authorization request (Access), a stale goal receipt (状态) and one fact's
 // claim/review/evidence panel (图谱). All are the same param-on-existing-view
 // pattern as `run`/`intent` — no new route.
-const RECORD_KEYS = ['run', 'run_group', 'intent', 'vuln', 'call', 'session', 'id', 'goal', 'fact', 'report'] as const
+const RECORD_KEYS = ['run', 'run_group', 'intent', 'vuln', 'call', 'session', 'id', 'goal', 'fact', 'report', 'flow'] as const
 type RecordKey = (typeof RECORD_KEYS)[number]
 
 const RECORD_OWNERS: Record<RecordKey, ViewID> = {
@@ -294,6 +294,8 @@ const RECORD_OWNERS: Record<RecordKey, ViewID> = {
   // of the trace: leaving a report for its fact keeps this param on the history
   // entry, so Back reopens the same report instead of the bare list.
   report: 'reports',
+  // One captured exchange, opened selected on the traffic tab (证据 group).
+  flow: 'evidence',
 }
 
 /** `#new` opens the create-intent dialog; it is not a node selection. */
@@ -361,6 +363,7 @@ interface ViewRoute {
 function recordTab(view: ViewID, params: URLSearchParams): TabID | undefined {
   if (view === 'runs' && (params.get('run') || params.get('run_group'))) return 'runs'
   if (view === 'state' && (params.get('intent') || params.get('goal'))) return 'state'
+  if (view === 'evidence' && params.get('flow')) return 'traffic'
   return undefined
 }
 
@@ -639,6 +642,11 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
     openView('runs', { tab: 'runs', params: { run: runID, run_group: undefined } })
   }
 
+  /** Cross-page link: one captured exchange on the traffic tab (`?flow=`). */
+  function openFlow(ref: string) {
+    openView('evidence', { tab: 'traffic', params: { flow: ref } })
+  }
+
   /** Cross-page link: one authorization request on the access page (`?id=`). */
   function openAuthorization(requestID: string) {
     openView('access', { params: { id: requestID } })
@@ -774,7 +782,7 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
         boardAsync={boardAsync}
       />
     ) : view === 'evidence' ? (
-      <EvidenceHub tab={tab as EvidenceTab} onTab={selectTab} />
+      <EvidenceHub tab={tab as EvidenceTab} onTab={selectTab} flowRef={route.params.get('flow') ?? ''} />
     ) : view === 'assets' ? (
       <Assets />
     ) : view === 'vulns' ? (
@@ -1037,6 +1045,7 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
                 onSelect={select}
                 onNavigate={selectView}
                 onOpenRun={openRun}
+                onOpenFlow={openFlow}
                 onCreateIntent={() => setCreating(true)}
                 onRefresh={refresh}
                 onError={setRunsError}

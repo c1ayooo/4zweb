@@ -15,15 +15,18 @@ const EVIDENCE_TABS: readonly TabItem<EvidenceTab>[] = [
 export function EvidenceHub({
   tab,
   onTab,
+  flowRef,
 }: {
   tab: EvidenceTab
   onTab: (t: EvidenceTab) => void
+  /** Deep-linked flow (`?flow=<run>/<id>`): the traffic tab opens it selected. */
+  flowRef?: string
 }) {
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-background">
       <TabBar tabs={EVIDENCE_TABS} tab={tab} onTab={onTab} ariaLabel="证据" />
       <div className="isolate min-h-0 min-w-0 flex-1 overflow-hidden">
-        {tab === 'evidence' ? <EvidenceView /> : <Traffic />}
+        {tab === 'evidence' ? <EvidenceView /> : <Traffic initialFlow={flowRef} />}
       </div>
     </div>
   )
