@@ -49,6 +49,7 @@ import type {
   GlobalFence,
   FenceHitsResponse,
   LlmRouteView, LlmRouteWrite, LlmRouteSaveResult,
+  NodeDoctorReport,
   IOAObservations,
   Intent,
   Instruction,
@@ -444,6 +445,9 @@ export const api = {
   fenceHits: (filters: { source?: string; kind?: string; action?: string; limit?: number } = {}) =>
     get<FenceHitsResponse>(`/api/fence/hits${queryString(filters)}`),
   saveSettings: (body: Partial<SettingsView>) => put<SettingsView>('/api/settings', body),
+  /** 节点自检（POST /api/nodes/doctor）：一次操作员动作——doctor --online 会拿
+   *  真凭据出网测连接（模型与配了密钥的测绘源），没有自动轮询。 */
+  nodeDoctor: () => post<NodeDoctorReport>('/api/nodes/doctor'),
   // LLM 账号链（多账号路由）：读面只有 hint；写体 secret 只写，已知号留空 =
   // 保留已存值。PUT 的响应说 saved/queued，从不说节点已接受（确认在管理器里）。
   // 空链时服务端把两个 nil slice 编码成 null；在传输边界对齐到 TS 契约，
