@@ -2858,6 +2858,45 @@ export interface AccountUpdateResult {
   user: { uid: number; username: string }
 }
 
+/** One satisfied condition of a honeypot signature. */
+export interface AssetHoneypotMatch {
+  field: string
+  pattern: string
+  value?: string
+}
+
+/** One matching honeypot signature and its evidence. */
+export interface AssetHoneypotHit {
+  id: string
+  /** The product name; empty only for a signature that names no product. */
+  name?: string
+  confidence: number
+  matches: AssetHoneypotMatch[]
+  /** The observation that first saw this signature. The target's tool/run/at
+   *  name its highest-score observation; a signature added by a lower-scoring
+   *  run keeps that run's provenance here. */
+  tool?: string
+  run_id?: string
+  at?: string
+}
+
+/** One target's merged assessment, sourced to the run that produced it. */
+export interface AssetHoneypotTarget {
+  target: string
+  score: number
+  tool?: string
+  run_id?: string
+  at?: string
+  hits: AssetHoneypotHit[]
+}
+
+/** The display-only static honeypot hint a row, host or graph node carries.
+ *  It is never a fact: no ledger, report, review or ledger version reads it. */
+export interface AssetHoneypot {
+  score: number
+  targets: AssetHoneypotTarget[]
+}
+
 /** One domain/range row of the asset table (spec #1 工单6/#7). `tested` is
  *  the honest three-state reading: untouched | reached | concluded. */
 export interface AssetRow {
@@ -2880,6 +2919,8 @@ export interface AssetRow {
   passive_urls?: string[]
   tested: 'untouched' | 'reached' | 'concluded' | string
   last_seen?: string
+  /** Static honeypot hint; display only, never a fact. */
+  honeypot?: AssetHoneypot
 }
 
 export interface AssetHostDetail {
@@ -2895,6 +2936,8 @@ export interface AssetHostDetail {
   intents?: string[]
   last_seen?: string
   vulns: number
+  /** Static honeypot hint; display only, never a fact. */
+  honeypot?: AssetHoneypot
 }
 
 /** One path shape under a host, with its newest scope-rule verdict and the
@@ -2991,6 +3034,9 @@ export interface AssetGraphNode {
   ports?: string[]
   passive_urls?: string[]
   vuln_tags?: AssetGraphVulnTag[]
+  /** Static honeypot hint; a service node reads its own port, host/row nodes
+   *  aggregate their hosts. Display only. */
+  honeypot?: AssetHoneypot
 }
 
 /** contains = the hierarchy (项目卡片 → 行 → 主机 → 接口 → URL); hangs is the

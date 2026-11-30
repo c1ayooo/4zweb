@@ -6,11 +6,13 @@ import {
   fenceStateOf,
   fenceVariant,
   filterAssetRows,
+  honeypotBadge,
+  honeypotMatchLabel,
   kindLabel,
   statusSummary,
   testedOf,
 } from '../src/lib/assets.ts'
-import type { AssetRow } from '../src/lib/types.ts'
+import type { AssetHoneypot, AssetRow } from '../src/lib/types.ts'
 
 function row(over: Partial<AssetRow>): AssetRow {
   return {
@@ -125,4 +127,30 @@ test('kind labels distinguish ranges and IPs from domains', () => {
   assert.equal(kindLabel('host'), 'IP')
   assert.equal(kindLabel('range'), '网段')
   assert.equal(kindLabel('service'), '端口')
+})
+
+// The honeypot hint is display-only: an absent hint renders no badge, the
+// badge names the highest score and signature, and each evidence line says
+// which observed field matched. No fact, verdict or authorization is derived.
+test('honeypot badge is absent without a hint and names the evidence', () => {
+  assert.equal(honeypotBadge(undefined), undefined)
+  assert.equal(honeypotBadge({ score: 0.9, targets: [] }), undefined)
+  const hint: AssetHoneypot = {
+    score: 0.9,
+    targets: [{
+      target: '10.0.0.5:8080',
+      score: 0.9,
+      tool: 'gogo',
+      run_id: 'r_1',
+      at: '2026-12-01T10:00:00Z',
+      hits: [{
+        id: 'glastopf_default_page',
+        name: 'Glastopf',
+        confidence: 0.9,
+        matches: [{ field: 'http_body', pattern: 'My Resource/', value: 'welcome My Resource/' }],
+      }],
+    }],
+  }
+  assert.deepEqual(honeypotBadge(hint), { label: '疑似蜜罐', title: '最高 0.90 · Glastopf' })
+  assert.equal(honeypotMatchLabel(hint.targets[0].hits[0].matches[0]), 'HTTP 正文：welcome My Resource/')
 })
