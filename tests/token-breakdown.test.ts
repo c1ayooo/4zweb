@@ -44,6 +44,13 @@ test('the full breakdown maps commander / executor_total / combined / judge / al
       sniper: { calls: 1, input: 4, output: 2, total: 6 },
       total: { calls: 3, input: 32, output: 16, total: 48 },
     },
+    reflex: {
+      judgment: { calls: 1, input: 10, output: 5, total: 15 },
+      parameters: { calls: 1, input: 7, output: 3, total: 10 },
+      claims: { calls: 1, input: 14, output: 6, total: 20 },
+      compile: { calls: 2, input: 300, output: 30, total: 330 },
+      total: { calls: 5, input: 331, output: 44, total: 375 },
+    },
     combined: { runs: 7, input: 4000, output: 600, total: 4600 },
     all: { runs: 10, input: 4160, output: 640, total: 4800 },
   }
@@ -59,6 +66,11 @@ test('the full breakdown maps commander / executor_total / combined / judge / al
   // The scanner built-in workers are their own category, kept apart like the judges.
   assert.deepEqual(view.scanIntel.map((entry) => [entry.label, entry.text]), [['内建复核', '42'], ['指纹情报', '6']])
   assert.equal(view.scanIntelTotal.text, '48')
+  // The Reflex classes are their own group: judgment / parameters / claims /
+  // compile, summed into their own total, outside all (whose fixture value
+  // 4,800 does not include the 375).
+  assert.deepEqual(view.reflex.map((entry) => [entry.label, entry.text]), [['判断', '15'], ['参数提取', '10'], ['Claim 生成', '20'], ['编译', '330']])
+  assert.equal(view.reflexTotal.text, '375')
   assert.equal(view.all.text, '4,800')
   assert.equal(view.anyData, true)
   assert.deepEqual(view.missing, [])
@@ -70,10 +82,14 @@ test('missing judge fields degrade to — with a note, and executor falls back',
   assert.equal(view.judge[0].text, '—')
   assert.equal(view.judge[1].text, '—')
   assert.equal(view.judgeTotal.text, '—')
+  // 没有 JEV 行的项目：Reflex 四类同样缺席，写 —，不显示 0。
+  assert.deepEqual(view.reflex.map((entry) => entry.text), ['—', '—', '—', '—'])
+  assert.equal(view.reflexTotal.text, '—')
   assert.equal(view.all.text, '—')
   assert.equal(view.main[1].text, '800')
   assert.match(view.note, /部分分账未上报/)
   assert.match(view.note, /JEV/)
+  assert.match(view.note, /判断/)
   assert.match(view.note, /全部（含裁判·扫描复核）/)
 })
 
@@ -90,17 +106,18 @@ test('only-commander, all-zero and empty responses are all honest', () => {
     combined: { total: 0 },
     judge: { jev: { total: 0 }, llm: { total: 0 }, total: { total: 0 } },
     scan_intel: { verify: { total: 0 }, sniper: { total: 0 }, total: { total: 0 } },
+    reflex: { judgment: { total: 0 }, parameters: { total: 0 }, claims: { total: 0 }, compile: { total: 0 }, total: { total: 0 } },
     all: { total: 0 },
   }
   const zero = usageBreakdownView(zeroed)
   assert.equal(zero.anyData, true, 'a reported zero is data, not absence')
-  assert.ok([...zero.main, ...zero.judge, zero.judgeTotal, ...zero.scanIntel, zero.scanIntelTotal, zero.all].every((entry) => entry.text === '0'))
+  assert.ok([...zero.main, ...zero.judge, zero.judgeTotal, ...zero.scanIntel, zero.scanIntelTotal, ...zero.reflex, zero.reflexTotal, zero.all].every((entry) => entry.text === '0'))
   assert.equal(zero.note, '')
   assert.deepEqual(zero.missing, [])
 
   const empty = usageBreakdownView(undefined)
   assert.equal(empty.anyData, false)
-  assert.ok([...empty.main, ...empty.judge, empty.judgeTotal, ...empty.scanIntel, empty.scanIntelTotal, empty.all].every((entry) => entry.text === '—'))
+  assert.ok([...empty.main, ...empty.judge, empty.judgeTotal, ...empty.scanIntel, empty.scanIntelTotal, ...empty.reflex, empty.reflexTotal, empty.all].every((entry) => entry.text === '—'))
   assert.match(empty.note, /不估算、不补零/)
 
   const emptyObject = usageBreakdownView({})
@@ -169,16 +186,24 @@ const full = (): UsageBreakdown => ({
     llm: { calls: 2, input: 60, output: 20, total: 80 },
     total: { calls: 3, input: 160, output: 40, total: 200 },
   },
+  scan_intel: { verify: { total: 42 }, sniper: { total: 6 }, total: { total: 48 } },
+  reflex: {
+    judgment: { calls: 1, total: 15 },
+    parameters: { calls: 1, total: 10 },
+    claims: { calls: 1, total: 20 },
+    compile: { calls: 2, total: 330 },
+    total: { calls: 5, total: 375 },
+  },
   combined: { runs: 7, input: 4000, output: 600, total: 4600 },
   all: { runs: 10, input: 4160, output: 640, total: 4800 },
 })
 
 test('the card shows the labelled figures from the mock payload', async () => {
   const text = await render({ breakdown: full() })
-  for (const label of ['Token 记账', '指挥官', '执行者（含复核·报告）', '合计（指挥官+执行者）', '裁判', 'JEV', 'LLM', '扫描复核（线索）', '内建复核', '指纹情报', '扫描复核合计', '全部（含裁判·扫描复核）']) {
+  for (const label of ['Token 记账', '指挥官', '执行者（含复核·报告）', '合计（指挥官+执行者）', '裁判', 'JEV', 'LLM', '扫描复核（线索）', '内建复核', '指纹情报', '扫描复核合计', 'Reflex 接管', '判断', '参数提取', 'Claim 生成', '编译', 'Reflex 合计', '全部（含裁判·扫描复核）']) {
     assert.ok(text.includes(label), `missing label ${label}: ${text}`)
   }
-  for (const value of ['1,200', '3,400', '4,600', '120', '80', '200', '4,800']) {
+  for (const value of ['1,200', '3,400', '4,600', '120', '80', '200', '375', '4,800']) {
     assert.ok(text.includes(value), `missing figure ${value}: ${text}`)
   }
   assert.ok(!text.includes('Token 分账暂不可用'), text)
@@ -197,7 +222,9 @@ test('an all-zero but present payload renders real zeros', async () => {
     breakdown: {
       commander: { total: 0 }, executor_total: { total: 0 }, combined: { total: 0 },
       judge: { jev: { total: 0 }, llm: { total: 0 }, total: { total: 0 } },
-      scan_intel: { verify: { total: 0 }, sniper: { total: 0 }, total: { total: 0 } }, all: { total: 0 },
+      scan_intel: { verify: { total: 0 }, sniper: { total: 0 }, total: { total: 0 } },
+      reflex: { judgment: { total: 0 }, parameters: { total: 0 }, claims: { total: 0 }, compile: { total: 0 }, total: { total: 0 } },
+      all: { total: 0 },
     },
   })
   assert.ok(text.includes('"0"'), text)

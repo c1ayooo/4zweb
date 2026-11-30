@@ -65,6 +65,9 @@ export interface UsageBreakdownView {
   /** 扫描复核：内建复核 / 指纹情报，kept apart like the judges. */
   scanIntel: UsagePart[]
   scanIntelTotal: UsagePart
+  /** Reflex 接管的四类：判断 / 参数提取 / Claim 生成 / 编译，合计单列在 all 之外。 */
+  reflex: UsagePart[]
+  reflexTotal: UsagePart
   all: UsagePart
   /** True when at least one total was reported (including a real 0). */
   anyData: boolean
@@ -101,8 +104,13 @@ export function usageBreakdownView(breakdown?: UsageBreakdown | null): UsageBrea
   const intelVerify = part('intel-verify', '内建复核', breakdown?.scan_intel?.verify)
   const intelSniper = part('intel-sniper', '指纹情报', breakdown?.scan_intel?.sniper)
   const intelTotal = part('scan-intel', '扫描复核合计', breakdown?.scan_intel?.total)
+  const reflexJudgment = part('reflex-judgment', '判断', breakdown?.reflex?.judgment)
+  const reflexParameters = part('reflex-parameters', '参数提取', breakdown?.reflex?.parameters)
+  const reflexClaims = part('reflex-claims', 'Claim 生成', breakdown?.reflex?.claims)
+  const reflexCompile = part('reflex-compile', '编译', breakdown?.reflex?.compile)
+  const reflexTotal = part('reflex', 'Reflex 合计', breakdown?.reflex?.total)
   const all = part('all', '全部（含裁判·扫描复核）', breakdown?.all)
-  const parts = [commander, executor, combined, jev, llm, judgeTotal, intelVerify, intelSniper, intelTotal, all]
+  const parts = [commander, executor, combined, jev, llm, judgeTotal, intelVerify, intelSniper, intelTotal, reflexJudgment, reflexParameters, reflexClaims, reflexCompile, reflexTotal, all]
   const anyData = parts.some((entry) => entry.available)
   const missing = parts.filter((entry) => !entry.available).map((entry) => entry.label)
   let note = ''
@@ -119,6 +127,8 @@ export function usageBreakdownView(breakdown?: UsageBreakdown | null): UsageBrea
     judgeTotal,
     scanIntel: [intelVerify, intelSniper],
     scanIntelTotal: intelTotal,
+    reflex: [reflexJudgment, reflexParameters, reflexClaims, reflexCompile],
+    reflexTotal,
     all,
     anyData,
     missing,

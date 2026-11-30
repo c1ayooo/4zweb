@@ -879,13 +879,28 @@ export interface ScanIntelUsageBreakdown {
 }
 
 /**
+ * The JEV Reflex's own four classes: the judgment picking an entry point, the
+ * parameter extraction it may need, claim generation and compilation (the
+ * learning pipeline). Reported on its own — outside all, which keeps its
+ * documented contract (combined + judge + scan_intel).
+ */
+export interface ReflexUsageBreakdown {
+  judgment?: UsageBucket
+  parameters?: UsageBucket
+  claims?: UsageBucket
+  compile?: UsageBucket
+  total?: UsageBucket
+}
+
+/**
  * GET /api/usage/breakdown: project-level token accounting.
  *
  * Buckets: commander; executor (+ support = executor_total); judge (JEV / LLM
  * separate); combined = commander + executor_total (no judge); all = combined +
- * judge. Every number is model-reported — an absent bucket/field is unknown, not
- * zero, and the console must render it as "—". `sources` optionally explains
- * which journal/ledger inputs were available.
+ * judge + scan_intel; reflex reports its own four classes beside them. Every
+ * number is model-reported — an absent bucket/field is unknown, not zero, and
+ * the console must render it as "—". `sources` optionally explains which
+ * journal/ledger inputs were available.
  */
 export interface UsageBreakdown {
   commander?: UsageBucket
@@ -896,6 +911,8 @@ export interface UsageBreakdown {
   judge?: JudgeUsageBreakdown
   /** The scanner built-in verify/sniper workers' own spend. */
   scan_intel?: ScanIntelUsageBreakdown
+  /** The JEV Reflex's own four classes (judgment/parameters/claims/compile). */
+  reflex?: ReflexUsageBreakdown
   combined?: UsageBucket
   all?: UsageBucket
   sources?: Record<string, unknown>
