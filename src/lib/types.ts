@@ -1104,6 +1104,29 @@ export interface RunFrameBody extends RunFrameSummary {
 }
 
 /** POST /api/runs/{id}/background/{sid}/{kill,keep} — one operator disposition. */
+/** One live native subagent the engine's registry holds for the run's session. */
+export interface RunSubagentInstance {
+  session_id: string
+  label: string
+  type?: string
+  mode?: string
+  started_at?: string
+  status: string
+}
+
+/** GET /api/runs/{id}/subagents — the run session's live native subagents. */
+export interface RunSubagentsResponse {
+  node: string
+  instances: RunSubagentInstance[]
+}
+
+export interface RunSubagentKillResponse {
+  node: string
+  session: string
+  /** Whether the disposition line landed in the run journal. */
+  recorded: boolean
+}
+
 export interface RunBackgroundDispositionResponse {
   ok: boolean
   session: string

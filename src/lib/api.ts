@@ -100,6 +100,8 @@ import type {
   RetryResult,
   Run,
   RunBackgroundDispositionResponse,
+  RunSubagentKillResponse,
+  RunSubagentsResponse,
   RunBackgroundResponse,
   RunFramesIndex,
   RunFrameBody,
@@ -1050,6 +1052,10 @@ export const api = {
     get<RunFrameBody>(`${pbase()}/api/runs/${encodeURIComponent(id)}/frames${queryString({ index })}`),
   runBackgroundOutput: (id: string, sid: string) =>
     post<RunBackgroundOutputResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/background/${encodeURIComponent(sid)}/output`, {}),
+  runSubagents: (id: string) =>
+    get<RunSubagentsResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/subagents`),
+  runSubagentKill: (id: string, sid: string) =>
+    post<RunSubagentKillResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/subagents/${encodeURIComponent(sid)}/kill`, {}),
   runBackgroundKill: (id: string, sid: string) =>
     post<RunBackgroundDispositionResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/background/${encodeURIComponent(sid)}/kill`, {}),
   keepBackground: (id: string, sid: string) =>
