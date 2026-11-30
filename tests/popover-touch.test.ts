@@ -5,7 +5,7 @@
 // 忽略。这里把 `@radix-ui/react-popover` 换成一个小桩，按它真实的组合规则实现：
 // `onClick: composeEventHandlers(props.onClick, onOpenToggle)`，内部开合只在
 // `event.defaultPrevented === false` 时执行（dist/index.mjs:110 同一语义）。
-import { before, test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import React from 'react'
@@ -67,6 +67,12 @@ before(async () => {
   Popover = mod.Popover
   PopoverTrigger = mod.PopoverTrigger
   PopoverContent = mod.PopoverContent
+})
+
+// An unclosed Vite dev server keeps the event loop alive after the last test:
+// this file used to hang a force-exit-free `pnpm test` here.
+after(async () => {
+  await server?.close()
 })
 
 function mount(): ReactTestRenderer {
