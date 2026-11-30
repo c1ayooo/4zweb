@@ -27,6 +27,7 @@ import {
   useConfirm,
 } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
+import { RuleSourcePanel } from '@/components/RuleSourcePanel'
 import { api } from '@/lib/api'
 import { fmtBytes, severityLabel, severityVariant } from '@/lib/format'
 import { useDebounced, useLoad, usePoll } from '@/lib/hooks'
@@ -488,6 +489,11 @@ export function Rules() {
                     {current.id ? `${current.id} · ` : ''}{current.path}{current.size ? ` · ${fmtBytes(current.size)}` : ''}
                   </div>
                   {current.reason && <p className="zrcin-break text-[12px] leading-5 text-ink-2">{current.reason}</p>}
+                  {current.cves && current.cves.length > 0 && (
+                    <p className="zrcin-break font-mono text-[11px] leading-4 text-ink-3">
+                      CVE：{current.cves.join('、')}
+                    </p>
+                  )}
                   {current.kind === 'poc' && (
                     // What the scan pipeline selects this POC by. No built-in POC
                     // names a fingerprint, so this line matters most for a rule
@@ -604,6 +610,8 @@ export function Rules() {
               </Button>
             </div>
           </Panel>
+
+          <RuleSourcePanel />
         </div>
       </div>
     </Page>

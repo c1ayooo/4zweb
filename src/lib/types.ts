@@ -1964,6 +1964,9 @@ export interface Rule {
   /** The fingerprints a POC names in its finger field; the scan pipeline selects a POC by them. */
   fingers?: string[]
   tags?: string[]
+  /** The POC's info.classification.cve-id values, normalized by the server.
+   *  Fingerprints have none. */
+  cves?: string[]
   severity?: string
   protocol?: string
   /** What the node said about an instance file; empty until it reports. */
@@ -2019,6 +2022,65 @@ export interface RulesNodeState {
 export interface RulesStatus {
   reported: boolean
   state?: RulesNodeState
+}
+
+/** The GitHub rule source's saved settings. The token is never echoed; token_set
+ *  says whether one is stored. */
+export interface RuleSourceSettings {
+  repo: string
+  ref: string
+  token_set: boolean
+  proxy?: string
+  interval_hours: number
+}
+
+/** One sync's outcome. A failure names its category in error (token, rate
+ *  limit, network, validation); a skip names the file and why it was left. */
+export interface RuleSourceResult {
+  at: string
+  commit?: string
+  target?: string
+  status: 'synced' | 'unchanged' | 'failed' | 'canceled'
+  added: number
+  updated: number
+  deleted: number
+  skipped: number
+  skipped_files?: { path: string; reason: string }[]
+  error?: string
+  audit_error?: string
+  note?: string
+}
+
+/** The ownership manifest and the last pass's outcome. */
+export interface RuleSourceState {
+  repo?: string
+  ref?: string
+  commit?: string
+  previous_commit?: string
+  synced_at?: string
+  last_check_at?: string
+  files?: { path: string; kind: string; sha256: string }[]
+  last_result?: RuleSourceResult
+}
+
+export interface RuleSourceStatus {
+  running: boolean
+  phase?: string
+  started_at?: string
+  state: RuleSourceState
+  state_error?: string
+}
+
+export interface RuleSourceResponse {
+  settings: RuleSourceSettings
+  status: RuleSourceStatus
+}
+
+export interface RuleSourceSyncResponse {
+  started: boolean
+  canceled?: boolean
+  target?: string
+  status?: RuleSourceStatus
 }
 
 /** The latest verifier verdict on a mirrored vuln row. The library keeps only

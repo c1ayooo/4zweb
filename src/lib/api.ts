@@ -82,6 +82,8 @@ import type {
   PlaybooksResponse,
   Rule,
   RuleContent,
+  RuleSourceResponse,
+  RuleSourceSyncResponse,
   RulesStatus,
   PremisePolicy,
   PremisePolicyResponse,
@@ -1165,6 +1167,21 @@ export const api = {
     return upload<RuleUploadReport>(`/api/rules/upload${query}`, file)
   },
   rulesStatus: () => get<RulesStatus>('/api/rules/status'),
+  // The GitHub rule source: its settings and the one pass the console triggers.
+  // "立即检查" and "立即同步" both call syncRuleSource; the server answers 409
+  // with its live status when a pass is already running.
+  ruleSource: () => get<RuleSourceResponse>('/api/rules/source'),
+  saveRuleSource: (body: {
+    repo: string
+    ref: string
+    token?: string
+    clear_token?: boolean
+    proxy?: string
+    interval_hours: number
+  }) => put<RuleSourceResponse>('/api/rules/source', body),
+  syncRuleSource: () => post<RuleSourceSyncResponse>('/api/rules/source/sync', {}),
+  cancelRuleSource: () => post<RuleSourceSyncResponse>('/api/rules/source/cancel', {}),
+  rollbackRuleSource: () => post<RuleSourceSyncResponse>('/api/rules/source/rollback', {}),
   importTraffic: (path: string, fenceHosts: string[] = []) =>
     post<ImportResult>(`${pbase()}/api/traffic/import`, { path, fence_hosts: fenceHosts }),
   trafficImportPreview: (path: string) => post<ImportPreview>(`${pbase()}/api/traffic/import/preview`, { path }),
