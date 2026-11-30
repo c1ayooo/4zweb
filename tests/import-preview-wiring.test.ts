@@ -18,9 +18,16 @@ test('the preview step writes nothing', () => {
 test('the confirm carries the checked hosts and reports the fence count', () => {
   const source = read('components/assets/ImportDialog.tsx')
   assert.match(source, /api\.importTraffic\(path\.trim\(\), hosts\)/)
-  assert.match(source, /api\.importAssets\(path\.trim\(\), hosts\)/)
+  assert.match(source, /api\.importAssets\(path\.trim\(\), hosts, kind === 'passive' \? 'passive' : '', sourceName\)/)
   assert.match(source, /result\.fence_added/)
   assert.match(source, /加入围栏/)
+})
+
+test('the passive source never sends a fence selection', () => {
+  const source = read('components/assets/ImportDialog.tsx')
+  assert.match(source, /const hosts = kind === 'passive' \? \[\] : impact\.fenceHosts/)
+  assert.match(source, /被动测绘导入完成/)
+  assert.match(source, /待审队列/)
 })
 
 test('the asset page opens the import dialog and refreshes the table', () => {

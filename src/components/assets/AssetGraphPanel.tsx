@@ -16,7 +16,7 @@
 // know about.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Focus, MessageSquarePlus, Orbit, ShieldOff } from 'lucide-react'
+import { Focus, MessageSquarePlus, Orbit, ShieldCheck, ShieldOff } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -33,6 +33,7 @@ import {
   ToggleGroupItem,
   useConfirm,
 } from '@cyber/ui'
+import { AssetTags } from '@/components/assets/AssetTags'
 import { GraphCanvas, type GraphControls } from '@/components/GraphCanvas'
 import { GraphListView } from '@/components/graph/GraphListView'
 import { GraphMinimap } from '@/components/graph/GraphMinimap'
@@ -50,7 +51,7 @@ import {
   buildAssetOverviewModel,
   filterAssetModel,
 } from '@/lib/asset-graph'
-import { FENCE_LABELS, fenceStateOf, fenceVariant } from '@/lib/assets'
+import { FENCE_LABELS, fenceActionConfirm, fenceStateOf, fenceVariant } from '@/lib/assets'
 import { randomRequestKey } from '@/lib/directive'
 import { fmtInt, severityVariant } from '@/lib/format'
 import { useLoad } from '@/lib/hooks'
@@ -343,22 +344,20 @@ function AssetNodePanel({
     [instructions.data, assetKey],
   )
 
-  async function leaveFence() {
+  async function changeFence(action: 'join' | 'leave') {
     if (!node.asset_id || busy) return
-    const ok = await confirm({
-      title: `将 ${assetKey} 移出围栏？`,
-      description:
-        '移出后系统会登记一条停测指令并停掉这个资产正在运行的意图；之后对它的请求按围栏外处理，停测之后才到达的事实会被标注为「停测后」，而不是当作已有结论。',
-      confirmLabel: '移出围栏',
-      destructive: true,
-    })
+    const ok = await confirm(fenceActionConfirm(action, assetKey, node.fence))
     if (!ok) return
     setBusy(true)
     setError('')
     setReceipt('')
     try {
-      await api.changeAssetFence(node.asset_id, 'leave')
-      setReceipt(`已移出围栏：${assetKey} 的停测指令已登记，相关意图已停。`)
+      await api.changeAssetFence(node.asset_id, action)
+      setReceipt(
+        action === 'join'
+          ? `已加入围栏：${assetKey} 的放行规则已写入，继续测试意图已建立。`
+          : `已移出围栏：${assetKey} 的停测指令已登记，相关意图已停。`,
+      )
       instructions.reload()
       onChanged()
     } catch (e) {
@@ -400,6 +399,12 @@ function AssetNodePanel({
           {typeof node.urls === 'number' && node.urls > 0 && (
             <span><span className="zrcin-nums font-mono">{node.urls}</span> URL</span>
           )}
+          {(node.ports?.length ?? 0) > 0 && (
+            <span>端口 <span className="font-mono">{node.ports!.join(' / ')}</span></span>
+          )}
+          {(node.passive_urls?.length ?? 0) > 0 && (
+            <span><span className="zrcin-nums font-mono">{node.passive_urls!.length}</span> 个测绘 URL</span>
+          )}
         </div>
 
         {canFocus && (
@@ -413,22 +418,30 @@ function AssetNodePanel({
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setInstructionOpen(true)}>
               <MessageSquarePlus className="h-3.5 w-3.5" /> 添加指挥官指令
             </Button>
+            {isAsset && node.fence !== 'in_fence' && (
+              <Button size="sm" variant="outline" className="gap-1.5" disabled={busy} onClick={() => void changeFence('join')}>
+                {busy ? <Spinner size="sm" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                迁入围栏
+              </Button>
+            )}
             {isAsset && node.fence !== 'denied' && (
               <Button
                 size="sm"
-                variant="outline"
-                className="gap-1.5 text-destructive hover:text-destructive"
+                variant="destructive"
+                className="gap-1.5"
                 disabled={busy}
-                onClick={() => void leaveFence()}
+                onClick={() => void changeFence('leave')}
               >
                 {busy ? <Spinner size="sm" /> : <ShieldOff className="h-3.5 w-3.5" />}
-                {busy ? '移出中…' : '移出围栏'}
+                {node.fence === 'pending' ? '拒绝' : '移出围栏'}
               </Button>
             )}
           </div>
         )}
         {error && <Callout tone="destructive">{error}</Callout>}
         {receipt && <p className="text-[11.5px] leading-5 text-ink-2">{receipt}</p>}
+
+        <AssetTags tags={node.tags} assetId={node.asset_id} onChanged={onChanged} />
 
         {(node.vuln_tags?.length ?? 0) > 0 && (
           <section aria-label="漏洞标签">

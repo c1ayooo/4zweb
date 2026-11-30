@@ -102,6 +102,12 @@ test('one row per queued asset, with both decisions on it', () => {
   assert.match(empty, /待审资产（0）/)
 })
 
+test('an imported passive row carries its labels into the decision card', () => {
+  const html = renderList({ rows: [row({ tags: ['被动测绘', '来源:shodan'] })] })
+  assert.match(html, /被动测绘/)
+  assert.match(html, /来源:shodan/)
+})
+
 test('a read failure is a state with a retry, never an empty queue', () => {
   const html = renderList({ rows: [], error: '宿主不可达', onRetry: () => {} })
   assert.match(html, /读取失败：宿主不可达/)

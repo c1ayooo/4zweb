@@ -5,7 +5,7 @@
 
 import type { ImportPreview, ImportPreviewItem } from './types.ts'
 
-export type ImportKind = 'assets' | 'traffic'
+export type ImportKind = 'assets' | 'traffic' | 'passive'
 
 export interface ImportGroups {
   inFence: ImportPreviewItem[]
@@ -69,13 +69,32 @@ export function selectionImpact(preview: ImportPreview | undefined, selected: Re
 }
 
 export function importKindLabel(kind: ImportKind): string {
-  return kind === 'traffic' ? 'HAR 流量' : '扫描结果'
+  if (kind === 'traffic') return 'HAR 流量'
+  if (kind === 'passive') return '被动测绘'
+  return '扫描结果'
+}
+
+/** Passive rows may omit the source (fofa/hunter do); the operator must name
+ *  it when the stream does not carry exactly one. */
+export function passiveSourceProblem(preview: ImportPreview | undefined, sourceName: string): string | undefined {
+  if (preview?.kind !== 'passive') return undefined
+  if (sourceName.trim()) return undefined
+  const detected = preview.sources ?? []
+  if (detected.length === 1) return undefined
+  return detected.length === 0
+    ? '结果里没有来源名：填写这次测绘用的来源（例如 shodan、fofa、hunter）。'
+    : `结果包含多个来源（${detected.join('、')}）：填写一个来源名，或按来源拆分文件。`
 }
 
 /** What the confirm button refuses before the server sees it. */
-export function importConfirmProblem(preview: ImportPreview | undefined, path: string, busy: boolean): string | undefined {
+export function importConfirmProblem(
+  preview: ImportPreview | undefined,
+  path: string,
+  busy: boolean,
+  sourceName = '',
+): string | undefined {
   if (busy) return '正在导入…'
   if (!preview) return '先预览一次，确认这次导入会落什么。'
   if (!path.trim()) return '填写服务器上的文件路径。'
-  return undefined
+  return passiveSourceProblem(preview, sourceName)
 }

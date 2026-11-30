@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Boxes, Network, Search, ShieldAlert, Table2, Upload } from 'lucide-react'
+import { AlertTriangle, Boxes, Network, Search, ShieldAlert, ShieldCheck, ShieldOff, Table2, Upload } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -7,20 +7,29 @@ import {
   EmptyState,
   Input,
   SkeletonList,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
+  Spinner,
   ToggleGroup,
   ToggleGroupItem,
+  useConfirm,
 } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
 import { AssetGraphPanel } from '@/components/assets/AssetGraphPanel'
+import { AssetTags } from '@/components/assets/AssetTags'
 import { ImportDialog } from '@/components/assets/ImportDialog'
 import { api } from '@/lib/api'
 import {
   FENCE_LABELS,
+  allAssetTags,
   fenceStateOf,
+  fenceActionConfirm,
   fenceVariant,
   filterAssetRows,
   kindLabel,
@@ -55,10 +64,15 @@ export function Assets() {
   const [query, setQuery] = useState('')
   const search = useDebounced(query, 200)
   const [fence, setFence] = useState<FenceFilter>('')
+  const [tag, setTag] = useState('')
   const [view, setView] = useState<'table' | 'graph'>('graph')
   const table = usePoll(api.assetsTable, 10_000)
   const rows = table.data?.rows ?? []
-  const filtered = useMemo(() => filterAssetRows(rows, { query: search, fence }), [rows, search, fence])
+  const tags = useMemo(() => allAssetTags(rows), [rows])
+  const filtered = useMemo(
+    () => filterAssetRows(rows, { query: search, fence, tag }),
+    [rows, search, fence, tag],
+  )
   const [selected, setSelected] = useState<string>('')
   const [unlinkedOpen, setUnlinkedOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -126,6 +140,21 @@ export function Assets() {
                   {chip.label}
                 </Button>
               ))}
+              {tags.length > 0 && (
+                <Select value={tag || '__all__'} onValueChange={(value) => setTag(value === '__all__' ? '' : value)}>
+                  <SelectTrigger className="h-8 w-[150px]" aria-label="按标签筛选">
+                    <span>{tag || '全部标签'}</span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">全部标签</SelectItem>
+                    {tags.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {item}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           )}
         </div>
@@ -214,6 +243,7 @@ export function Assets() {
           rowKey={selected}
           onClose={() => setSelected('')}
           onGraph={openGraph}
+          onChanged={table.reload}
         />
       )}
       {unlinkedOpen && <UnlinkedVulnsSheet onClose={() => setUnlinkedOpen(false)} />}
@@ -291,30 +321,90 @@ function AssetTableRow({ row, onOpen }: { row: AssetRow; onOpen: () => void }) {
   )
 }
 
-function AssetDetailSheet({ rowKey, onClose, onGraph }: { rowKey: string; onClose: () => void; onGraph: () => void }) {
+function AssetDetailSheet({
+  rowKey,
+  onClose,
+  onGraph,
+  onChanged,
+}: {
+  rowKey: string
+  onClose: () => void
+  onGraph: () => void
+  onChanged: () => void
+}) {
   const detail = useLoad(() => api.assetDetail(rowKey), [rowKey])
+  const confirm = useConfirm()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const row = detail.data?.row
+  const fence = row ? fenceStateOf(row) : 'unregistered'
+
+  async function changeFence(action: 'join' | 'leave') {
+    if (!row?.asset_id || busy) return
+    const ok = await confirm(fenceActionConfirm(action, row.key, fence))
+    if (!ok) return
+    setBusy(true)
+    setError('')
+    try {
+      await api.changeAssetFence(row.asset_id, action)
+      detail.reload()
+      onChanged()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <Sheet open onOpenChange={(open) => { if (!open) onClose() }}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-3xl">
         <SheetHeader className="border-b border-hairline px-4 py-3">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <SheetTitle className="zrcin-break min-w-0 flex-1 font-mono text-[14px]">{rowKey}</SheetTitle>
+            {row?.asset_id && fence !== 'in_fence' && (
+              <Button size="xs" variant="outline" className="gap-1" disabled={busy} onClick={() => void changeFence('join')}>
+                {busy ? <Spinner size="sm" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                迁入围栏
+              </Button>
+            )}
+            {row?.asset_id && fence !== 'denied' && (
+              <Button
+                size="xs"
+                variant="destructive"
+                className="gap-1"
+                disabled={busy}
+                onClick={() => void changeFence('leave')}
+              >
+                <ShieldOff className="h-3.5 w-3.5" />
+                {fence === 'pending' ? '拒绝' : '迁出围栏'}
+              </Button>
+            )}
             <Button size="xs" variant="outline" className="gap-1" onClick={onGraph}>
               <Network className="h-3.5 w-3.5" /> 图谱
             </Button>
           </div>
+          {error && <Callout tone="destructive" className="mt-2">{error}</Callout>}
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin]">
           {detail.loading && <SkeletonList count={5} />}
           {detail.error && <Callout tone="destructive">{detail.error}</Callout>}
-          {detail.data && <DetailBody detail={detail.data} />}
+          {detail.data && (
+            <DetailBody
+              detail={detail.data}
+              onChanged={() => {
+                detail.reload()
+                onChanged()
+              }}
+            />
+          )}
         </div>
       </SheetContent>
     </Sheet>
   )
 }
 
-function DetailBody({ detail }: { detail: AssetDetail }) {
+function DetailBody({ detail, onChanged }: { detail: AssetDetail; onChanged: () => void }) {
   const { row } = detail
   const tested = testedOf(row)
   return (
@@ -327,6 +417,19 @@ function DetailBody({ detail }: { detail: AssetDetail }) {
         )}
         <span className="text-[11px] text-ink-3">{kindLabel(row.kind)} · {row.host_count} 主机 · {row.requests} 请求</span>
       </div>
+
+      {((row.ports?.length ?? 0) > 0 || (row.passive_urls?.length ?? 0) > 0) && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-ink-2">
+          {(row.ports?.length ?? 0) > 0 && (
+            <span>端口 <span className="font-mono">{row.ports!.join(' / ')}</span></span>
+          )}
+          {(row.passive_urls?.length ?? 0) > 0 && (
+            <span><span className="zrcin-nums font-mono">{row.passive_urls!.length}</span> 个测绘 URL</span>
+          )}
+        </div>
+      )}
+
+      <AssetTags tags={row.tags} assetId={row.asset_id} onChanged={onChanged} />
 
       <section aria-label="主机">
         <h3 className="zrcin-section-title mb-1.5">主机（{detail.hosts.length}）</h3>

@@ -1200,9 +1200,19 @@ export const api = {
   httpFlow: (ref: string) => get<HTTPFlow>(`${pbase()}/api/traffic/flow${queryString({ ref })}`),
   httpFlowURL: (ref: string) =>
     `${pbase()}/api/traffic/flow${queryString({ ref, download: 1 })}`,
-  importAssets: (path: string, fenceHosts: string[] = []) =>
-    post<ImportResult>(`${pbase()}/api/assets/import`, { path, fence_hosts: fenceHosts }),
-  assetImportPreview: (path: string) => post<ImportPreview>(`${pbase()}/api/assets/import/preview`, { path }),
+  importAssets: (path: string, fenceHosts: string[] = [], source = '', sourceName = '') =>
+    post<ImportResult>(`${pbase()}/api/assets/import`, {
+      path,
+      fence_hosts: fenceHosts,
+      ...(source ? { source } : {}),
+      ...(sourceName ? { source_name: sourceName } : {}),
+    }),
+  assetImportPreview: (path: string, source = '', sourceName = '') =>
+    post<ImportPreview>(`${pbase()}/api/assets/import/preview`, {
+      path,
+      ...(source ? { source } : {}),
+      ...(sourceName ? { source_name: sourceName } : {}),
+    }),
 
 
   // 资产页投影（spec #1 工单6/#7）：表格一行一个域名，详情下钻该行。
@@ -1219,6 +1229,9 @@ export const api = {
    *  instruction and stops the row's running directions server-side. */
   changeAssetFence: (id: string, action: 'join' | 'leave') =>
     post<{ asset: unknown }>(`${pbase()}/api/assets/${encodeURIComponent(id)}/fence`, { action }),
+  /** Operator tag edits on one asset row: one add/remove set per save. */
+  updateAssetTags: (id: string, add: string[] = [], remove: string[] = []) =>
+    post<{ asset: unknown }>(`${pbase()}/api/assets/${encodeURIComponent(id)}/tags`, { add, remove }),
   /** The fence-out pending queue: assets waiting for the operator's
    *  join/reject decision; the resolve endpoint takes ids in one batch. */
   fencePending: (options?: RequestOptions) =>
