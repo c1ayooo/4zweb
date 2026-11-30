@@ -140,6 +140,10 @@ import type {
   ShellRegistration,
   ShellOp,
   ShellOpResult,
+  OpsConnectionView,
+  OpsConnectionInput,
+  OpsReceipt,
+  OpsCredentialFact,
   EgressCurrent,
   ToolCatalog,
   ToolAction,
@@ -659,6 +663,22 @@ export const api = {
   forgetShell: (id: string) => del<{ deleted: boolean }>(`${pbase()}/api/shells/${encodeURIComponent(id)}`),
   runShellOp: (id: string, body: { node_id?: string; op: ShellOp }) =>
     post<ShellOpResult>(`${pbase()}/api/shells/${encodeURIComponent(id)}/op`, body),
+
+  // ---- project: remote operations (4zops) ----
+  //
+  // The ledger hands plaintext credentials to the logged-in operator; list and
+  // detail are no-store on the server. Every write is operator-only.
+  opsConnections: () => get<{ connections: OpsConnectionView[] }>(`${pbase()}/api/ops/connections`),
+  opsConnection: (id: string) => get<{ connection: OpsConnectionView }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}`),
+  createOpsConnection: (body: OpsConnectionInput) => post<{ connection: OpsConnectionView }>(`${pbase()}/api/ops/connections`, body),
+  updateOpsConnection: (id: string, body: OpsConnectionInput) =>
+    put<{ connection: OpsConnectionView }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}`, body),
+  deleteOpsConnection: (id: string) => del<{ deleted: boolean }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}`),
+  probeOpsConnection: (id: string, body: { node_id?: string } = {}) =>
+    post<{ receipt: OpsReceipt }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}/probe`, body),
+  opsCredentialFacts: () => get<{ facts: OpsCredentialFact[] }>(`${pbase()}/api/ops/credential-facts`),
+  opsCredentialPrefill: (id: string) =>
+    get<{ prefill: { host: string; username: string } }>(`${pbase()}/api/ops/credential-facts/${encodeURIComponent(id)}/prefill`),
 
   // ---- instance: the node ingress (docs/14) ----
   //

@@ -3,7 +3,6 @@
 // this page. It is presentational: the page owns polling and the api calls, so
 // the rail renders the same with a stubbed api in tests.
 import { useState } from 'react'
-import { Check, Copy } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -21,6 +20,7 @@ import {
   ToggleGroupItem,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
+import { CopyButton } from '@/components/CopyButton'
 import type { CreatedEnrollment, DeployJob, DistStatus, EnrollmentView, RelayState, SshDeployRequest } from '@/lib/types'
 
 export type DeployMode = 'command' | 'ssh' | 'direct'
@@ -66,39 +66,6 @@ const RECIPES: { key: Recipe; label: string; hint: string; command: string; avai
     available: (d) => d?.scan_capture ?? false,
   },
 ]
-
-// copyText is best effort: the command is visible either way, and a browser
-// without the async clipboard API must not turn a copy into an error page.
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
-  }
-}
-
-function CopyButton({ text, label = '复制', disabled, title }: { text: string; label?: string; disabled?: boolean; title?: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <Button
-      size="xs"
-      variant="ghost"
-      disabled={disabled}
-      title={title}
-      aria-label={label}
-      onClick={async () => {
-        if (await copyText(text)) {
-          setCopied(true)
-          window.setTimeout(() => setCopied(false), 1200)
-        }
-      }}
-    >
-      {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-      <span aria-live="polite">{copied ? '已复制' : label}</span>
-    </Button>
-  )
-}
 
 const STEP_MARK: Record<string, string> = { pending: '·', running: '›', done: '✓', failed: '✗' }
 

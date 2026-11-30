@@ -3778,3 +3778,101 @@ export interface ProjectDeleteReceipt {
   sessions_purged?: number
   errors?: string[]
 }
+
+// ---- remote operations (4zops): connection ledger ----
+
+/** Closed connection kinds the console renders as two groups (SSH / database). */
+export type OpsKind = 'ssh' | 'mysql' | 'postgres' | 'mssql' | 'redis' | 'mongodb'
+export type OpsAuth = 'password' | 'key'
+export type OpsSourceKind = 'fact' | 'manual'
+
+export interface OpsSource {
+  kind: OpsSourceKind
+  fact_id?: string
+  operator?: string
+}
+
+export interface OpsProbeRecord {
+  at: string
+  ok: boolean
+  fingerprint?: string
+  version?: string
+  error_code?: string
+  error_message?: string
+}
+
+/** A sealed ledger row as the API shows it. The credential is plaintext on
+ *  list/detail by the operator's explicit decision; operation responses do not
+ *  carry it. */
+export interface OpsConnectionView {
+  id: string
+  kind: OpsKind
+  host: string
+  port: number
+  username?: string
+  auth: OpsAuth
+  database?: string
+  fingerprint?: string
+  allow_write: boolean
+  revision: number
+  source: OpsSource
+  source_run_id?: string
+  origin_fact_id?: string
+  origin_run_id?: string
+  /** deleted | withdrawn | rejected, when the source fact is no longer usable. */
+  source_state?: string
+  source_note?: string
+  last_probe?: OpsProbeRecord
+  created_by: string
+  updated_by: string
+  created_at: string
+  updated_at: string
+  credential?: { password?: string; private_key?: string; passphrase?: string }
+  credential_error?: string
+}
+
+export interface OpsCredentialInput {
+  password?: string
+  private_key?: string
+  passphrase?: string
+}
+
+/** Shared by manual create and edit; `revision` is the row the form was based
+ *  on. `fact_id` is optional provenance for an entry prefilled from an
+ *  unclassified credential fact. */
+export interface OpsConnectionInput {
+  kind: OpsKind
+  host: string
+  port: number
+  username?: string
+  auth: OpsAuth
+  database?: string
+  fingerprint?: string
+  allow_write?: boolean
+  revision?: number
+  fact_id?: string
+  credential?: OpsCredentialInput
+}
+
+export interface OpsReceipt {
+  request_id?: string
+  op?: string
+  ok: boolean
+  fingerprint?: string
+  trust?: 'first_trust' | 'trusted'
+  version?: string
+  error?: { code: string; message: string }
+}
+
+/** One cred fact without a structured connection block. */
+export interface OpsCredentialFact {
+  id: string
+  title: string
+  summary?: string
+  run_id?: string
+  entity_ref?: string
+  tags?: string[]
+  created_at: string
+  host?: string
+  username?: string
+}

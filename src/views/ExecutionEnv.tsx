@@ -11,15 +11,17 @@ import { api } from '@/lib/api'
 import { Nodes } from './Nodes'
 import { ReplView, TerminalView } from './Terminal'
 import { Shells } from './Shells'
+import { Ops } from './Ops'
 import { Toolbox } from './Toolbox'
 
-export type RuntimeTab = 'nodes' | 'terminal' | 'repl' | 'shells' | 'toolbox' | 'proxy'
+export type RuntimeTab = 'nodes' | 'terminal' | 'repl' | 'shells' | 'ops' | 'toolbox' | 'proxy'
 
 const RUNTIME_TABS: readonly TabItem<RuntimeTab>[] = [
   { id: 'nodes', label: '节点' },
   { id: 'terminal', label: '终端' },
   { id: 'repl', label: 'REPL' },
   { id: 'shells', label: 'WebShell' },
+  { id: 'ops', label: '远程操作' },
   { id: 'toolbox', label: '工具与能力' },
   { id: 'proxy', label: '代理' },
 ]
@@ -46,6 +48,8 @@ export function ExecutionEnv({
           <ReplView />
         ) : tab === 'shells' ? (
           <Shells />
+        ) : tab === 'ops' ? (
+          <Ops />
         ) : tab === 'proxy' ? (
           <div className={cn('w-full space-y-3', pageBodyPad, pageGutter)} data-testid="proxy-tab-body">
             <NodeProxyCard settings={settings} />
