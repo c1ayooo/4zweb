@@ -885,7 +885,7 @@ function ExecutorPanel({
 }: {
   board: BoardResponse
   runs: Run[]
-  bound: { id: string; transport?: string; endpoint?: string; bin?: string }[]
+  bound: { id: string; endpoint?: string }[]
   defaultNode: string
   onNavigate?: (view: string) => void
   className?: string
@@ -1022,7 +1022,7 @@ function ExecutorPanel({
               size="sm"
               variant={n.id === defaultNode ? 'primary' : 'secondary'}
               className="font-mono"
-              title={n.transport === 'aop' ? n.endpoint : n.bin}
+              title={n.endpoint}
             >
               {n.id}
               {n.id === defaultNode ? ' · 首选' : ''}
@@ -1831,7 +1831,7 @@ function Onboarding({
 }: {
   project?: ProjectInfo
   scope: string
-  bound: { id: string; transport?: string }[]
+  bound: { id: string; endpoint?: string }[]
   defaultNode: string
   deciderPaused: boolean
   canStart: boolean
