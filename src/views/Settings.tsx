@@ -636,12 +636,11 @@ export function ReconCard({ settings }: { settings: AsyncState<SettingsView> }) 
    else if(tavilyKey.trim()) write.tavily_key = tavilyKey.trim()
    if(sourceDirty){
     const sources: NonNullable<NonNullable<SettingsView['recon_write']>['sources']> = {}
+    // 清除按钮会把该来源的输入同步置空，所以 entry 全覆盖：清除态与填了新值的
+    // 来源都从这里出。
     for(const [name, value] of Object.entries(sourceKeys)){
      if(sourceClears[name]) sources[name] = { clear: true }
      else if(value.trim()) sources[name] = { key: value.trim() }
-    }
-    for(const name of Object.keys(sourceClears)){
-     if(sourceClears[name] && !sources[name]) sources[name] = { clear: true }
     }
     if(Object.keys(sources).length > 0) write.sources = sources
    }
