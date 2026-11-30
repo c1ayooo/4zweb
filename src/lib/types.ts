@@ -2280,6 +2280,16 @@ export interface SettingsView {
   provider?: string
   context_window?: number
   max_tokens?: number
+  /** 扫描器内建复核三态（scan.verify）：on/off/default（跟随引擎默认） */
+  scan_verify?: { mode: 'on' | 'off' | 'default'; source?: string; raw?: string }
+  /** 只写输入。nil = 不动；default = 清掉显式设置回到跟随引擎默认 */
+  scan_verify_write?: { mode: 'on' | 'off' | 'default' }
+  /** 模型请求原件开关（agent.capture_provider_frames，共享键）：默认关；在线生效 */
+  capture_provider_frames?: boolean
+  /** 只写输入。nil = 不动 */
+  capture_provider_frames_write?: boolean
+  /** 模型请求代理（llm.proxy），读回打码；空 = 直连。PUT 掩码回传 = 保留已存凭据 */
+  proxy?: string
   configured: boolean
   /** The harness profile file the form edits (~/.cyber/cyber.yaml). */
   path: string
@@ -3133,6 +3143,8 @@ export interface LlmRouteConnection {
   model: string
   context_window?: number
   max_tokens?: number
+  /** 模型请求代理（llm.proxy），读回打码（凭据段是 ***）；保存回掩码 = 保留已存凭据 */
+  proxy?: string
   disabled?: boolean
 }
 
@@ -3153,6 +3165,8 @@ export interface LlmRouteCurrent {
   base_url?: string
   model?: string
   provider?: string
+  /** 当前连接的代理，打码形态；空 = 直连 */
+  proxy?: string
   configured: boolean
 }
 

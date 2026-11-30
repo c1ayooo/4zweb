@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Activity, Cable, Eye, EyeOff, FolderCog, KeyRound, Puzzle, ShieldCheck, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Callout, EmptyState, Input, Skeleton, Spinner, Switch, Textarea } from '@cyber/ui'
+import { Badge, Button, Callout, EmptyState, Input, Skeleton, Spinner, Switch, Textarea, Select, SelectContent, SelectItem, SelectTrigger } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
 import { GuardrailPolicyCard } from '@/components/GuardrailPolicyCard'
 import { RouteChainCard } from '@/components/RouteChainCard'
@@ -100,6 +100,7 @@ export function SettingsPage() {
    <SettingsTabs tab={tab} onTab={setTab} />
    <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-4">
     <RouteChainCard route={route} settings={settings} />
+    {settings.data && <CaptureFramesPanel settings={settings} />}
    </div>
    <div role="tabpanel" id="settings-panel-extensions" aria-labelledby="settings-tab-extensions" hidden={tab !== 'extensions'} className="space-y-4">
     <ExtensionsPanel settings={settings} />
@@ -108,6 +109,7 @@ export function SettingsPage() {
     <div className="grid items-stretch gap-4 @3xl:grid-cols-2">
      <ReviewDefaultPanel runtime={runtime} />
      <RuntimeConcurrencyPanel runtime={runtime} />
+     {settings.data && <ScanVerifyCard settings={settings} />}
      {settings.data?.guardrail && (
       <div className="@3xl:col-span-2">
        <GuardrailPolicyCard guardrail={settings.data.guardrail} jev={settings.data.jev} settings={settings} />
@@ -515,6 +517,119 @@ export function TrafficRetentionPanel({ settings }: { settings: AsyncState<Setti
    {settings.error && <Callout tone="warning">读取设置失败：{settings.error}</Callout>}
   </div>
  </Panel>
+}
+
+/** 保留模型请求原件（agent.capture_provider_frames）：默认关；在线生效，
+ *  所有节点（含远程）生效。原件是逐字节的请求/响应帧——敏感、占空间，两句
+ *  话照实说，不做自动轮询也不代操作员决定。 */
+export function CaptureFramesPanel({ settings }: { settings: AsyncState<SettingsView> }) {
+ const [busy, setBusy] = useState(false)
+ const [error, setError] = useState('')
+ const [notice, setNotice] = useState('')
+ const on = settings.data?.capture_provider_frames === true
+
+ async function toggle(next: boolean) {
+  if (busy) return
+  setBusy(true); setError(''); setNotice('')
+  try {
+   const saved = await api.saveSettings({ capture_provider_frames_write: next })
+   settings.setData(saved)
+   const applied = saved.requires_restart ? '需重启本机宿主后生效。' : saved.applied === 'online' ? '已在线应用，所有节点生效。' : saved.applied === 'restart' ? '本机宿主重启中，就绪后生效。' : '已保存。'
+   setNotice(next ? `已打开。${applied}` : `已关闭。${applied}`)
+  } catch (e) {
+   setError(`保存失败：${e instanceof Error ? e.message : String(e)}`)
+  } finally {
+   setBusy(false)
+  }
+ }
+
+ return (
+  <Panel
+   title="保留模型请求原件"
+   extra={<Badge variant="outline" size="sm">agent.capture_provider_frames</Badge>}
+   bodyClassName="space-y-3"
+  >
+   <div className="flex items-center gap-3 rounded-lg border border-hairline bg-surface-2/40 p-3">
+    <Switch
+     id="capture-frames"
+     checked={on}
+     disabled={busy || settings.loading}
+     onCheckedChange={(next) => void toggle(next)}
+    />
+    <label htmlFor="capture-frames" className="min-w-0 flex-1 cursor-pointer text-ui text-ink-2">
+     <span className="block font-medium text-ink">{settings.loading ? '读取中…' : on ? '开启' : '关闭（默认）'}</span>
+    </label>
+   </div>
+   <p className="text-caption text-ink-3">
+    原件是逐字节的模型请求与响应，可能含敏感内容，且每轮约几十 KB 起、随会话增长。
+   </p>
+   <div aria-live="polite" className="space-y-2">
+    {notice && <Callout tone="success">{notice}</Callout>}
+    {error && <Callout tone="destructive">{error}</Callout>}
+    {settings.error && <Callout tone="warning">读取设置失败：{settings.error}</Callout>}
+   </div>
+  </Panel>
+ )
+}
+
+/** 扫描器内建复核（scan.verify）的三态卡：跟随引擎默认（配置了模型即开）、
+ *  显式开、显式关。scan 启动时读取，保存需要重启本机宿主——响应的
+ *  requires_restart/restart_reason 如实转述，不以「已应用」掩盖。 */
+export function ScanVerifyCard({ settings }: { settings: AsyncState<SettingsView> }) {
+ const [busy, setBusy] = useState(false)
+ const [error, setError] = useState('')
+ const [notice, setNotice] = useState('')
+ const view = settings.data?.scan_verify
+ const known = view !== undefined
+
+ async function save(mode: 'on' | 'off' | 'default') {
+  if (busy || !known) return
+  setBusy(true); setError(''); setNotice('')
+  try {
+   const saved = await api.saveSettings({ scan_verify_write: { mode } })
+   settings.setData(saved)
+   const restart = saved.requires_restart
+    ? `需重启本机宿主后生效：${saved.restart_reason || 'scan 启动时读取'}`
+    : saved.applied === 'online' ? '已在线应用。' : saved.applied === 'restart' ? '本机宿主重启中，就绪后生效。' : '已保存。'
+   setNotice(mode === 'default' ? `已清除显式设置，回到跟随引擎默认。${restart}` : `已保存：显式${mode === 'on' ? '开启' : '关闭'}。${restart}`)
+  } catch (e) {
+   setError(`保存失败：${e instanceof Error ? e.message : String(e)}`)
+  } finally {
+   setBusy(false)
+  }
+ }
+
+ return (
+  <Panel
+   title="扫描器内建复核"
+   extra={<Badge variant="outline" size="sm">scan.verify</Badge>}
+   bodyClassName="space-y-3"
+  >
+   <div className="flex flex-wrap items-center gap-3">
+    <Select
+     value={known ? (view?.mode === 'on' || view?.mode === 'off' ? view.mode : 'default') : '__loading__'}
+     onValueChange={(v) => { if (v !== '__loading__') void save(v as 'on' | 'off' | 'default') }}
+     disabled={busy || !known || settings.loading}
+    >
+     <SelectTrigger className="h-8 w-56" aria-label="扫描器内建复核">
+      <span>{known ? (view?.mode === 'on' ? '显式开启' : view?.mode === 'off' ? '显式关闭' : '跟随引擎默认') : '读取中…'}</span>
+     </SelectTrigger>
+     <SelectContent>
+      <SelectItem value="default">跟随引擎默认（配置了模型即开）</SelectItem>
+      <SelectItem value="on">显式开启</SelectItem>
+      <SelectItem value="off">显式关闭</SelectItem>
+     </SelectContent>
+    </Select>
+    {known && view?.source && <span className="text-caption text-ink-3">{view.source}</span>}
+   </div>
+   {known && view?.raw && <Callout tone="warning">{view.raw && `存储值不是 on/off：${view.raw}。引擎会在 scan 启动时拒绝它。`}</Callout>}
+   <div aria-live="polite" className="space-y-2">
+    {notice && <Callout tone="success">{notice}</Callout>}
+    {error && <Callout tone="destructive">{error}</Callout>}
+    {settings.error && <Callout tone="warning">读取设置失败：{settings.error}</Callout>}
+   </div>
+  </Panel>
+ )
 }
 
 /**

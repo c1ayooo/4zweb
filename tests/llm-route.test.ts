@@ -467,3 +467,58 @@ test('深链 add=supplier：解析是纯函数，只认 supplier', () => {
   assert.equal(lib.wantsAddSupplier('?add=key'), false)
   assert.equal(lib.wantsAddSupplier(''), false)
 })
+
+// ---- 工单 03：模型请求代理（连接字段 + 当前生效行的一句状态） ----
+
+test('连接代理写体：编辑带回掩码值（可换地址），undefined 保留，空串清空，其他家原样', () => {
+  const v = view({ connections: [
+    { id: 'conn-a', label: 'A 家', base_url: 'https://a.example.com/v1', provider: 'openai', model: 'model-a', proxy: 'http://***@10.0.0.9:3128' },
+    { id: 'conn-b', label: 'B 家', base_url: 'https://b.example.com/v1', model: 'model-b' },
+  ] })
+  const edited = lib.updateConnectionBody(v, 'conn-a', { proxy: 'http://***@10.0.0.9:3129' })
+  assert.equal(edited.connections[0].proxy, 'http://***@10.0.0.9:3129')
+  assert.equal(edited.connections[1].proxy, undefined)
+  const cleared = lib.updateConnectionBody(v, 'conn-a', { proxy: '' })
+  assert.equal(cleared.connections[0].proxy, '')
+  const untouched = lib.updateConnectionBody(v, 'conn-a', {})
+  assert.equal(untouched.connections[0].proxy, 'http://***@10.0.0.9:3128')
+})
+
+test('追加连接与起始态带上代理；不带时字段不出现', () => {
+  const draft = lib.startView({ ...settings(), proxy: 'socks5://***@10.0.0.9:1080' })
+  assert.equal(draft.connections[0].proxy, 'socks5://***@10.0.0.9:1080')
+  const plain = lib.startView(settings())
+  assert.equal('proxy' in plain.connections[0], false)
+  const fresh = lib.appendConnection(plain, {
+    label: 'B 家', baseURL: 'https://b.example.com/v1', provider: '', model: 'model-b',
+    keyLabel: 'B1', apiKey: 'sk-b1', proxy: 'http://***@10.0.0.9:3129',
+  })
+  assert.equal(fresh.connections[1].proxy, 'http://***@10.0.0.9:3129')
+})
+
+test('当前生效行代理状态：经代理 host；无代理为空；解析不了的打码值原样给出', () => {
+  assert.equal(
+    lib.currentProxyText(view({ current: { key_id: 'a1', label: 'A1 主号', configured: true, proxy: 'http://***@10.0.0.9:3129' } })),
+    '经代理 10.0.0.9:3129',
+  )
+  assert.equal(lib.currentProxyText(view()), '')
+  assert.equal(
+    lib.currentProxyText(view({ current: { key_id: 'a1', label: 'A1 主号', configured: true, proxy: 'not a url' } })),
+    '代理 not a url',
+  )
+})
+
+test('设置卡渲染：当前生效行带代理状态句；起始态表单有代理输入框并预填', () => {
+  const v = view({ current: { key_id: 'a1', label: 'A1 主号', configured: true, proxy: 'http://***@10.0.0.9:3129' } })
+  const html = renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null,
+      React.createElement(RouteChainCard, { route: state(v), settings: state(settings()) })),
+  )
+  assert.match(html, /经代理 10\.0\.0\.9:3129/)
+  const create = renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null,
+      React.createElement(RouteChainCard, { route: state(emptyView()), settings: state(settings({ proxy: 'socks5://***@10.0.0.9:1080' })) })),
+  )
+  assert.match(create, /模型请求代理/)
+  assert.match(create, /value="socks5:\/\/\*\*\*@10\.0\.0\.9:1080"/)
+})
