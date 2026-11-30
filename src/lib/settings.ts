@@ -361,6 +361,23 @@ export function guardrailModeStatus(
   return { tone: problems > 0 ? 'warning' : 'success', text: `已切换为 ${result.mode}；${parts.join('；')}` }
 }
 
+/** The engine's default private-evidence projection budget (bytes) and the
+ *  platform task-book floor measured on this deployment (the system prompt
+ *  plus the brief alone exceed the default, which is why takeover needs the
+ *  card to write a bigger budget). */
+export const JEV_PROJECTION_DEFAULT = 32 * 1024
+export const JEV_PROJECTION_TASK_BOOK_FLOOR = 36 * 1024
+
+/** One line when takeover runs on a budget that cannot cover the platform task
+ *  book: the switch is on, the controller will still see a truncated
+ *  projection and decline to take over. */
+export function jevProjectionNotice(projectionBytes: number | undefined, mode: string): string | null {
+  if (mode !== 'auto') return null
+  const effective = projectionBytes && projectionBytes > 0 ? projectionBytes : JEV_PROJECTION_DEFAULT
+  if (effective >= JEV_PROJECTION_TASK_BOOK_FLOOR) return null
+  return `接管已开，但投影预算 ${Math.round(effective / 1024)} KB 低于平台任务书地板（约 36 KB），多半不会触发接管：保存一次凭据或重新开启接管会写入 52 KiB。`
+}
+
 /** The JEV switches' one status line. A push the engine refused
  *  (an engine from before the jev section rode the shared document) is worded
  *  as a restart, never as an applied switch. */
@@ -373,6 +390,7 @@ export function jevSwitchStatus(
   if (!result) return { tone: 'info', text: `当前：${label}` }
   if (result.error) return { tone: 'warning', text: `已保存为 ${label}，但未推送成功：${result.error}；需要重启后生效` }
   if (result.applied === 'current') return { tone: 'info', text: `已是 ${label}，没有切换` }
+  if (result.applied === 'restart') return { tone: 'warning', text: result.note || `已保存为 ${label}；节点重建一次后生效` }
   if (result.applied === 'saved') return { tone: 'warning', text: result.note || `已保存为 ${label}；下次启动时生效` }
   const { parts, problems } = modeOutcomeParts(result.nodes ?? [])
   return { tone: problems > 0 ? 'warning' : 'success', text: `已切换为 ${label}；${parts.join('；')}` }

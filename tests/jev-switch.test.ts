@@ -159,3 +159,24 @@ test('clearing the JEV key is disabled while takeover runs', async () => {
   assert.equal(clear!.props.disabled, true)
   assert.ok(JSON.stringify(renderer!.toJSON()).includes('接管开启时'), 'the card must say why the clear is disabled')
 })
+
+test('takeover on a budget below the task-book floor carries one Warning line', async () => {
+  const text = await mount(settingsView({ jev: { configured: true, mode: 'auto', learning: 'auto' } }))
+  assert.ok(text.includes('低于平台任务书地板'), text)
+  const textWith = await mount(settingsView({
+    jev: { configured: true, mode: 'auto', learning: 'auto', projection_bytes: 53248 },
+  }))
+  assert.ok(!textWith.includes('低于平台任务书地板'), textWith)
+})
+
+test('a first enable that carried the budget renders the restart note verbatim', async () => {
+  await mount(settingsView())
+  const note = '接管所需的投影预算随本次保存一并写入（重启类）：节点重建一次，在跑的回合会被中断；之后开与关都在线。'
+  stubSwitch({
+    mode: 'auto', learning: 'auto', previous_mode: 'off', previous_learning: 'auto',
+    applied: 'restart', requires_restart: true, note,
+  })
+  const text = await toggle('JEV 接管开关', true)
+  assert.ok(text.includes('节点重建一次'), text)
+  assert.ok(text.includes('之后开与关都在线'), text)
+})

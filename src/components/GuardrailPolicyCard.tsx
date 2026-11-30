@@ -3,7 +3,7 @@ import { KeyRound, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
 import { Badge, Button, Callout, Field, Input, Switch } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
-import { guardrailModeStatus, guardrailModeTarget, jevSwitchStatus, settingsApplyNotice } from '@/lib/settings'
+import { guardrailModeStatus, guardrailModeTarget, jevProjectionNotice, jevSwitchStatus, settingsApplyNotice } from '@/lib/settings'
 import type { AsyncState } from '@/lib/hooks'
 import {
   guardrailAllowPrefixesExplainText,
@@ -456,6 +456,7 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
     } catch (e) { setSwitchError(e instanceof Error ? e.message : String(e)) } finally { switchLock.current = false; setSwitchBusy(false) }
   }
   const switchStatus = jevSwitchStatus(switchResult, live.mode, live.learning)
+  const projectionNotice = jevProjectionNotice(jev?.projection_bytes, live.mode)
   const takeoverOn = live.mode === 'auto'
 
   // An older server has no jev projection: render nothing rather than an
@@ -502,6 +503,7 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
         </div>
       </div>
       <p className="text-[11px] leading-relaxed text-ink-3">热接管通过不等于省钱，冷学习一次可能上百万 token。</p>
+      {projectionNotice && <p className="text-[11px] leading-relaxed text-warning">{projectionNotice}</p>}
       {!configured && (
         <p className="text-[11px] leading-relaxed text-ink-3">
           {takeoverOn

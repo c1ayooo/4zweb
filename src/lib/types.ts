@@ -2412,6 +2412,9 @@ export interface SettingsJEVSummary {
   mode?: 'off' | 'auto' | string
   /** 学习开关（jev.learning）：引擎默认 auto；frozen 只复用已发布的 Reflex。 */
   learning?: 'auto' | 'frozen' | string
+  /** 私有证据投影预算（字节）；缺省 = 引擎默认 32768。接管真的生效前它得
+   *  高过平台任务书的地板，卡片在开启接管时按需写入 53248。 */
+  projection_bytes?: number
   source?: string
   reason?: string
 }
@@ -2424,7 +2427,10 @@ export interface JEVSwitchResult {
   learning: string
   previous_mode?: string
   previous_learning?: string
-  applied: 'current' | 'saved' | 'online' | string
+  /** restart = 这次保存携带了重启类键（投影预算），节点重建一次而不是原地
+   *  切换：在跑的回合会被中断，之后开与关都在线。 */
+  applied: 'current' | 'saved' | 'online' | 'restart' | string
+  requires_restart?: boolean
   note?: string
   error?: string
   nodes?: GuardrailModeOutcome[]
