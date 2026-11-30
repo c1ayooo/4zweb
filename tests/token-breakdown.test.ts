@@ -39,6 +39,11 @@ test('the full breakdown maps commander / executor_total / combined / judge / al
       llm: { calls: 2, input: 60, output: 20, total: 80 },
       total: { calls: 3, input: 160, output: 40, total: 200 },
     },
+    scan_intel: {
+      verify: { calls: 2, input: 28, output: 14, total: 42 },
+      sniper: { calls: 1, input: 4, output: 2, total: 6 },
+      total: { calls: 3, input: 32, output: 16, total: 48 },
+    },
     combined: { runs: 7, input: 4000, output: 600, total: 4600 },
     all: { runs: 10, input: 4160, output: 640, total: 4800 },
   }
@@ -51,6 +56,9 @@ test('the full breakdown maps commander / executor_total / combined / judge / al
   ])
   assert.deepEqual(view.judge.map((entry) => [entry.label, entry.text]), [['JEV', '120'], ['LLM', '80']])
   assert.equal(view.judgeTotal.text, '200')
+  // The scanner built-in workers are their own category, kept apart like the judges.
+  assert.deepEqual(view.scanIntel.map((entry) => [entry.label, entry.text]), [['内建复核', '42'], ['指纹情报', '6']])
+  assert.equal(view.scanIntelTotal.text, '48')
   assert.equal(view.all.text, '4,800')
   assert.equal(view.anyData, true)
   assert.deepEqual(view.missing, [])
@@ -66,7 +74,7 @@ test('missing judge fields degrade to — with a note, and executor falls back',
   assert.equal(view.main[1].text, '800')
   assert.match(view.note, /部分分账未上报/)
   assert.match(view.note, /JEV/)
-  assert.match(view.note, /全部（含裁判）/)
+  assert.match(view.note, /全部（含裁判·扫描复核）/)
 })
 
 test('only-commander, all-zero and empty responses are all honest', () => {
@@ -81,17 +89,18 @@ test('only-commander, all-zero and empty responses are all honest', () => {
     executor_total: { total: 0 },
     combined: { total: 0 },
     judge: { jev: { total: 0 }, llm: { total: 0 }, total: { total: 0 } },
+    scan_intel: { verify: { total: 0 }, sniper: { total: 0 }, total: { total: 0 } },
     all: { total: 0 },
   }
   const zero = usageBreakdownView(zeroed)
   assert.equal(zero.anyData, true, 'a reported zero is data, not absence')
-  assert.ok([...zero.main, ...zero.judge, zero.judgeTotal, zero.all].every((entry) => entry.text === '0'))
+  assert.ok([...zero.main, ...zero.judge, zero.judgeTotal, ...zero.scanIntel, zero.scanIntelTotal, zero.all].every((entry) => entry.text === '0'))
   assert.equal(zero.note, '')
   assert.deepEqual(zero.missing, [])
 
   const empty = usageBreakdownView(undefined)
   assert.equal(empty.anyData, false)
-  assert.ok([...empty.main, ...empty.judge, empty.judgeTotal, empty.all].every((entry) => entry.text === '—'))
+  assert.ok([...empty.main, ...empty.judge, empty.judgeTotal, ...empty.scanIntel, empty.scanIntelTotal, empty.all].every((entry) => entry.text === '—'))
   assert.match(empty.note, /不估算、不补零/)
 
   const emptyObject = usageBreakdownView({})
@@ -166,7 +175,7 @@ const full = (): UsageBreakdown => ({
 
 test('the card shows the six labelled figures from the mock payload', async () => {
   const text = await render({ breakdown: full() })
-  for (const label of ['Token 记账', '指挥官', '执行者（含复核·报告）', '合计（指挥官+执行者）', '裁判', 'JEV', 'LLM', '全部（含裁判）']) {
+  for (const label of ['Token 记账', '指挥官', '执行者（含复核·报告）', '合计（指挥官+执行者）', '裁判', 'JEV', 'LLM', '扫描复核（线索）', '内建复核', '指纹情报', '全部（含裁判·扫描复核）']) {
     assert.ok(text.includes(label), `missing label ${label}: ${text}`)
   }
   for (const value of ['1,200', '3,400', '4,600', '120', '80', '200', '4,800']) {
@@ -187,9 +196,17 @@ test('an all-zero but present payload renders real zeros', async () => {
   const text = await render({
     breakdown: {
       commander: { total: 0 }, executor_total: { total: 0 }, combined: { total: 0 },
-      judge: { jev: { total: 0 }, llm: { total: 0 }, total: { total: 0 } }, all: { total: 0 },
+      judge: { jev: { total: 0 }, llm: { total: 0 }, total: { total: 0 } },
+      scan_intel: { verify: { total: 0 }, sniper: { total: 0 }, total: { total: 0 } }, all: { total: 0 },
     },
   })
   assert.ok(text.includes('"0"'), text)
   assert.ok(!text.includes('"—"'), text)
+})
+
+test('absent scan-intel buckets render — next to the 线索 label, never 0', async () => {
+  const text = await render({ breakdown: { commander: { total: 5 }, combined: { total: 5 } } })
+  assert.ok(text.includes('扫描复核（线索）'), text)
+  assert.ok(text.includes('"—"'), text)
+  assert.ok(!text.includes('已复核'), `the clue wording must never read as the shell's review: ${text}`)
 })

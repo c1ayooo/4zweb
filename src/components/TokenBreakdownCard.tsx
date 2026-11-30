@@ -53,7 +53,9 @@ export function TokenBreakdownCard({
         ))}
       </div>
 
-      {/* Second row: judge split, kept apart from engagement work. */}
+      {/* Second row: judge split, kept apart from engagement work; the scanner
+          built-in workers (verify/sniper) sit beside it on the same terms — a
+          lead's research spend is not the run's own usage either. */}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-hairline pt-2 text-[12px] text-ink-2">
         <span className="text-ink-3">裁判</span>
         {view.judge.map((entry) => (
@@ -66,8 +68,15 @@ export function TokenBreakdownCard({
           <span className="text-ink-3">{view.judgeTotal.label}</span>
           <span className="zrcin-nums font-mono text-ink">{view.judgeTotal.text}</span>
         </span>
+        <span className="text-ink-3">扫描复核（线索）</span>
+        {view.scanIntel.map((entry) => (
+          <span key={entry.key} className="inline-flex items-baseline gap-1" title={entry.detail || undefined}>
+            <span className="text-ink-3">{entry.label}</span>
+            <span className="zrcin-nums font-mono font-medium text-ink">{entry.text}</span>
+          </span>
+        ))}
         <span className="ml-auto inline-flex items-baseline gap-1.5">
-          <span className="text-ink-3">全部（含裁判）</span>
+          <span className="text-ink-3">全部（含裁判·扫描复核）</span>
           <span className="zrcin-nums font-mono text-[14px] font-semibold text-ink">{view.all.text}</span>
         </span>
       </div>
