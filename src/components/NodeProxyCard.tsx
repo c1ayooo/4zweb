@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { Globe, Network, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Callout, Field, Input } from '@cyber/ui'
+import { Badge, Button, Callout, Field, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import { settingsApplyNotice } from '@/lib/settings'
 import { useLoad, type AsyncState } from '@/lib/hooks'
-import type { NodeProxyView, SettingsView } from '@/lib/types'
+import { type NodeClashWrite, type NodeProxyView, type SettingsView } from '@/lib/types'
+
+/** True when a proxy address names a clash subscription — the only case the
+ *  policy options exist for (the engine balances the subscription's nodes). */
+export function isClashSubscription(url: string): boolean {
+  return /^clash:\/\//i.test(url.trim())
+}
+
+/** The subscription URL a clash:// spec carries: the part the engine fetches. */
+export function clashSubscriptionURL(spec: string): string {
+  return spec.trim().replace(/^clash:\/\//i, '')
+}
 
 const NODE_PROXY_EXAMPLES = [
   { label: 'SOCKS5', value: 'socks5://127.0.0.1:1080' },
@@ -62,6 +73,10 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [apply, setApply] = useState<{ tone: 'success' | 'warning' | 'info'; text: string } | null>(null)
+  // The subscription policy fields; they ride the same save as the URL.
+  const [strategy, setStrategy] = useState('')
+  const [country, setCountry] = useState('')
+  const [refresh, setRefresh] = useState('')
   const baseline = useRef(proxy.proxy || '')
   const lock = useRef(false)
   useEffect(() => {
@@ -70,7 +85,21 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
     baseline.current = next
     setDraft(current => (current === old ? next : current))
   }, [proxy])
-  const dirty = draft.trim() !== baseline.current
+  useEffect(() => {
+    const stored = settings.data?.node_clash
+    setStrategy(stored?.strategy || '')
+    setCountry(stored?.country || '')
+    setRefresh(stored?.refresh || '')
+  }, [settings.data?.node_clash])
+  const clashSpec = isClashSubscription(draft)
+  const storedClash = settings.data?.node_clash
+  // A policy-only change must be savable too: the selectors ride the same
+  // save, and dirty covers them against the stored projection.
+  const clashDirty = clashSpec && (!!strategy && strategy !== (storedClash?.strategy || '') ||
+    !!country && country !== (storedClash?.country || '') ||
+    !!refresh && refresh !== (storedClash?.refresh || ''))
+  const stalePolicy = !clashSpec && !!storedClash?.present
+  const dirty = draft.trim() !== baseline.current || clashDirty || stalePolicy
   const problem = nodeProxyProblem(draft)
 
   async function save() {
@@ -80,10 +109,26 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
     try {
       // Only the egress proxy is sent; the server keeps the model fields a
       // request leaves out. It never echoes back — the refreshed projection
-      // decides.
-      const next = await api.saveSettings({
+      // decides. A clash subscription carries its policy in the same save:
+      // the URL lands in gateway.clash (the engine's typed section), and a
+      // selector left empty falls back to the stored value server-side.
+      const body: { node_proxy_write?: { proxy: string }; node_clash_write?: NodeClashWrite } = {
         node_proxy_write: { proxy: draft.trim() },
-      })
+      }
+      if (clashSpec) {
+        body.node_clash_write = {
+          url: clashSubscriptionURL(draft),
+          strategy: strategy || undefined,
+          country: country || undefined,
+          refresh: refresh || undefined,
+        }
+      } else if (stalePolicy) {
+        // The address no longer names a subscription: the stored policy is a
+        // husk the node still fetches on its refresh interval, so clearing it
+        // rides the same save. Clear deletes the whole entry server-side.
+        body.node_clash_write = { clear: true }
+      }
+      const next = await api.saveSettings(body)
       settings.setData(next)
       baseline.current = next.node_proxy?.proxy || ''
       setDraft(baseline.current)
@@ -151,6 +196,46 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
         ))}
       </div>
 
+      {clashSpec && (
+        <div className="grid grid-cols-1 gap-2 rounded-md border border-hairline px-2.5 py-2 sm:grid-cols-3" data-testid="node-clash-policy">
+          <Field label="策略" hint="引擎的负载均衡策略，留空用已存值或引擎默认 adaptive。">
+            <Select value={strategy} onValueChange={setStrategy} disabled={busy}>
+              <SelectTrigger aria-label="订阅策略" className="h-8 text-[12px]">
+                <SelectValue placeholder="默认（adaptive）" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="adaptive">adaptive（按成功/失败/延迟自适应）</SelectItem>
+                <SelectItem value="first">first（固定第一个）</SelectItem>
+                <SelectItem value="random">random（随机）</SelectItem>
+                <SelectItem value="hash">hash（按目标哈希）</SelectItem>
+                <SelectItem value="round-robin">round-robin（轮询）</SelectItem>
+                <SelectItem value="url-test">url-test（测速选最快）</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="国家筛选" hint="逗号分隔的地区代码，如 HK,JP；留空不过滤。">
+            <Input
+              value={country}
+              onChange={e => setCountry(e.target.value)}
+              disabled={busy}
+              aria-label="国家筛选"
+              placeholder="HK,JP"
+              className="font-mono text-[12px]"
+            />
+          </Field>
+          <Field label="刷新间隔" hint="Go 时长（30m、1h）；0s 只拉一次。留空用已存值或引擎默认 30m。">
+            <Input
+              value={refresh}
+              onChange={e => setRefresh(e.target.value)}
+              disabled={busy}
+              aria-label="刷新间隔"
+              placeholder="30m"
+              className="font-mono text-[12px]"
+            />
+          </Field>
+        </div>
+      )}
+
       <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[12px] leading-relaxed">
         <div className="flex min-w-0 items-baseline gap-1.5">
           <dt className="shrink-0 text-ink-3">当前保存</dt>
@@ -189,7 +274,7 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
           重置
         </Button>
         <span className="text-[11px] text-ink-3">
-          保存后写入 cyber.yaml；scan 在启动时读取该值，需重启本机宿主后生效。
+          保存后写入 cyber.yaml：代理地址 scan 启动时读取，需重启本机宿主；订阅策略随共享文档在线生效。
         </span>
       </div>
     </Panel>

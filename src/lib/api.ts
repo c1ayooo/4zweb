@@ -99,6 +99,10 @@ import type {
   Run,
   RunBackgroundDispositionResponse,
   RunBackgroundResponse,
+  RunFramesIndex,
+  RunFrameBody,
+  CommanderSessionView,
+  CommanderCompactView,
   RunBackgroundOutputResponse,
   ProjectBackgroundsResponse,
   RunCommandsResponse,
@@ -128,6 +132,7 @@ import type {
   ShellOpResult,
   EgressCurrent,
   ToolCatalog,
+  ToolAction,
 } from './types'
 
 export interface ReadPage { next_cursor?: string; has_more: boolean; total: number; snapshot_version: {epoch: string; seq: number} }
@@ -441,6 +446,10 @@ export const api = {
   proxyCurrent: () => get<EgressCurrent>(`${pbase()}/api/proxy/current`),
   // The package manager's catalogue (the engine's `arsenal list`, verbatim).
   toolsCatalog: () => get<ToolCatalog>(`${pbase()}/api/tools/catalog`),
+  // Install/update one catalogue entry: the operator's explicit long action,
+  // minutes on the wire, engine output verbatim, no retry behind it.
+  toolsInstall: (tool: string) => post<ToolAction>(`${pbase()}/api/tools/install`, { tool }),
+  toolsUpdate: (tool: string) => post<ToolAction>(`${pbase()}/api/tools/update`, { tool }),
   // 实例围栏（spec #1 工单3/#9）：两条红线清单与它们的命中审计。修改即存，
   // 下一轮所有节点生效；清单关闭保留内容。
   globalFence: () => get<{ fence: GlobalFence }>('/api/fence'),
@@ -1021,6 +1030,17 @@ export const api = {
     get<RunCommandsResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/commands`),
   runBackground: (id: string) =>
     get<RunBackgroundResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/background`),
+  // The model-request originals: a capped index, then one masked body.
+  // The commander session: health read (/status verbatim) and the operator's
+  // manual compaction. `unlock` is the operator's confirmation to cancel the
+  // stuck turn first, after the engine refused with "task is running".
+  commanderSession: () => get<CommanderSessionView>(`${pbase()}/api/commander/session`),
+  commanderCompact: (instructions?: string, unlock?: boolean) =>
+    post<CommanderCompactView>(`${pbase()}/api/commander/session/compact`, { instructions, unlock }),
+  runFrames: (id: string) =>
+    get<RunFramesIndex>(`${pbase()}/api/runs/${encodeURIComponent(id)}/frames`),
+  runFrame: (id: string, index: number) =>
+    get<RunFrameBody>(`${pbase()}/api/runs/${encodeURIComponent(id)}/frames${queryString({ index })}`),
   runBackgroundOutput: (id: string, sid: string) =>
     post<RunBackgroundOutputResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/background/${encodeURIComponent(sid)}/output`, {}),
   runBackgroundKill: (id: string, sid: string) =>

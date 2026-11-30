@@ -628,6 +628,9 @@ export interface Evidence {
   mime?: string
   size: number
   uri: string
+  /** The tool that produced the file, when the declaration said so. */
+  tool?: string
+  tool_version?: string
   created_at: string
 }
 
@@ -1027,6 +1030,63 @@ export interface RunBackgroundOutputResponse {
   node: string
   session: string
   output: string
+}
+
+/**
+ * The commander session's health (`GET /api/commander/session`): the engine's
+ * own /status text, verbatim. `busy` is a commander run in flight — the
+ * compact answer is the engine's refusal anyway, named before the dial.
+ */
+export interface CommanderSessionView {
+  state: 'connected' | 'unavailable'
+  output?: string
+  error?: string
+  session_id?: string
+  busy: boolean
+}
+
+/**
+ * One manual compaction (`POST /api/commander/session/compact`): the engine's
+ * answer and the stream's token accounting. Usage is always unknown — the
+ * summarisation call carries no usage event, and `usage_reason` says so.
+ */
+export interface CommanderCompactView {
+  text: string
+  tokens_before?: number
+  tokens_after?: number
+  kept_messages?: number
+  usage_known: boolean
+  usage_reason: string
+}
+
+/**
+ * The model-request originals (`GET /api/runs/{id}/frames`): the provider
+ * request/response frames the run's journal already holds, typed and masked
+ * server-side. `index_truncated` with the honest `total` is a capped listing;
+ * the body read (`?index=N`) carries its own truncation marker.
+ */
+export interface RunFrameSummary {
+  index: number
+  at?: string
+  provider?: string
+  protocol?: string
+  event_type?: string
+  direction: string
+  transport?: string
+  media_type?: string
+  bytes: number
+}
+
+export interface RunFramesIndex {
+  frames: RunFrameSummary[]
+  total: number
+  index_truncated: boolean
+}
+
+export interface RunFrameBody extends RunFrameSummary {
+  body: string
+  truncated: boolean
+  truncated_reason?: string
 }
 
 /** POST /api/runs/{id}/background/{sid}/{kill,keep} — one operator disposition. */
@@ -2384,6 +2444,10 @@ export interface SettingsView {
     limit?: number
     clear_limit?: boolean
   }
+  node_clash?: NodeClashView
+  /** Write-only: each non-empty field overwrites its key; only clear removes
+   *  the entry (whole — an empty mapping is a shape the node rejects). */
+  node_clash_write?: NodeClashWrite
 }
 
 /** The node's scanner egress proxy, per the operator's cyber.yaml
@@ -2398,6 +2462,32 @@ export interface NodeProxyView {
   reason?: string
 }
 /**
+ * The clash subscription's policy (`gateway.clash`): the engine declares the
+ * section (defaults refresh 30m, strategy adaptive) and its typed validation
+ * is the one rule. A change rides the shared document online.
+ */
+export interface NodeClashView {
+  present: boolean
+  url?: string
+  refresh?: string
+  proxy?: string
+  strategy?: string
+  type?: string
+  name?: string
+  country?: string
+  reason?: string
+}
+export interface NodeClashWrite {
+  url?: string
+  refresh?: string
+  proxy?: string
+  strategy?: string
+  type?: string
+  name?: string
+  country?: string
+  clear?: boolean
+}
+/**
  * The package manager's catalogue (`GET /api/tools/catalog`): the engine's
  * own `arsenal list` output, verbatim — the console parses it for display,
  * the shell does not re-shape it.
@@ -2406,6 +2496,20 @@ export interface ToolCatalog {
   state: 'connected' | 'unavailable'
   output?: string
   error?: string
+  checked_at: string
+}
+/**
+ * One operator-initiated arsenal action (`POST /api/tools/install|update`):
+ * the engine's own words for that one action. `connected` means the command
+ * answered — its output says Installed/Updated or names the failure;
+ * `unavailable` means it could not run or answer, with the reason.
+ */
+export interface ToolAction {
+  state: 'connected' | 'unavailable'
+  output?: string
+  error?: string
+  tool: string
+  version?: string
   checked_at: string
 }
 /**

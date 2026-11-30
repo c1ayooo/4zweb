@@ -1,9 +1,11 @@
 import { Badge, Button, Callout, EmptyState, SkeletonList, StatusIndicator } from '@cyber/ui'
+import { useCallback, useState } from 'react'
 import { Page, Panel } from '@/components/Page'
+import { CommanderSessionCard } from '@/components/CommanderSession'
 import { api } from '@/lib/api'
 import { fmtInt, fmtTime } from '@/lib/format'
 import { useLoad } from '@/lib/hooks'
-import type { BoardResponse } from '@/lib/types'
+import type { BoardResponse, CommanderCompactView, CommanderSessionView } from '@/lib/types'
 
 export function Decisions({ board }: { board?: BoardResponse }) {
   const list = useLoad(() => api.decisions(100), [])
@@ -162,7 +164,51 @@ export function Decisions({ board }: { board?: BoardResponse }) {
           <DeciderStatusLine d={d} />
         </Panel>
       )}
+
+      <Panel title="指挥官会话" bodyClassName="p-0">
+        <CommanderSessionSection />
+      </Panel>
     </Page>
+  )
+}
+
+/**
+ * The long session's health and the operator's manual compaction, loaded like
+ * the rest of this page (useLoad). The unlock path is the engine's own
+ * refusal — the response's structured `unlockable` field, not a string
+ * match — followed by one confirmed retry with the stuck turn cancelled,
+ * never an automatic loop.
+ */
+function CommanderSessionSection() {
+  const health = useLoad(api.commanderSession, [])
+  const [phase, setPhase] = useState<'idle' | 'compacting' | 'unlocking'>('idle')
+  const [result, setResult] = useState<{ view?: CommanderCompactView; error?: string; unlockable?: boolean }>()
+
+  const reload = useCallback(() => health.reload(), [health])
+
+  const compact = useCallback((instructions: string, unlock: boolean) => {
+    setPhase(unlock ? 'unlocking' : 'compacting')
+    setResult(undefined)
+    api.commanderCompact(instructions || undefined, unlock || undefined).then((v) => {
+      setResult({ view: v })
+      setPhase('idle')
+      health.reload()
+    }).catch((e: unknown) => {
+      const err = e instanceof Error ? e : new Error(String(e))
+      const body = (e as { body?: { unlockable?: boolean } }).body
+      setResult({ error: err.message, unlockable: body?.unlockable })
+      setPhase('idle')
+    })
+  }, [health])
+
+  return (
+    <CommanderSessionCard
+      view={health.data ?? (health.error ? { state: 'unavailable', error: String(health.error), busy: false } : undefined)}
+      phase={phase}
+      result={result}
+      onCompact={compact}
+      onReload={reload}
+    />
   )
 }
 

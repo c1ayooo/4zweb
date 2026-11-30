@@ -47,3 +47,62 @@ test('an unavailable read shows its reason', () => {
   assert.ok(html.includes('本机宿主未配置'))
   assert.ok(!html.includes('nuclei'))
 })
+
+// Install/update are the operator's explicit actions on the table: uninstalled
+// rows offer 安装, installed rows offer 更新, and the panel says the download
+// leaves through the public network.
+test('rows offer install and update actions with the network hint', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(ArsenalTable, {
+      view: { kind: 'live', catalog: parseArsenalList(FIXTURE) },
+      refreshing: false,
+      onRefresh: () => {},
+    }),
+  )
+  assert.ok(html.includes('安装'), 'an uninstalled row offers install')
+  assert.ok(html.includes('更新'), 'an installed row offers update')
+  assert.ok(html.includes('公网'), 'the panel says the download leaves through the network')
+})
+
+// While one action runs, every action button is disabled — no second download
+// racing the first on the node.
+test('a running action disables the row actions', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(ArsenalTable, {
+      view: { kind: 'live', catalog: parseArsenalList(FIXTURE) },
+      refreshing: false,
+      onRefresh: () => {},
+      action: { busy: 'nuclei', result: null },
+    }),
+  )
+  assert.ok(html.includes('disabled'), 'buttons are disabled while an action runs')
+  assert.ok(html.includes('nuclei'), 'the busy row is named')
+})
+
+// The finished action speaks in the engine's words: connected shows its output
+// with a neutral headline (the shell cannot tell an engine-reported failure
+// from a success — the verbatim answer is the judgment), unavailable shows the
+// reason — both verbatim, no summary.
+test('the finished action shows the engine output verbatim', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(ArsenalTable, {
+      view: { kind: 'live', catalog: parseArsenalList(FIXTURE) },
+      refreshing: false,
+      onRefresh: () => {},
+      action: { busy: null, result: { verb: 'install', tool: 'rg', state: 'connected', output: 'Installed rg (v16.0.0). Available via bash.' } },
+    }),
+  )
+  assert.ok(html.includes('Installed rg (v16.0.0). Available via bash.'))
+  assert.ok(html.includes('成败以引擎回答为准'), 'the headline stays neutral — the engine words carry success or failure')
+  assert.ok(!html.includes('已执行，更新后刷新目录看新版本'), 'a connected answer must not be dressed as a success')
+
+  const failed = renderToStaticMarkup(
+    React.createElement(ArsenalTable, {
+      view: { kind: 'live', catalog: parseArsenalList(FIXTURE) },
+      refreshing: false,
+      onRefresh: () => {},
+      action: { busy: null, result: { verb: 'update', tool: 'rg', state: 'unavailable', error: '命令失败：update rg: connection refused' } },
+    }),
+  )
+  assert.ok(failed.includes('命令失败：update rg: connection refused'), 'the engine failure words pass through')
+})

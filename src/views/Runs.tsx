@@ -12,6 +12,7 @@ import { RunEvidenceView } from '@/components/RunEvidenceView'
 import { RunReview } from '@/components/RunReview'
 import { GuardrailCard } from '@/components/GuardrailCard'
 import { RunBackgroundPanel } from '@/components/RunBackground'
+import { RunFramesPanel } from '@/components/RunFrames'
 import { RunEvaluator } from '@/components/RunEvaluator'
 import { RunCommandsPanel, RunHistoryPanel } from '@/components/RunNativeSession'
 import { TokenBreakdownCard } from '@/components/TokenBreakdownCard'
@@ -861,6 +862,23 @@ export function Runs({
                   </div>
                 </RememberedRunDetails>
               )}
+
+              {/* The model-request originals: what the model actually received
+                  that turn, typed and masked server-side. Loaded on demand —
+                  the journal scan is a click's price, and runs without frames
+                  (capture off) read as a quiet empty state. */}
+              <RememberedRunDetails
+                key={`frames-${current.id}`}
+                memoryKey={`runs.frames.${current.id}`}
+                className="shrink-0 border-b border-hairline bg-surface-2/20"
+              >
+                <summary className="cursor-pointer select-none px-3 py-2 text-[12px] text-ink-2 transition-colors hover:bg-surface-2/60">
+                  模型请求原件
+                </summary>
+                <div className="max-h-[38vh] space-y-4 overflow-y-auto overscroll-contain px-3 py-2">
+                  <RunFramesPanel runID={current.id} />
+                </div>
+              </RememberedRunDetails>
 
               {/* Cost of the whole engagement, folded in here because this is
                   where the operator decides whether to call a run off. It is
