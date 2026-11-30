@@ -100,6 +100,8 @@ import type {
   RunBackgroundResponse,
   RunFramesIndex,
   RunFrameBody,
+  CommanderSessionView,
+  CommanderCompactView,
   RunBackgroundOutputResponse,
   ProjectBackgroundsResponse,
   RunCommandsResponse,
@@ -1021,6 +1023,12 @@ export const api = {
   runBackground: (id: string) =>
     get<RunBackgroundResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/background`),
   // The model-request originals: a capped index, then one masked body.
+  // The commander session: health read (/status verbatim) and the operator's
+  // manual compaction. `unlock` is the operator's confirmation to cancel the
+  // stuck turn first, after the engine refused with "task is running".
+  commanderSession: () => get<CommanderSessionView>(`${pbase()}/api/commander/session`),
+  commanderCompact: (instructions?: string, unlock?: boolean) =>
+    post<CommanderCompactView>(`${pbase()}/api/commander/session/compact`, { instructions, unlock }),
   runFrames: (id: string) =>
     get<RunFramesIndex>(`${pbase()}/api/runs/${encodeURIComponent(id)}/frames`),
   runFrame: (id: string, index: number) =>

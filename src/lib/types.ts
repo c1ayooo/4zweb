@@ -1033,6 +1033,33 @@ export interface RunBackgroundOutputResponse {
 }
 
 /**
+ * The commander session's health (`GET /api/commander/session`): the engine's
+ * own /status text, verbatim. `busy` is a commander run in flight — the
+ * compact answer is the engine's refusal anyway, named before the dial.
+ */
+export interface CommanderSessionView {
+  state: 'connected' | 'unavailable'
+  output?: string
+  error?: string
+  session_id?: string
+  busy: boolean
+}
+
+/**
+ * One manual compaction (`POST /api/commander/session/compact`): the engine's
+ * answer and the stream's token accounting. Usage is always unknown — the
+ * summarisation call carries no usage event, and `usage_reason` says so.
+ */
+export interface CommanderCompactView {
+  text: string
+  tokens_before?: number
+  tokens_after?: number
+  kept_messages?: number
+  usage_known: boolean
+  usage_reason: string
+}
+
+/**
  * The model-request originals (`GET /api/runs/{id}/frames`): the provider
  * request/response frames the run's journal already holds, typed and masked
  * server-side. `index_truncated` with the honest `total` is a capped listing;
