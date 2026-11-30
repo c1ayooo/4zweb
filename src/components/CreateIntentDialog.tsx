@@ -20,6 +20,14 @@ import { useSessionState } from '@/lib/session-state'
 import { navigate } from '@/lib/navigation'
 import { api } from '@/lib/api'
 import { useLoad } from '@/lib/hooks'
+import {
+  AUDIT_TARGET_LABELS,
+  AUDIT_TARGET_PLACEHOLDERS,
+  INTENT_TYPE_OPTIONS,
+  auditTargetRequest,
+  intentTypeFromPicker,
+  validateAuditTarget,
+} from '@/lib/intent-form'
 
 /** The one way to add work: an intent is the unit the executor receives. */
 export function CreateIntentDialog({
@@ -35,6 +43,12 @@ export function CreateIntentDialog({
   const [description, setDescription] = useSessionState('intent.description', '')
   const [busy, setBusy] = useState(false)
   const [nodeID,setNodeID]=useSessionState('intent.node','default')
+  // The type picker carries the audit decision: an audit option fixes the
+  // target form with it, so no intermediate "audit without a target kind"
+  // state exists to submit.
+  const [type, setType] = useSessionState('intent.type', 'plain')
+  const [auditTarget, setAuditTarget] = useSessionState('intent.auditTarget', '')
+  const [auditError, setAuditError] = useState('')
   const [error, setError] = useState('')
   const nodes = useLoad(api.nodes, [open])
   const bound = (nodes.data?.nodes ?? []).filter((n) => n.bound)
@@ -45,6 +59,7 @@ export function CreateIntentDialog({
   const checking = nodes.loading || nodes.refreshing
   const dependencyError = nodes.error
   const missing = invalid && !title.trim() && !description.trim()
+  const { audit, targetKind } = intentTypeFromPicker(type)
   // The choice is persisted per tab: the node may have been unbound since, and the
   // server rejects a dispatch to an unbound node (nodes.go checkNode).
   const nodeReady = nodeID === 'default' || bound.some((n) => n.id === nodeID)
@@ -57,6 +72,13 @@ export function CreateIntentDialog({
       input.current?.focus()
       return
     }
+    // Same rules, same sentences as the create API (intent-form.ts): an
+    // illegal target is named here and never reaches the server.
+    const targetReason = audit ? validateAuditTarget(targetKind, auditTarget) : null
+    if (targetReason) {
+      setAuditError(targetReason)
+      return
+    }
     submitting.current = true
     setBusy(true)
     setError('')
@@ -67,11 +89,13 @@ export function CreateIntentDialog({
         // Authorization and prohibitions live in the project brief + built-in
         // constraints; an intent does not carry its own scope document.
         node: nodeID==='default'?undefined:nodeID,
-
+        ...(audit ? { kind: 'audit' as const, audit_target: auditTargetRequest(targetKind, auditTarget) } : {}),
       })
       setTitle('')
       setDescription('')
       setNodeID('default')
+      setType('plain')
+      setAuditTarget('')
       onOpenChange(false)
       onCreated(created.id)
     } catch (e) {
@@ -125,6 +149,27 @@ export function CreateIntentDialog({
               </span>
             )}
           </Field>
+          <Field label="类型">
+            <Select value={type} onValueChange={(v) => { setType(v); setAuditError('') }}>
+              <SelectTrigger><SelectValue placeholder="类型" /></SelectTrigger>
+              <SelectContent>
+                {INTENT_TYPE_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          {audit && (
+            <Field label={AUDIT_TARGET_LABELS[targetKind]} error={auditError || undefined}>
+              <Input
+                disabled={busy}
+                enterKeyHint="done"
+                value={auditTarget}
+                onChange={(e) => { setAuditTarget(e.target.value); if (auditError) setAuditError('') }}
+                placeholder={AUDIT_TARGET_PLACEHOLDERS[targetKind]}
+              />
+            </Field>
+          )}
           {checking ? <p role="status" className="text-xs text-ink-3">正在检查执行节点…</p> : dependencyError ? (
             <div role="alert" className="space-y-2 text-xs text-destructive">
               <p>暂时无法检查执行环境，输入已保留。请重试。</p>

@@ -762,6 +762,10 @@ export const api = {
     from_fact_ids?: string[]
     skills?: string[]
     node?: string
+    /** "audit" marks an audit direction; the target carries exactly one of the
+     *  three fields and the server names the illegal combinations. */
+    kind?: 'audit'
+    audit_target?: { node_path?: string; git_url?: string; binary_path?: string }
   }) => post<Intent>(`${pbase()}/api/intents`, body),
   runIntent: (id: string) =>
     post<{ run_id: string; intent_id: string }>(`${pbase()}/api/intents/${encodeURIComponent(id)}/run`),
