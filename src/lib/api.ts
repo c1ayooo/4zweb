@@ -6,6 +6,7 @@ import { decodeLocationPart, locationPath } from './navigation.ts'
 import { focusSearchParams } from './focus.ts'
 import { markWelcomeReturn } from './welcome.ts'
 import type { FocusPage, FocusRequest } from './focus.ts'
+import type { AuditToolNeeds } from './audit-tools.ts'
 
 import type {
   ExternalAction,
@@ -451,6 +452,11 @@ export const api = {
   proxyCurrent: () => get<EgressCurrent>(`${pbase()}/api/proxy/current`),
   // The package manager's catalogue (the engine's `arsenal list`, verbatim).
   toolsCatalog: () => get<ToolCatalog>(`${pbase()}/api/tools/catalog`),
+  // Audit intents' tool needs: which target kinds this project uses and the
+  // static requirement list. Read-only; the console pairs it with
+  // toolsCatalog's display parse — installs stay in the toolbox's explicit
+  // actions, and nothing here blocks a dispatch.
+  auditTools: () => get<AuditToolNeeds>(`${pbase()}/api/audit/tools`),
   // Install/update one catalogue entry: the operator's explicit long action,
   // minutes on the wire, engine output verbatim, no retry behind it.
   toolsInstall: (tool: string) => post<ToolAction>(`${pbase()}/api/tools/install`, { tool }),
