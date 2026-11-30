@@ -239,8 +239,9 @@ export function Projects({
           </Button>
         </>
       }
+      contentWidth="max-w-[1440px]"
     >
-      <div className="mx-auto max-w-[1440px] space-y-5">
+      <div className="space-y-5">
         <span role="status" aria-live="polite" className="sr-only">
           {loading ? '读取项目中' : refreshing ? '刷新项目中' : query ? `找到 ${fmtInt(visibleProjects.length)} 个项目` : `共 ${fmtInt(projects.length)} 个项目`}
         </span>

@@ -196,6 +196,7 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
       title="访问与交接"
       subtitle="执行者处理登录，需要扫码或验证码时在这里接手"
       className="@container"
+      contentWidth="max-w-[1440px]"
       actions={
         <Button
           size="sm"
@@ -210,7 +211,7 @@ function AccessView({ inbox }: { inbox: AsyncState<OperatorInbox> }) {
         </Button>
       }
     >
-      <div className="mx-auto max-w-[1440px] space-y-5 pb-6">
+      <div className="space-y-5 pb-6">
         <Panel
           title={
             <span className="flex items-center gap-2">

@@ -59,8 +59,9 @@ export function ExternalActions() {
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'motion-safe:animate-spin' : ''}`} /> 刷新
         </Button>
       }
+      contentWidth="max-w-5xl"
     >
-      <div className="mx-auto max-w-5xl space-y-4">
+      <div className="space-y-4">
         <Callout tone="info">
           这里记录执行状态，不判断渗透策略或漏洞结论。“已记录结果”也可能是失败结果；“结果未知”需核对外部状态后再决定下一步。提交结果不会重新执行动作。
         </Callout>

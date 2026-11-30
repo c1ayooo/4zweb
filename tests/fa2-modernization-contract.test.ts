@@ -164,7 +164,8 @@ test('scroll containers contain overscroll and style their scrollbar', async () 
     ['views', 'Playbooks.tsx'],
     ['views', 'Knowledge.tsx'],
     ['views', 'Projects.tsx'],
-    ['views', 'Overview.tsx'],
+    // Overview no longer owns a scroll container: its body scrolls through
+    // <Page>, which carries overscroll-contain for every page.
     ['components', 'FocusPanel.tsx'],
     ['components', 'EvidencePreview.tsx'],
   ]

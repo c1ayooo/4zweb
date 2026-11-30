@@ -211,10 +211,10 @@ export function Notifications() {
       subtitle="把运行事件推送到钉钉、飞书、企业微信、Telegram、邮件或任意 Webhook。每个通道独立配置连接参数与接收的通知内容。"
       actions={
         <>
-          <Button variant="outline" onClick={() => { channels.reload(); deliveries.reload(); meta.reload() }} disabled={channels.loading}>
+          <Button size="sm" variant="outline" onClick={() => { channels.reload(); deliveries.reload(); meta.reload() }} disabled={channels.loading}>
             <RefreshCw aria-hidden="true" className="size-4" /> 刷新
           </Button>
-          <Button onClick={openCreate} disabled={!meta.data}>
+          <Button size="sm" onClick={openCreate} disabled={!meta.data}>
             <Plus aria-hidden="true" className="size-4" /> 添加通道
           </Button>
         </>
@@ -225,14 +225,17 @@ export function Notifications() {
           {stats.dropped > 0 ? ` · 队列溢出丢弃 ${stats.dropped}` : ''}
         </span>
       ) : null}
+      contentWidth="max-w-[1440px]"
+      className="flex flex-col gap-5"
     >
+      {/* 错误条放进内容列：居中列里的卡片与它共用一条左缘。 */}
       {meta.error && (
         <Callout tone="destructive" className="mb-3">
           通知配置读取失败：{meta.error}
         </Callout>
       )}
 
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5">
+      <div className="flex flex-col gap-5">
       {settings && (
         <Panel title="全局设置">
           <div className="grid gap-4 sm:grid-cols-2">

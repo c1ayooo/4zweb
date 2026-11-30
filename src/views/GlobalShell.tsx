@@ -13,9 +13,11 @@ import {
   Waypoints,
 } from 'lucide-react'
 import { Button, Callout } from '@cyber/ui'
+import { cn } from '@cyber/theme'
 import { ConsoleRail } from '@/components/ConsoleRail'
 import { PageSkeleton } from '@/components/PageSkeleton'
 import { SideNav } from '@/components/SideNav'
+import { pageGutter } from '@/components/Page'
 import { api, gotoProject } from '@/lib/api'
 import { useConsoleLocation, useLoad } from '@/lib/hooks'
 import { navigate } from '@/lib/navigation'
@@ -143,7 +145,7 @@ export function GlobalShell() {
             rail footer and the project pickers inside pages, so it is surfaced
             once here with a retry instead of being repeated per view. */}
         {projects.error && (
-          <div className="shrink-0 px-5 pt-4 sm:px-6 lg:px-8" role="alert">
+          <div className={cn('shrink-0 pt-4', pageGutter)} role="alert">
             <Callout tone="destructive" icon={<TriangleAlert className="h-4 w-4" />}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span className="min-w-0 zrcin-break">项目列表读取失败：{projects.error}</span>

@@ -2,12 +2,13 @@ import { OperatorAlerts } from '@/components/OperatorAlerts'
 import { WelcomeTransition } from '@/components/WelcomeTransition'
 import { lazy, Suspense, useEffect } from 'react'
 import { Skeleton, SkeletonList } from '@cyber/ui'
+import { cn } from '@cyber/theme'
 import { api, gotoProject, projectID } from '@/lib/api'
 import { readRailCollapsed } from '@/lib/rail-state'
 import { equalIgnoring } from '@/lib/equal'
 import { useLoad, usePoll } from '@/lib/hooks'
 import { pageTitle } from '@/lib/page-title'
-import { pageGutter } from '@/components/Page'
+import { pageBodyPad, pageGutter } from '@/components/Page'
 import type { BoardResponse } from '@/lib/types'
 
 // The two shells are split: opening the instance page must not download the
@@ -33,7 +34,7 @@ function Boot() {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden lg:flex-row" aria-busy="true" aria-label="正在加载控制台">
       <span className="sr-only" role="status">正在加载控制台…</span>
-      <div className="zrcin-rail flex h-[52px] shrink-0 items-center border-b border-hairline px-3.5 lg:hidden"><Skeleton className="h-6 w-24" /></div>
+      <div className={cn('zrcin-rail flex h-[52px] shrink-0 items-center border-b border-hairline lg:hidden', pageGutter)}><Skeleton className="h-6 w-24" /></div>
       {railCollapsed ? (
         <aside className="zrcin-rail hidden w-16 shrink-0 flex-col items-center gap-2 border-r border-hairline px-2 pt-6 lg:flex">
           <Skeleton className="h-8 w-8" />
@@ -52,7 +53,9 @@ function Boot() {
         </aside>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className={`zrcin-page-header flex shrink-0 items-start gap-3 border-b border-hairline py-3.5 ${pageGutter}`}>
+        {/* Same geometry as <Page>'s header row: items-center, same py and row
+            gap, so the real header lands exactly where the skeleton stood. */}
+        <div className={`zrcin-page-header flex shrink-0 items-center gap-x-6 gap-y-1.5 border-b border-hairline py-2.5 sm:py-3 3xl:py-3.5 ${pageGutter}`}>
           <div className="space-y-2">
             <Skeleton className="h-2.5 w-24" />
             <Skeleton className="h-5 w-32" />
@@ -60,7 +63,7 @@ function Boot() {
           </div>
           <Skeleton className="ml-auto h-8 w-24 shrink-0" />
         </div>
-        <div className={`min-h-0 flex-1 overflow-hidden py-4 sm:py-5 ${pageGutter}`}>
+        <div className={`min-h-0 flex-1 overflow-hidden ${pageBodyPad} ${pageGutter}`}>
           <div className="space-y-4">
             <Skeleton className="h-24 rounded-xl" />
             <SkeletonList count={5} />

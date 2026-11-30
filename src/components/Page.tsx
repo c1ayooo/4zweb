@@ -48,12 +48,16 @@ interface PageProps {
   /** Views that manage their own scrolling (split panes) pass false. */
   scroll?: boolean
   className?: string
+  /** Tailwind max-width class capping the whole page column — header AND body
+   *  share it, so the title keeps the same left edge as the content it labels.
+   *  Pass only the max-width (`max-w-[1440px]`); centering is applied here. */
+  contentWidth?: string
   /** The graph uses a shorter header to leave more height for the canvas. */
   headerClassName?: string
 }
 
 /** The frame every view sits in: one header row, then a body that owns the scroll. */
-export function Page({ title, status, subtitle, meta, actions, children, scroll = true, className, headerClassName }: PageProps) {
+export function Page({ title, status, subtitle, meta, actions, children, scroll = true, className, contentWidth, headerClassName }: PageProps) {
   const chrome = useContext(ProjectChromeContext)
   // The reading position survives leaving and re-entering a view (docs/34 §2).
   // A page that owns its own panes (`scroll={false}`) opts out by not attaching
@@ -61,22 +65,19 @@ export function Page({ title, status, subtitle, meta, actions, children, scroll 
   const scrollRef = useScrollMemory<HTMLDivElement>()
   const headingID = useId()
   const hasMetaRow = Boolean(chrome?.stats || meta)
-  return (
-    // The page body is the app's one <main> landmark, and the shell's skip link
-    // targets it by id. `tabIndex={-1}` lets the skip link move focus here
-    // without adding a tab stop of its own.
-    <main
-      id="zrcin-main"
-      tabIndex={-1}
-      aria-labelledby={headingID}
-      className="flex h-full min-h-0 min-w-0 flex-col focus:outline-none"
-    >
+  // One centered column holding header, error strip and body: without it the
+  // header spans the full viewport while a capped body centers itself, and the
+  // two drift apart on ultra-wide screens (UI 规范「宽度三档」).
+  const frame = (
+    <>
       {/* One row, ordered by how often the eye needs it: where this is (11px
           project name, 20px page name), the live stance (the one chip that
           never moves), then reference (snapshot / layout / tokens) and finally
           the actions. A subtitle still gets its own line, because it is prose,
-          not a counter. */}
-      <header className={cn('zrcin-page-header flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-hairline py-3.5', pageGutter, headerClassName)}>
+          not a counter. Row height is capped by the title line (28/32px):
+          header actions are sm-sized and both long text blocks clamp, so a
+          verbose page cannot stretch the banner. */}
+      <header className={cn('zrcin-page-header flex shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 border-b border-hairline py-2.5 sm:py-3 3xl:py-3.5', pageGutter, headerClassName)}>
         {/* A floor on the name column: without it the right-hand counters and
             actions (533px wide) keep their place and squeeze this column to 35px
             at 640, which printed the project name as 「应用…」. With the floor the
@@ -86,23 +87,23 @@ export function Page({ title, status, subtitle, meta, actions, children, scroll 
             <span className="zrcin-eyebrow min-w-0 max-w-[16rem] truncate text-ink-3">
               {chrome ? (chrome.projectName || '项目工作区') : '全局控制台'}
             </span>
-            {/* The separator belongs to the page name, not to the row: bound
-                together they wrap as one unit, so a narrow header never spends
-                a whole line on a slash that carries no information. */}
-            <span className="inline-flex shrink-0 items-center gap-x-2.5">
-              <span aria-hidden="true" className="text-ink-3/45">/</span>
-              <h1 id={headingID} className="min-w-0 break-words text-h2 font-semibold tracking-tight text-ink 3xl:text-h1">{title}</h1>
+            {/* The separator belongs to the page name, not to the row: they
+                shrink and truncate as one unit, so a long page name collapses
+                with an ellipsis instead of pushing the actions out. */}
+            <span className="inline-flex min-w-0 items-center gap-x-2.5">
+              <span aria-hidden="true" className="shrink-0 text-ink-3/45">/</span>
+              <h1 id={headingID} title={title} className="min-w-0 truncate text-h2 font-semibold tracking-tight text-ink 3xl:text-h1">{title}</h1>
             </span>
             {status}
           </div>
           {subtitle && (
-            <div className="zrcin-subtitle mt-1 max-w-[760px]">{subtitle}</div>
+            <div className="zrcin-subtitle mt-0.5 line-clamp-2 max-w-[760px]">{subtitle}</div>
           )}
         </div>
         {/* The logout link is the one control every page carries: it acts on the
             instance session, not on the page or the project, so it sits after
             the page's own actions at the far right of the header. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 xl:ml-auto">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 xl:ml-auto">
           {hasMetaRow && (
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4">
               {chrome?.stats}
@@ -116,7 +117,7 @@ export function Page({ title, status, subtitle, meta, actions, children, scroll 
               href="/logout"
               aria-label="退出登录"
               title="退出登录"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-hairline text-ink-3 transition-colors hover:border-ink-3/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="inline-flex h-[var(--zrcin-control-sm,32px)] w-[var(--zrcin-control-sm,32px)] shrink-0 items-center justify-center rounded-lg border border-hairline text-ink-3 transition-colors hover:border-ink-3/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <LogOut className="size-4" aria-hidden="true" />
             </a>
@@ -136,12 +137,29 @@ export function Page({ title, status, subtitle, meta, actions, children, scroll 
         data-testid={scroll ? 'page-scroll' : undefined}
         className={cn(
           'min-h-0 min-w-0 flex-1',
-          scroll ? cn('overflow-y-auto', pageBodyPad, pageGutter) : 'overflow-hidden',
+          scroll ? cn('overflow-y-auto overscroll-contain', pageBodyPad, pageGutter) : 'overflow-hidden',
           className,
         )}
       >
         {children}
       </div>
+    </>
+  )
+  return (
+    // The page body is the app's one <main> landmark, and the shell's skip link
+    // targets it by id. `tabIndex={-1}` lets the skip link move focus here
+    // without adding a tab stop of its own.
+    <main
+      id="zrcin-main"
+      tabIndex={-1}
+      aria-labelledby={headingID}
+      className="flex h-full min-h-0 min-w-0 flex-col focus:outline-none"
+    >
+      {contentWidth ? (
+        <div className={cn('mx-auto flex h-full w-full min-w-0 flex-col', contentWidth)}>{frame}</div>
+      ) : (
+        frame
+      )}
     </main>
   )
 }

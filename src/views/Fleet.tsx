@@ -585,9 +585,10 @@ export function Fleet() {
           </Button>
         </div>
       }
+      contentWidth="max-w-[1440px]"
+      className="space-y-5"
     >
-      <div className="mx-auto max-w-[1440px] space-y-5">
-        {fleet.error && (
+      {fleet.error && (
           <div role="alert">
             <Callout tone="destructive" icon={<TriangleAlert className="h-4 w-4" />}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -840,7 +841,6 @@ export function Fleet() {
             )}
           </>
         )}
-      </div>
     </Page>
   )
 }

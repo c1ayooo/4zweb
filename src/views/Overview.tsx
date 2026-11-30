@@ -35,7 +35,7 @@ import {
   StatusIndicator,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
+import { Page, Panel } from '@/components/Page'
 import { ChatComposer } from '@/components/ChatComposer'
 import { CreateGoalDialog } from '@/components/CreateGoalDialog'
 import { RetryIntentDialog } from '@/components/RetryIntentDialog'
@@ -257,9 +257,10 @@ function OverviewView({
           <Flag className="h-3.5 w-3.5" /> 新建目标
         </Button>
       }
-      scroll={false}
+      // 态势列上限 1680 并居中；contentWidth 让页头与内容列共用同一条左缘。
+      contentWidth="max-w-[1680px]"
     >
-      <div className={cn('@container mx-auto flex h-full min-h-0 w-full max-w-[1680px] flex-col gap-5 overflow-y-auto overscroll-contain', pageBodyPad, pageGutter)}>
+      <div className={cn('@container flex h-full min-h-0 flex-col gap-5')}>
         {(startNote || stopped || board?.reviews || dataError) && (
           <div className="flex shrink-0 flex-col gap-3">
             {startNote && (

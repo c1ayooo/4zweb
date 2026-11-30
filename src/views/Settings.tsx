@@ -95,8 +95,8 @@ export function SettingsPage() {
   window.addEventListener('beforeunload', prevent)
   return () => window.removeEventListener('beforeunload', prevent)
  }, [hasProjectDrafts])
- return <Page title="设置" subtitle="管理模型、扩展工具、复核与护栏、流量捕获和各项目的运行参数。">
-  <div className="zrcin-settings @container mx-auto w-full max-w-[1680px] space-y-5">
+ return <Page title="设置" subtitle="管理模型、扩展工具、复核与护栏、流量捕获和各项目的运行参数。" contentWidth="max-w-[1680px]" className="@container">
+  <div className="zrcin-settings space-y-5">
    <SettingsTabs tab={tab} onTab={setTab} />
    <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-4">
     <RouteChainCard route={route} settings={settings} />

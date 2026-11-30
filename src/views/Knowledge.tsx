@@ -17,7 +17,7 @@ import {
   Textarea,
   useConfirm,
 } from '@cyber/ui'
-import { Page, Panel, pageGutter } from '@/components/Page'
+import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { cn } from '@cyber/theme'
 import { api } from '@/lib/api'
 import { useDebounced, useLoad } from '@/lib/hooks'
@@ -113,11 +113,11 @@ export function Knowledge() {
       className="@container"
       actions={
         <>
-          <Button size="xs" variant="outline" disabled={busy} onClick={() => act(api.reloadKB, '已重新加载磁盘条目，查询立即使用新版本。')}>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => act(api.reloadKB, '已重新加载磁盘条目，查询立即使用新版本。')}>
             <RefreshCw className="h-3.5 w-3.5" />重新加载
           </Button>
           {!editing && (
-            <Button size="xs" disabled={busy} onClick={() => edit(blank())}>
+            <Button size="sm" disabled={busy} onClick={() => edit(blank())}>
               <FilePlus2 className="h-3.5 w-3.5" />新建候选
             </Button>
           )}
@@ -125,7 +125,7 @@ export function Knowledge() {
       }
       scroll={false}
     >
-      <div className={cn('flex h-full min-h-0 flex-col', pageGutter)}>
+      <div className={cn('flex h-full min-h-0 flex-col', pageBodyPad, pageGutter)}>
         {/* One filter row: category tabs, search, tag filters and the match
             count all at h-8 so the list starts high on the page. */}
         <div className="shrink-0 border-b border-hairline py-3">
