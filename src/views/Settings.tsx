@@ -573,11 +573,12 @@ export function CaptureFramesPanel({ settings }: { settings: AsyncState<Settings
  )
 }
 
-/** 测绘源凭据卡（recon）：hunter/tavily 密钥 + 源代理 + 单次限额。scan 启动时
- *  读取，保存需重启本机宿主（响应如实转述）。密钥只写不读；代理读回打码，
- *  掩码回传沿用已存凭据。「配好了没有」的可观测信号是节点启动行与自检——
- *  「测试连接」调节点自检接口（一次出网动作，无自动轮询），只显示引擎自检里
- *  测绘那一族行的原文，外壳不另写一套测试。 */
+/** 测绘源凭据卡（recon + gateway 来源实例）：hunter/tavily 密钥 + 引擎声明的
+ *  其余来源 + 源代理 + 单次限额。来源名单来自引擎（settings.recon.sources），
+ *  前端不持有名单。scan 启动时读取，保存需重启本机宿主（响应如实转述）。
+ *  密钥只写不读；代理读回打码，掩码回传沿用已存凭据。「配好了没有」的可观测
+ *  信号是节点启动行与自检——「测试连接」调节点自检接口（一次出网动作，无
+ *  自动轮询），只显示引擎自检里测绘那一族行的原文，外壳不另写一套测试。 */
 const RECON_CHECK_NAMES = new Set(['recon', 'hunter', 'fofa', 'tavily'])
 
 export function ReconCard({ settings }: { settings: AsyncState<SettingsView> }) {
@@ -587,6 +588,8 @@ export function ReconCard({ settings }: { settings: AsyncState<SettingsView> }) 
  const [clearHunter,setClearHunter] = useState(false)
  const [tavilyKey,setTavilyKey] = useState('')
  const [clearTavily,setClearTavily] = useState(false)
+ const [sourceKeys,setSourceKeys] = useState<Record<string,string>>({})
+ const [sourceClears,setSourceClears] = useState<Record<string,boolean>>({})
  const [revealKeys,setRevealKeys] = useState(false)
  const [proxy,setProxy] = useState('')
  const [proxyTouched,setProxyTouched] = useState(false)
@@ -604,16 +607,22 @@ export function ReconCard({ settings }: { settings: AsyncState<SettingsView> }) 
   if(!data) return
   setLimit(data.recon?.limit != null ? String(data.recon.limit) : '')
   setClearLimit(false)
+  setSourceKeys({})
+  setSourceClears({})
  },[data])
  const limitDraft = limit.trim() === '' ? null : Number(limit)
  const limitValid = limit.trim() === '' || (Number.isInteger(limitDraft) && (limitDraft as number) >= 0)
  const limitChanged = clearLimit || (limitValid && limitDraft !== (view?.limit ?? null))
+ const sourceDirty = Object.keys(sourceKeys).some(n => sourceKeys[n].trim() !== '') ||
+  Object.keys(sourceClears).some(n => sourceClears[n])
  const dirty = !!data && (
   hunterKey.trim() !== '' || clearHunter || tavilyKey.trim() !== '' || clearTavily ||
+  sourceDirty ||
   (proxyTouched && proxy.trim() !== (view?.proxy ?? '')) ||
   limitChanged
  )
- const configuredCount = (view?.hunter_key_set?1:0) + (view?.tavily_key_set?1:0)
+ const configuredCount = (view?.hunter_key_set?1:0) + (view?.tavily_key_set?1:0) +
+  (view?.sources ?? []).filter(s => s.key_set).length
  const uid = useId()
 
  async function save(){
@@ -625,12 +634,23 @@ export function ReconCard({ settings }: { settings: AsyncState<SettingsView> }) 
    else if(hunterKey.trim()) write.hunter_api_key = hunterKey.trim()
    if(clearTavily) write.clear_tavily_key = true
    else if(tavilyKey.trim()) write.tavily_key = tavilyKey.trim()
+   if(sourceDirty){
+    const sources: NonNullable<NonNullable<SettingsView['recon_write']>['sources']> = {}
+    // 清除按钮会把该来源的输入同步置空，所以 entry 全覆盖：清除态与填了新值的
+    // 来源都从这里出。
+    for(const [name, value] of Object.entries(sourceKeys)){
+     if(sourceClears[name]) sources[name] = { clear: true }
+     else if(value.trim()) sources[name] = { key: value.trim() }
+    }
+    if(Object.keys(sources).length > 0) write.sources = sources
+   }
    if(proxyTouched && proxy.trim() !== (view?.proxy ?? '')) write.proxy = proxy.trim()
    if(clearLimit) write.clear_limit = true
    else if(limitValid && limitDraft !== null && limitDraft !== (view?.limit ?? null)) write.limit = limitDraft
    const saved = await api.saveSettings({ recon_write: write })
    settings.setData(saved)
    setHunterKey(''); setClearHunter(false); setTavilyKey(''); setClearTavily(false)
+   setSourceKeys({}); setSourceClears({})
    setProxyTouched(false); setProxy(saved.recon?.proxy ?? '')
    setLimit(saved.recon?.limit != null ? String(saved.recon.limit) : ''); setClearLimit(false)
    setNotice(settingsApplyNotice(saved))
@@ -709,6 +729,42 @@ export function ReconCard({ settings }: { settings: AsyncState<SettingsView> }) 
    <div className="space-y-3">
     {keyField(`${uid}-hunter`, 'Hunter API Key', hunterKey, setHunterKey, clearHunter, setClearHunter, view?.hunter_key_set, 'Hunter key（64 位十六进制）')}
     {keyField(`${uid}-tavily`, 'Tavily Key', tavilyKey, setTavilyKey, clearTavily, setClearTavily, view?.tavily_key_set, 'Tavily key')}
+    {(view?.sources?.length ?? 0) > 0 && (
+     <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+      {(view?.sources ?? []).map(source => {
+       const clearing = !!sourceClears[source.name]
+       return (
+        <div key={source.name} className="flex items-center gap-1.5">
+         <label htmlFor={`${uid}-src-${source.name}`} className="w-24 shrink-0 truncate font-mono text-[11px] leading-4 text-ink-2">{source.name}</label>
+         <Input
+          id={`${uid}-src-${source.name}`}
+          aria-label={`${source.name} key`}
+          type={revealKeys ? 'text' : 'password'}
+          autoComplete="new-password"
+          spellCheck={false}
+          autoCapitalize="none"
+          value={clearing ? '' : (sourceKeys[source.name] ?? '')}
+          onChange={(e) => { setSourceKeys(c => ({ ...c, [source.name]: e.target.value })); if (e.target.value) setSourceClears(c => ({ ...c, [source.name]: false })) }}
+          placeholder={source.key_set ? '留空保留已保存的 key' : `填写 ${source.name} key`}
+          className="h-8 min-w-0 flex-1 font-mono text-caption"
+         />
+         <Button
+          type="button"
+          size="icon-sm"
+          variant={clearing ? 'destructive' : 'ghost'}
+          disabled={!source.key_set && !clearing}
+          aria-pressed={clearing}
+          aria-label={clearing ? `取消清除 ${source.name} key` : `清除 ${source.name} key`}
+          title={clearing ? `取消清除 ${source.name} key` : `清除 ${source.name} key`}
+          onClick={() => { setSourceClears(c => ({ ...c, [source.name]: !clearing })); setSourceKeys(c => ({ ...c, [source.name]: '' })) }}
+         >
+          <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+         </Button>
+        </div>
+       )
+      })}
+     </div>
+    )}
     <div className="block space-y-1.5">
      <label htmlFor={`${uid}-proxy`} className="block text-[12px] font-medium leading-4 text-ink-2">测绘出网代理（可选）</label>
      <Input
