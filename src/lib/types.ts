@@ -511,6 +511,12 @@ export interface Intent {
   doc?: string
   from_fact_ids?: string[]
   skills?: string[]
+  /** Direction type: "audit" is an audit direction; empty/absent is a plain
+   *  one (legacy rows have no field and read as plain). */
+  kind?: '' | 'audit' | string
+  /** Exactly-one audit target (one kind + one value); present iff kind is
+   *  "audit". Two targets at once has no representation. */
+  audit_target?: { kind: 'node_path' | 'git_url' | 'binary_path' | string; value: string }
   node?: string
   /** Saved model configuration; empty means the instance default. */
   profile?: string
