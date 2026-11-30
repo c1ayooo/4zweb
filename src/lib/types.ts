@@ -2400,16 +2400,34 @@ export interface ModelsCatalog {
  * The console never edits it (the operator writes the section directly), and it
  * never sees a key: only "configured" flags and the routing metadata.
  */
-/** The guardrail judge's credential summary (cyber.yaml extensions.jev).
+/** The guardrail judge's credential summary (cyber.yaml's jev section).
  *  The key itself never crosses to the console: only "configured" plus the
- *  routing metadata. */
+ *  routing metadata and the two runtime switches. */
 export interface SettingsJEVSummary {
   configured: boolean
   /** Stored routing values as written; empty means the engine default. */
   base_url?: string
   model?: string
+  /** 接管开关（jev.mode）：引擎默认 off；auto 允许 Reflex 接管工具执行。 */
+  mode?: 'off' | 'auto' | string
+  /** 学习开关（jev.learning）：引擎默认 auto；frozen 只复用已发布的 Reflex。 */
+  learning?: 'auto' | 'frozen' | string
   source?: string
   reason?: string
+}
+
+/** POST /api/jev/switch 的应答。applied=current 表示提交的就是当前值（什么都没
+ *  发生）；saved 表示已落盘但没有在跑的宿主可推，或宿主拒绝了推送（error 带引擎
+ *  原话，老引擎会拒收 jev 段——需要重启）；online 表示已推送并带逐节点确认。 */
+export interface JEVSwitchResult {
+  mode: string
+  learning: string
+  previous_mode?: string
+  previous_learning?: string
+  applied: 'current' | 'saved' | 'online' | string
+  note?: string
+  error?: string
+  nodes?: GuardrailModeOutcome[]
 }
 
 /** Write-only credential input. An empty api_key keeps the stored key (the
@@ -2523,7 +2541,7 @@ export interface SettingsView {  base_url: string
   guardrail?: SettingsGuardrailSummary
   /** Write-only decision input. nil = leave the stored decision alone. */
   guardrail_decision_write?: SettingsGuardrailDecisionWrite
-  /** Judge credential summary (extensions.jev). Absent on older servers. */
+  /** Judge credential summary (the jev section). Absent on older servers. */
   jev?: SettingsJEVSummary
   /** Write-only credential input. nil = leave the stored keys alone. Never
    *  echoed back — the refreshed jev projection is the source of truth. */

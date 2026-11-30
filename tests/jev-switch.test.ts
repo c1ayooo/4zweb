@@ -1,0 +1,161 @@
+// The JEV card's two switches: 接管 (jev.mode off/auto) and
+// 学习 (jev.learning auto/frozen), saved online. Both are unavailable without
+// credentials and say why; a push the engine refuses (an engine from before
+// the online switch) is worded as a restart, never as an applied switch; and
+// the card carries the one-line cost statement.
+import { after, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import React from 'react'
+import { act, create, type ReactTestRenderer } from 'react-test-renderer'
+import { createTestServer } from './helpers/vite.ts'
+import { installFormElementShim } from './helpers/dom.ts'
+
+installFormElementShim()
+import type { JEVSwitchResult, SettingsView } from '../src/lib/types.ts'
+
+let server: Awaited<ReturnType<typeof createTestServer>>
+let GuardrailPolicyCard: React.ComponentType<any>
+let api: any
+let renderer: ReactTestRenderer | undefined
+
+function settingsView(over: Partial<SettingsView> = {}): SettingsView {
+  return {
+    base_url: 'http://gw/v1', model: 'm', provider: 'openai', api_key_set: true, configured: true,
+    path: 'x', context_window: 0, max_tokens: 0,
+    guardrail: { configured: true, provider: 'hybrid', jev_configured: true },
+    jev: { configured: true, base_url: 'https://relay.example/v1', model: 'judge-1', mode: 'off', learning: 'auto' },
+    ...over,
+  }
+}
+
+function asyncState(data: SettingsView): any {
+  return {
+    data, error: undefined, loading: false, refreshing: false, updatedAt: Date.now(),
+    reload() {}, setData(next: SettingsView) { this.data = next }, revalidate() {},
+  }
+}
+
+after(async () => {
+  await act(async () => { renderer?.unmount() })
+  await server?.close()
+})
+
+async function mount(data: SettingsView) {
+  if (!server) {
+    server = await createTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
+    GuardrailPolicyCard = (await server.ssrLoadModule('/src/components/GuardrailPolicyCard.tsx')).GuardrailPolicyCard
+    api = (await server.ssrLoadModule('/src/lib/api.ts')).api
+  }
+  await act(async () => {
+    renderer?.unmount()
+    renderer = create(React.createElement(GuardrailPolicyCard, {
+      guardrail: data.guardrail, jev: data.jev, settings: asyncState(data),
+    }))
+  })
+  return JSON.stringify(renderer!.toJSON())
+}
+
+function switchNode(label: string) {
+  const node = renderer!.root.findAllByProps({ 'aria-label': label })
+    .find((n) => typeof n.props.onCheckedChange === 'function')
+  assert.ok(node, `${label} switch missing`)
+  return node
+}
+
+async function toggle(label: string, next: boolean) {
+  await act(async () => { switchNode(label).props.onCheckedChange(next); await Promise.resolve() })
+  return JSON.stringify(renderer!.toJSON())
+}
+
+function stubSwitch(result: JEVSwitchResult) {
+  const calls: Array<[string, string]> = []
+  api.switchJEVSwitches = async (mode: string, learning: string) => {
+    calls.push([mode, learning])
+    return result
+  }
+  return calls
+}
+
+test('the card shows both switches, the standing values and the cost statement', async () => {
+  const text = await mount(settingsView())
+  assert.ok(text.includes('接管'), text)
+  assert.ok(text.includes('学习'), text)
+  assert.equal(switchNode('JEV 接管开关').props.checked, false)
+  assert.equal(switchNode('JEV 学习开关').props.checked, true)
+  assert.ok(text.includes('热接管通过不等于省钱，冷学习一次可能上百万 token'), text)
+})
+
+test('flipping takeover saves both switches and reports the online result', async () => {
+  await mount(settingsView())
+  const calls = stubSwitch({
+    mode: 'auto', learning: 'auto', previous_mode: 'off', previous_learning: 'auto', applied: 'online',
+    nodes: [{ agent: 'a', name: 'local', state: 'applied', evidence: 'reject-window', detail: '窗口内未报告拒绝（引擎不为开关切换回报回执）' }],
+  })
+  const text = await toggle('JEV 接管开关', true)
+  assert.deepEqual(calls, [['auto', 'auto']], 'the takeover flip carries both standing values')
+  assert.ok(text.includes('已切换为 接管 auto · 学习 auto'), text)
+  assert.ok(text.includes('1 个节点已生效'), text)
+  assert.equal(switchNode('JEV 接管开关').props.checked, true)
+})
+
+test('flipping learning keeps takeover and sends frozen', async () => {
+  await mount(settingsView())
+  const calls = stubSwitch({
+    mode: 'off', learning: 'frozen', previous_mode: 'off', previous_learning: 'auto', applied: 'online', nodes: [],
+  })
+  const text = await toggle('JEV 学习开关', false)
+  assert.deepEqual(calls, [['off', 'frozen']])
+  assert.ok(text.includes('已切换为 接管 off · 学习 frozen'), text)
+  assert.ok(text.includes('Hub 没有已连接的节点'), text)
+})
+
+test('without credentials both switches are disabled and say why', async () => {
+  await mount(settingsView({ jev: { configured: false } }))
+  assert.equal(switchNode('JEV 接管开关').props.disabled, true)
+  assert.equal(switchNode('JEV 学习开关').props.disabled, true)
+  assert.ok(JSON.stringify(renderer!.toJSON()).includes('没有 JEV 凭据'), 'the reason must be visible')
+})
+
+test('without credentials a standing takeover can still be switched off', async () => {
+  await mount(settingsView({ jev: { configured: false, mode: 'auto', learning: 'auto' } }))
+  assert.equal(switchNode('JEV 接管开关').props.disabled, false, 'turning takeover off must stay reachable')
+  assert.equal(switchNode('JEV 学习开关').props.disabled, true)
+  assert.ok(JSON.stringify(renderer!.toJSON()).includes('可以切回关'), 'the card must say the off direction stays open')
+  const calls = stubSwitch({
+    mode: 'off', learning: 'auto', previous_mode: 'auto', previous_learning: 'auto', applied: 'online', nodes: [],
+  })
+  const text = await toggle('JEV 接管开关', false)
+  assert.deepEqual(calls, [['off', 'auto']])
+  assert.ok(text.includes('已切换为 接管 off · 学习 auto'), text)
+})
+
+test('a refused push is worded as a restart, never as an applied switch', async () => {
+  await mount(settingsView())
+  stubSwitch({
+    mode: 'auto', learning: 'auto', previous_mode: 'off', previous_learning: 'auto',
+    applied: 'saved', error: '宿主拒绝热更新：unknown configuration field jev',
+  })
+  const text = await toggle('JEV 接管开关', true)
+  assert.ok(text.includes('需要重启'), text)
+  assert.ok(text.includes('unknown configuration field jev'), text)
+})
+
+test('a hostless answer keeps the saved wording', async () => {
+  await mount(settingsView())
+  stubSwitch({
+    mode: 'auto', learning: 'auto', previous_mode: 'off', previous_learning: 'auto',
+    applied: 'saved', note: '配置已保存；本机没有运行中的宿主，下次启动时生效',
+  })
+  const text = await toggle('JEV 接管开关', true)
+  assert.ok(text.includes('下次启动时生效'), text)
+})
+
+test('clearing the JEV key is disabled while takeover runs', async () => {
+  await mount(settingsView({ jev: { configured: true, base_url: 'https://relay.example/v1', mode: 'auto', learning: 'auto' } }))
+  const clear = renderer!.root.findAllByProps({ 'aria-label': '清除 JEV 密钥' })
+    .find((n) => typeof n.props.onClick === 'function')
+  assert.ok(clear, 'clear button missing')
+  assert.equal(clear!.props.disabled, true)
+  assert.ok(JSON.stringify(renderer!.toJSON()).includes('接管开启时'), 'the card must say why the clear is disabled')
+})

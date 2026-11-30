@@ -8,7 +8,11 @@ import { fileURLToPath } from 'node:url'
 import React from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { createTestServer } from './helpers/vite.ts'
+import { installFormElementShim } from './helpers/dom.ts'
+
+installFormElementShim()
 import type { SettingsView } from '../src/lib/types.ts'
+
 
 let server: Awaited<ReturnType<typeof createTestServer>>
 let GuardrailPolicyCard: React.ComponentType<any>
