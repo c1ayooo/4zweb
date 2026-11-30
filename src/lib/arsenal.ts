@@ -65,3 +65,17 @@ export function arsenalView(view: ToolCatalog | null | undefined, readError?: st
   if (view.state === 'unavailable') return { kind: 'unavailable', reason: view.error || '原因未记录' }
   return { kind: 'live', catalog: parseArsenalList(view.output ?? '') }
 }
+
+/** One operator-initiated install/update and its verbatim engine answer. */
+export interface ArsenalActionState {
+  /** The tool an action is running for, if any. */
+  busy: string | null
+  /** The last finished action, shown until the next one starts. */
+  result: {
+    verb: 'install' | 'update'
+    tool: string
+    state: 'connected' | 'unavailable'
+    output?: string
+    error?: string
+  } | null
+}

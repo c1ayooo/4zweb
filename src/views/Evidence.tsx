@@ -108,6 +108,7 @@ export function EvidenceView() {
                         <span className="zrcin-nums font-mono">{fmtBytes(e.size)}</span>
                         <span className="font-mono">意图 {shortID(e.intent_id)}</span>
                         {e.run_id && <span className="font-mono">运行 {shortID(e.run_id)}</span>}
+                        {e.tool && <span className="font-mono">工具 {e.tool}{e.tool_version ? ` v${e.tool_version}` : ''}</span>}
                       </span>
                     </span>
                   </button>

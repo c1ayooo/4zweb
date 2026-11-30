@@ -14,7 +14,7 @@ import {
 } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
 import { api } from '@/lib/api'
-import { arsenalView } from '@/lib/arsenal'
+import { arsenalView, type ArsenalActionState } from '@/lib/arsenal'
 import { ArsenalTable } from '@/components/ArsenalTable'
 import { fmtBytes, fmtInt, fmtTime } from '@/lib/format'
 import { useLoad, usePoll } from '@/lib/hooks'
@@ -48,6 +48,21 @@ export function Toolbox() {
   // The package manager's catalogue is a command-channel read; it loads once
   // and refreshes with the page's explicit refresh, never on a timer.
   const catalog = useLoad(api.toolsCatalog, [])
+  // Install/update are minutes-long explicit actions; the in-flight tool
+  // disables the table's actions until the engine answers, and the verbatim
+  // answer stays visible until the next action. The catalogue refresh after a
+  // finished action is how the new version becomes visible.
+  const [action, setAction] = useState<ArsenalActionState>({ busy: null, result: null })
+  const runAction = async (verb: 'install' | 'update', tool: string) => {
+    setAction({ busy: tool, result: null })
+    try {
+      const res = verb === 'install' ? await api.toolsInstall(tool) : await api.toolsUpdate(tool)
+      setAction({ busy: null, result: { verb, tool, state: res.state, output: res.output, error: res.error } })
+    } catch (err) {
+      setAction({ busy: null, result: { verb, tool, state: 'unavailable', error: err instanceof Error ? err.message : String(err) } })
+    }
+    catalog.reload()
+  }
   const [kind, setKind] = useState<CommandKind>('native')
   const [query, setQuery] = useState('')
   // The order is the operator's: the API sorts by calls, but "which tool keeps
@@ -351,7 +366,7 @@ export function Toolbox() {
             )}
           </Panel>
 
-          <ArsenalTable view={arsenalView(catalog.data, catalog.error)} refreshing={catalog.refreshing} onRefresh={catalog.reload} />
+          <ArsenalTable view={arsenalView(catalog.data, catalog.error)} refreshing={catalog.refreshing} onRefresh={catalog.reload} action={action} onAction={runAction} />
         </div>
       </div>
     </Page>

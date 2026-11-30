@@ -628,6 +628,9 @@ export interface Evidence {
   mime?: string
   size: number
   uri: string
+  /** The tool that produced the file, when the declaration said so. */
+  tool?: string
+  tool_version?: string
   created_at: string
 }
 
@@ -2360,6 +2363,20 @@ export interface ToolCatalog {
   state: 'connected' | 'unavailable'
   output?: string
   error?: string
+  checked_at: string
+}
+/**
+ * One operator-initiated arsenal action (`POST /api/tools/install|update`):
+ * the engine's own words for that one action. `connected` means the command
+ * answered — its output says Installed/Updated or names the failure;
+ * `unavailable` means it could not run or answer, with the reason.
+ */
+export interface ToolAction {
+  state: 'connected' | 'unavailable'
+  output?: string
+  error?: string
+  tool: string
+  version?: string
   checked_at: string
 }
 /**
