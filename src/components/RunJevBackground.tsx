@@ -37,7 +37,6 @@ export function JevBackgroundReport({
     <section aria-label="后台学习" data-testid="run-jev-background" className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <BookOpen className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
-        <span className="text-[12px] font-medium text-ink">后台学习</span>
         <Badge size="sm" variant="outline">只读 · 宿主会话历史</Badge>
         {loading && <span className="text-[11px] text-ink-3">读取中…</span>}
         <Button
@@ -74,7 +73,7 @@ export function JevBackgroundReport({
             <ul role="list" aria-label="库变更" className="space-y-0.5 text-[12px] leading-relaxed text-ink-2">
               {library.map((row) => (
                 <li key={row.key}>
-                  库变更 <span className="font-mono text-[11px]">{row.state}</span>
+                  库变更 <span className="text-[12px]" title={row.state !== row.stateLabel ? row.state : undefined}>{row.stateLabel}</span>
                   {row.reflexID && <> · <span className="font-mono text-[11px]">{row.reflexID}</span></>}
                   {row.reason && <>：{row.reason}</>}
                   {row.at && <span className="zrcin-nums font-mono text-[11px] text-ink-3"> {row.at}</span>}
@@ -107,7 +106,7 @@ export function RunJevBackgroundPanel({ runID }: { runID: string }) {
     try {
       setData(await api.runJevBackground(runID))
     } catch (e) {
-      setError(`读取后台学习事件失败：${e instanceof Error ? e.message : String(e)}`)
+      setError(`读取失败：${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setLoading(false)
     }

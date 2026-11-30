@@ -62,8 +62,8 @@ test('missing usage is named, never hidden', () => {
 
 test('library rows keep the engine state verbatim with identifiers', () => {
   assert.deepEqual(jevLibraryRows(report.library), [
-    { key: '0', state: 'reflex_published', reflexID: 'reflex-9', reason: '验证通过', at: '2026-11-30 10:00:00' },
-    { key: '1', state: 'retired', reflexID: 'reflex-8', reason: '程序失败', at: '' },
+    { key: '0', state: 'reflex_published', stateLabel: 'Reflex 已发布', reflexID: 'reflex-9', reason: '验证通过', at: '2026-11-30 10:00:00' },
+    { key: '1', state: 'retired', stateLabel: '已退役', reflexID: 'reflex-8', reason: '程序失败', at: '' },
   ])
 })
 
@@ -84,7 +84,7 @@ test('counts, truncation and dedupe notes are honest', () => {
 })
 
 test('a fully read empty session says so; a capped read does not claim empty', () => {
-  assert.match(jevBackgroundEmptyText({ ...report, background_events: 0, events_scanned: 40 }), /没有回合结束后的后台学习事件/)
+  assert.match(jevBackgroundEmptyText({ ...report, background_events: 0, events_scanned: 40 }), /没有回合结束后的后台学习事件.*没有到达 Hub/s)
   assert.match(jevBackgroundEmptyText({ ...report, background_events: 0, events_scanned: 10000, truncated: true }), /不能当作完整为空/)
 })
 
@@ -113,7 +113,7 @@ async function render(props: Record<string, unknown>) {
 
 test('RenderReport: the account shows classes, library states and counts', async () => {
   const text = await render({ report })
-  for (const label of ['后台学习', '判断', '参数提取', 'Claim 生成', '编译', '合计', 'reflex_published', 'reflex-9', '验证通过', 'retired', 'reflex-8', '会话历史 120 条']) {
+  for (const label of ['后台学习', '判断', '参数提取', 'Claim 生成', '编译', '合计', 'Reflex 已发布', 'reflex-9', '验证通过', '已退役', 'reflex-8', '会话历史 120 条']) {
     assert.ok(text.includes(label), `missing ${label}: ${text}`)
   }
   for (const value of ['70', '20', '330', '420']) {
@@ -127,6 +127,6 @@ test('RenderReport: an empty account and an unreachable host both say why', asyn
   let text = await render({ report: { ...report, background_events: 0, events_scanned: 40, library: [], usage: report.usage } })
   assert.ok(text.includes('没有回合结束后的后台学习事件'), text)
   text = await render({ error: '读取后台学习事件失败：host read failed' })
-  assert.ok(text.includes('读取后台学习事件失败'), text)
+  assert.ok(text.includes('host read failed'), text)
   assert.ok(text.includes('重试'), text)
 })

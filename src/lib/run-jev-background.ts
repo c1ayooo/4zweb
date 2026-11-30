@@ -47,10 +47,27 @@ export function jevUsageRows(usage: RunJevBackgroundResponse['usage'] | undefine
 
 export interface JevLibraryRow {
   key: string
+  /** The engine state verbatim (kept in the title for unknown values). */
   state: string
+  /** zh-CN label for the known lifecycle states; the raw value otherwise. */
+  stateLabel: string
   reflexID: string
   reason: string
   at: string
+}
+
+// The engine's LibraryChange lifecycle vocabulary. An unknown state keeps its
+// raw value: a state this console does not know is still shown, never mapped
+// to a guessed label.
+const LIBRARY_STATE_LABELS: Record<string, string> = {
+  compiling: '编译中',
+  deferred: '已推迟',
+  draft_rejected: '草稿被拒',
+  failed: '失败',
+  settled: '已结算',
+  claim_published: 'Claim 已发布',
+  reflex_published: 'Reflex 已发布',
+  retired: '已退役',
 }
 
 function timeText(at: string | undefined): string {
@@ -58,15 +75,19 @@ function timeText(at: string | undefined): string {
   return at.replace('T', ' ').replace(/Z$/, '').slice(0, 19)
 }
 
-/** Library transitions newest last, state verbatim (engine vocabulary). */
+/** Library transitions newest last, with the engine state kept verbatim. */
 export function jevLibraryRows(library: JevBackgroundLibraryChange[] | undefined): JevLibraryRow[] {
-  return (library ?? []).map((row, index) => ({
-    key: String(index),
-    state: (row.state ?? '').trim(),
-    reflexID: (row.reflex_id ?? '').trim(),
-    reason: (row.reason ?? '').trim(),
-    at: timeText(row.at),
-  }))
+  return (library ?? []).map((row, index) => {
+    const state = (row.state ?? '').trim()
+    return {
+      key: String(index),
+      state,
+      stateLabel: LIBRARY_STATE_LABELS[state] ?? state,
+      reflexID: (row.reflex_id ?? '').trim(),
+      reason: (row.reason ?? '').trim(),
+      at: timeText(row.at),
+    }
+  })
 }
 
 /** `会话历史 120 条 · 后台事件 9 · 去重 1`. */
@@ -81,7 +102,7 @@ export function jevBackgroundCounts(report: RunJevBackgroundResponse): string {
 export function jevBackgroundNotes(report: RunJevBackgroundResponse): string[] {
   const notes: string[] = []
   if (report.truncated) {
-    notes.push(`会话历史只读到上限（${fmtInt(report.events_scanned ?? 0)} 条），合计是下界。`)
+    notes.push(`会话历史只读到上限（${fmtInt(report.events_scanned ?? 0)} 条），合计与调用计数都是下界。`)
   }
   if ((report.unplaced ?? 0) > 0) {
     notes.push(`${fmtInt(report.unplaced ?? 0)} 条后台生成行不在四类内（带用量），未计入合计。`)
@@ -98,5 +119,8 @@ export function jevBackgroundEmptyText(report: RunJevBackgroundResponse): string
   if (report.truncated) {
     return '读取上限内没有回合结束后的后台学习事件；更早的历史没有读到，不能当作完整为空。'
   }
-  return '这个会话没有回合结束后的后台学习事件（会话历史已读完）。'
+  // A fully read history is not proof that no learning happened: the engine
+  // only forwards post-turn rows while the session is still open, and the
+  // learning itself may simply not have run yet.
+  return '会话历史里没有回合结束后的后台学习事件：可能是没有触发学习，也可能是事件在会话关闭后才产生、没有到达 Hub（会话历史已读完）。'
 }
