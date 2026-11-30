@@ -3,6 +3,7 @@ import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Button, Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger, ThemeToggle } from '@cyber/ui'
 import { cn, useTheme } from '@cyber/theme'
 import { readRailCollapsed, writeRailCollapsed } from '@/lib/rail-state'
+import { pageGutter } from './Page'
 import { Brand } from './Brand'
 
 /**
@@ -173,7 +174,7 @@ export function ConsoleRail({ title, active, context, children, footer }: {
 
   return <>
     <SkipLink />
-    <header className="zrcin-rail flex h-[52px] shrink-0 items-center justify-between border-b border-hairline px-3.5 lg:hidden">
+    <header className={cn('zrcin-rail flex h-[52px] shrink-0 items-center justify-between border-b border-hairline lg:hidden', pageGutter)}>
       <Brand />
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild><Button size="sm" variant="outline" className="gap-1.5" aria-label="打开导航"><Menu className="h-4 w-4" />导航</Button></SheetTrigger>

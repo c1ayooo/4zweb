@@ -71,8 +71,7 @@ export interface UsageBreakdownView {
   all: UsagePart
   /** True when at least one total was reported (including a real 0). */
   anyData: boolean
-  /** Labels whose total is absent, for the degradation note. */
-  missing: string[]
+  /** A sentence only for the no-data cases; partial absence stays silent. */
   note: string
   /** `journal=available · ledger=unavailable`, only for scalar source notes. */
   sources: string
@@ -112,14 +111,15 @@ export function usageBreakdownView(breakdown?: UsageBreakdown | null): UsageBrea
   const all = part('all', '全部（含裁判·扫描复核）', breakdown?.all)
   const parts = [commander, executor, combined, jev, llm, judgeTotal, intelVerify, intelSniper, intelTotal, reflexJudgment, reflexParameters, reflexClaims, reflexCompile, reflexTotal, all]
   const anyData = parts.some((entry) => entry.available)
-  const missing = parts.filter((entry) => !entry.available).map((entry) => entry.label)
+  // Partial absence produces no note: every absent bucket already shows "—"
+  // in place and the header line carries「不估算、不补零；未上报显示 —」, so
+  // an enumeration would recite the same facts as prose. Only the two cases
+  // where the card has nothing to show at all keep a sentence.
   let note = ''
   if (!breakdown) {
     note = '还没有读到 Token 分账数据；不估算、不补零。'
   } else if (!anyData) {
     note = '后端返回了空分账：可能还没有模型调用，或 journal/ledger 都没有可用用量。显示 — 表示未上报，不是 0。'
-  } else if (missing.length > 0) {
-    note = `部分分账未上报：${missing.join('、')}（显示为 —，不补零）。`
   }
   return {
     main: [commander, executor, combined],
@@ -131,7 +131,6 @@ export function usageBreakdownView(breakdown?: UsageBreakdown | null): UsageBrea
     reflexTotal,
     all,
     anyData,
-    missing,
     note,
     sources: usageSourcesText(breakdown?.sources),
   }

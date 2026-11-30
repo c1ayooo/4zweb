@@ -49,7 +49,8 @@ export function JEVSwitchControls({
     } catch (e) { setSwitchError(e instanceof Error ? e.message : String(e)) } finally { switchLock.current = false; setSwitchBusy(false) }
   }
   const configured = jev?.configured ?? false
-  const switchStatus = jevSwitchStatus(switchResult, live.mode, live.learning)
+  // 空闲时不渲染「当前：…」——开关行已经把现状说过一遍（走查 #1）。
+  const switchStatus = switchResult ? jevSwitchStatus(switchResult, live.mode, live.learning) : null
   const projectionNotice = jevProjectionNotice(jev?.projection_bytes, live.mode)
   const takeoverOn = live.mode === 'auto'
 
@@ -93,12 +94,19 @@ export function JEVSwitchControls({
             : '没有 JEV 凭据，接管与学习开关不可用（先在设置页保存 api_key）。'}
         </p>
       )}
-      <span
-        className={`text-[12px] ${switchStatus.tone === 'success' ? 'text-success' : switchStatus.tone === 'warning' ? 'text-warning' : 'text-ink-2'}`}
-        role="status"
-      >
-        {switchStatus.text}
-      </span>
+      {/* The switch rows already say the standing values, so the status slot
+          stays empty until something happens: busy reads 「切换中…」 (the same
+          form the 全部转人工 button uses), then the last answer. */}
+      {switchBusy ? (
+        <span className="text-[12px] text-ink-2" role="status">切换中…</span>
+      ) : switchStatus ? (
+        <span
+          className={`text-[12px] ${switchStatus.tone === 'success' ? 'text-success' : switchStatus.tone === 'warning' ? 'text-warning' : 'text-ink-2'}`}
+          role="status"
+        >
+          {switchStatus.text}
+        </span>
+      ) : null}
       {switchError && <p className="text-[12px] text-destructive" role="alert">{switchError}</p>}
     </div>
   )

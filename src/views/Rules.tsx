@@ -268,7 +268,7 @@ export function Rules() {
       status={status && <StatusIndicator status={status.status} label={status.label} compact />}
       subtitle={`${matched} 条${searching ? ' · 搜索结果' : ''}`}
       actions={!draft && (
-        <Button size="xs" disabled={busy} onClick={startNew}>
+        <Button size="sm" disabled={busy} onClick={startNew}>
           <SquarePen className="h-3.5 w-3.5" />新增规则
         </Button>
       )}

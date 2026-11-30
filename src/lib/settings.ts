@@ -378,16 +378,29 @@ export function jevProjectionNotice(projectionBytes: number | undefined, mode: s
   return `接管已开，但投影预算 ${Math.round(effective / 1024)} KB 低于平台任务书地板（约 36 KB），多半不会触发接管：保存一次凭据或重新开启接管会写入 52 KiB。`
 }
 
-/** The JEV switches' one status line. A push the engine refused
- *  (an engine from before the jev section rode the shared document) is worded
- *  as a restart, never as an applied switch. */
+/** The two switches' words as the switch rows say them: the status line
+ *  echoed the English enums (off/auto) next to rows that say 关/自动/冻结 —
+ *  one state, two vocabularies. An unknown value keeps its raw form. */
+const JEV_SWITCH_WORDS: Record<string, string> = {
+  off: '关',
+  auto: '自动',
+  frozen: '冻结',
+}
+
+function jevSwitchWord(value: string): string {
+  return JEV_SWITCH_WORDS[value] ?? value
+}
+
+/** The JEV switches' one status line, shown only after a switch (the idle
+ *  card says the standing values on the switch rows themselves). A push the
+ *  engine refused (an engine from before the jev section rode the shared
+ *  document) is worded as a restart, never as an applied switch. */
 export function jevSwitchStatus(
-  result: JEVSwitchResult | null,
+  result: JEVSwitchResult,
   mode: string,
   learning: string,
 ): { tone: 'success' | 'warning' | 'info'; text: string } {
-  const label = `接管 ${mode} · 学习 ${learning}`
-  if (!result) return { tone: 'info', text: `当前：${label}` }
+  const label = `接管 ${jevSwitchWord(mode)} · 学习 ${jevSwitchWord(learning)}`
   if (result.error) return { tone: 'warning', text: `已保存为 ${label}，但未推送成功：${result.error}；需要重启后生效` }
   if (result.applied === 'current') return { tone: 'info', text: `已是 ${label}，没有切换` }
   if (result.applied === 'restart') return { tone: 'warning', text: result.note || `已保存为 ${label}；节点重建一次后生效` }

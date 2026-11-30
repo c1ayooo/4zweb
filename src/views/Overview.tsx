@@ -35,7 +35,7 @@ import {
   StatusIndicator,
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
+import { Page, Panel } from '@/components/Page'
 import { ApprovalsQuickEntry } from '@/components/ApprovalsQuickEntry'
 import { ChatComposer } from '@/components/ChatComposer'
 import { CreateGoalDialog } from '@/components/CreateGoalDialog'
@@ -263,9 +263,10 @@ function OverviewView({
           </Button>
         </>
       }
-      scroll={false}
+      // 态势列上限 1680 并居中；contentWidth 让页头与内容列共用同一条左缘。
+      contentWidth="max-w-[1680px]"
     >
-      <div className={cn('@container mx-auto flex h-full min-h-0 w-full max-w-[1680px] flex-col gap-5 overflow-y-auto overscroll-contain', pageBodyPad, pageGutter)}>
+      <div className={cn('@container flex h-full min-h-0 flex-col gap-5')}>
         {(startNote || stopped || board?.reviews || dataError) && (
           <div className="flex shrink-0 flex-col gap-3">
             {startNote && (
@@ -1616,7 +1617,7 @@ function FactsDisclosure({
 }) {
   return (
     <details
-      className="zrcin-panel col-span-full shrink-0 rounded-xl [&[open]>summary>svg]:rotate-180"
+      className="zrcin-panel min-w-0 col-span-full shrink-0 rounded-xl [&[open]>summary>svg]:rotate-180"
       data-testid="overview-facts"
     >
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">

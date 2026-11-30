@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import React from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { createTestServer } from './helpers/vite.ts'
-import { guardrailRestartConfirm } from '../src/lib/approvals-hub.ts'
+import { guardrailJudgeJevReady, guardrailRestartConfirm } from '../src/lib/approvals-hub.ts'
 import type { SettingsGuardrailSummary, SettingsView } from '../src/lib/types.ts'
 
 let server: Awaited<ReturnType<typeof createTestServer>>
@@ -55,10 +55,21 @@ async function mount(props: Record<string, unknown>) {
 }
 
 function selectNode() {
-  const node = renderer!.root.findAllByProps({ 'aria-label': '守门裁判来源' })
-    .find((n) => typeof n.props.onChange === 'function')
-  assert.ok(node, 'provider select missing')
+  // Radix Select：触发器没有 onChange；找 Radix Root 的 onValueChange。
+  // fixture 里 provider 当前值是 'none'（mode='auto'、on_error 哨兵
+  // '__default'），用当前值定位 provider 这一棵。收起态条目不渲染，
+  // 已选值读为表单兼容渲染的隐藏原生 select 镜像（defaultValue）。
+  const current = mirrorValue()
+  const node = renderer!.root
+    .findAll((n) => typeof n.props.onValueChange === 'function' && n.props.value === current)[0]
+  assert.ok(node, `provider select missing (current ${current})`)
   return node
+}
+
+function mirrorValue(): string {
+  const mirror = renderer!.root.findAll((n) => n.type === 'select')[0]
+  assert.ok(mirror, 'the hidden native select mirror is missing')
+  return mirror.props.defaultValue
 }
 
 async function clickSave() {
@@ -72,7 +83,7 @@ test('the compact save asks first and names the restart consequence; cancel send
   await mount({ compact: true, confirmRestart: async () => false })
   const calls: any[] = []
   api.saveSettings = async (body: any) => { calls.push(body); return { guardrail: guardrail({ provider: 'llm' }) } }
-  await act(async () => { selectNode().props.onChange({ target: { value: 'llm' } }) })
+  await act(async () => { selectNode().props.onValueChange('llm') })
   await clickSave()
   assert.equal(calls.length, 0, 'a cancelled confirm must not reach the wire')
 
@@ -90,7 +101,7 @@ test('a confirmed compact save sends the decision with unchanged fields carried 
   })
   const calls: any[] = []
   api.saveSettings = async (body: any) => { calls.push(body); return { guardrail: guardrail({ provider: 'llm' }) } }
-  await act(async () => { selectNode().props.onChange({ target: { value: 'llm' } }) })
+  await act(async () => { selectNode().props.onValueChange('llm') })
   await clickSave()
   assert.ok(asked, 'the confirm must have been consulted')
   assert.equal(calls.length, 1)
@@ -106,43 +117,17 @@ test('the settings-page editor keeps its direct save without a confirm', async (
   await mount({}) // full variant, no confirmRestart
   const calls: any[] = []
   api.saveSettings = async (body: any) => { calls.push(body); return { guardrail: guardrail({ provider: 'llm' }) } }
-  await act(async () => { selectNode().props.onChange({ target: { value: 'llm' } }) })
+  await act(async () => { selectNode().props.onValueChange('llm') })
   await clickSave()
   assert.equal(calls.length, 1, 'the full editor saves directly, exactly as before')
+  // 保存成功回读后镜像 select 跟着新投影走。
+  assert.equal(mirrorValue(), 'llm')
 })
 
-test('jev / hybrid grey out without credentials and re-enable with them', async () => {
-  const without = await (async () => {
-    await mount({ compact: true, confirmRestart: async () => true })
-    return JSON.stringify(renderer!.toJSON())
-  })()
-  assert.match(without, /（无 JEV 凭据）/)
-  const options = renderer!.root.findAll((n) => n.type === 'option')
-  const disabled = Object.fromEntries(options.map((o) => [o.props.value, Boolean(o.props.disabled)]))
-  assert.equal(disabled.jev, true)
-  assert.equal(disabled.hybrid, true)
-  assert.equal(disabled.llm, false)
-
-  await mount({
-    compact: true,
-    confirmRestart: async () => true,
-    guardrail: guardrail({ jev_configured: true }),
-  })
-  const enabled = Object.fromEntries(
-    renderer!.root.findAll((n) => n.type === 'option').map((o) => [o.props.value, Boolean(o.props.disabled)]),
-  )
-  assert.equal(enabled.jev, false)
-  assert.equal(enabled.hybrid, false)
-
-  // 字段缺席（旧宿主没有投影）是未知，不是缺失：不能把有凭据的部署锁死。
-  await mount({
-    compact: true,
-    confirmRestart: async () => true,
-    guardrail: guardrail({ jev_configured: undefined }),
-  })
-  const unknown = Object.fromEntries(
-    renderer!.root.findAll((n) => n.type === 'option').map((o) => [o.props.value, Boolean(o.props.disabled)]),
-  )
-  assert.equal(unknown.jev, false)
-  assert.equal(unknown.hybrid, false)
+test('the jev/hybrid gate is a pure decision: locked only on an explicit false', () => {
+  // Radix 收起态不渲染条目，置灰判定下沉为纯函数钉住：显式 false（无凭据）
+  // 才锁；true 与字段缺席（旧宿主没有投影）都放行——未知不等于缺失。
+  assert.equal(guardrailJudgeJevReady(false), false)
+  assert.equal(guardrailJudgeJevReady(true), true)
+  assert.equal(guardrailJudgeJevReady(undefined), true)
 })

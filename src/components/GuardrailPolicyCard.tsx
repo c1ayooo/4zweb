@@ -282,7 +282,7 @@ function JEVEditor({
           spellCheck={false}
           autoCapitalize="none"
           autoComplete="new-password"
-          placeholder={configured ? '············（留空保持不变）' : '粘贴 TypeSafe API Key'}
+          placeholder={configured ? '············' : '粘贴 TypeSafe API Key'}
           className="font-mono text-[12px]"
         />
       </Field>

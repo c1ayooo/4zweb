@@ -73,10 +73,12 @@ export function CreateIntentDialog({
       return
     }
     // Same rules, same sentences as the create API (intent-form.ts): an
-    // illegal target is named here and never reaches the server.
+    // illegal target is named here and never reaches the server. An empty
+    // value gets a situational prefix so the verbatim API refusal reads as
+    // the answer to "what is missing here", not a non sequitur.
     const targetReason = audit ? validateAuditTarget(targetKind, auditTarget) : null
     if (targetReason) {
-      setAuditError(targetReason)
+      setAuditError(auditTarget.trim() === '' ? `目标值不能为空：${targetReason}` : targetReason)
       return
     }
     submitting.current = true

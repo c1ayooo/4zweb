@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Callout, Field, Input } from '@cyber/ui'
+import { Button, Callout, Field, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@cyber/ui'
 import { api } from '@/lib/api'
-import { guardrailRestartConfirm } from '@/lib/approvals-hub'
+import { guardrailJudgeJevReady, guardrailRestartConfirm } from '@/lib/approvals-hub'
 import { guardrailModeStatus, guardrailModeTarget, settingsApplyNotice } from '@/lib/settings'
 import type { AsyncState } from '@/lib/hooks'
 import type { GuardrailModeResult, SettingsGuardrailSummary, SettingsView } from '@/lib/types'
@@ -144,10 +144,8 @@ export function GuardrailJudgeEditor({
 
   const usesLLMJudge = draft.provider === 'llm' || draft.provider === 'hybrid'
   // jev / hybrid need the JEV credentials; without them the engine cannot load
-  // the judge, so the choices grey out and the reason sits next to them. An
-  // absent field (an older host that never projected it) is unknown, not
-  // missing: greying there would lock out deployments that do have a key.
-  const jevReady = guardrail.jev_configured !== false
+  // the judge, so the choices grey out and the reason sits next to them.
+  const jevReady = guardrailJudgeJevReady(guardrail.jev_configured)
   return (
     <div className="space-y-2.5 border-t border-hairline pt-2.5" data-testid="guardrail-decision">
       {!compact && (
@@ -161,45 +159,44 @@ export function GuardrailJudgeEditor({
           label="裁判来源（provider）"
           hint={compact && !jevReady ? 'jev / hybrid 需要 JEV 凭据——先在设置页保存 api_key' : undefined}
         >
-          <select
-            value={draft.provider}
-            onChange={e => { setDraft(d => ({ ...d, provider: e.target.value })); setError('') }}
-            disabled={busy}
-            aria-label="守门裁判来源"
-            className="h-8 w-full rounded-md border border-input bg-surface-2/50 px-2 text-[12px] text-ink hover:border-ink-3/40 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="none">none — 不判定（默认）</option>
-            <option value="llm">llm — OpenAI 兼容模型（无需 JEV）</option>
-            <option value="jev" disabled={compact && !jevReady}>jev — JEV 两阶段判定{compact && !jevReady ? '（无 JEV 凭据）' : ''}</option>
-            <option value="hybrid" disabled={compact && !jevReady}>hybrid — 小模型先判，异常交 JEV{compact && !jevReady ? '（无 JEV 凭据）' : ''}</option>
-          </select>
+          <Select value={draft.provider} onValueChange={v => { setDraft(d => ({ ...d, provider: v })); setError('') }} disabled={busy}>
+            <SelectTrigger aria-label="守门裁判来源" className="h-8 w-full text-[12px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none" className="text-[12px]">none — 不判定（默认）</SelectItem>
+              <SelectItem value="llm" className="text-[12px]">llm — OpenAI 兼容模型（无需 JEV）</SelectItem>
+              <SelectItem value="jev" disabled={compact && !jevReady} className="text-[12px]">jev — JEV 两阶段判定{compact && !jevReady ? '（无 JEV 凭据）' : ''}</SelectItem>
+              <SelectItem value="hybrid" disabled={compact && !jevReady} className="text-[12px]">hybrid — 小模型先判，异常交 JEV{compact && !jevReady ? '（无 JEV 凭据）' : ''}</SelectItem>
+            </SelectContent>
+          </Select>
         </Field>
         {!compact && (
           <>
             <Field label="裁决模式（mode）">
-              <select
-                value={draft.mode}
-                onChange={e => { setDraft(d => ({ ...d, mode: e.target.value })); setError('') }}
-                disabled={busy}
-                aria-label="守门裁决模式"
-                className="h-8 w-full rounded-md border border-input bg-surface-2/50 px-2 text-[12px] text-ink hover:border-ink-3/40 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <option value="auto">auto — 机器裁决直接生效</option>
-                <option value="safe">safe — 非放行转人工审批</option>
-              </select>
+              <Select value={draft.mode} onValueChange={v => { setDraft(d => ({ ...d, mode: v })); setError('') }} disabled={busy}>
+                <SelectTrigger aria-label="守门裁决模式" className="h-8 w-full text-[12px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto" className="text-[12px]">auto — 机器裁决直接生效</SelectItem>
+                  <SelectItem value="safe" className="text-[12px]">safe — 非放行转人工审批</SelectItem>
+                </SelectContent>
+              </Select>
             </Field>
             <Field label="裁判失败时（on_error）" hint={draft.provider === 'llm' || draft.provider === 'hybrid' ? 'llm/hybrid 专用' : 'jev 自带默认'}>
-              <select
-                value={draft.on_error}
-                onChange={e => { setDraft(d => ({ ...d, on_error: e.target.value })); setError('') }}
-                disabled={busy}
-                aria-label="守门裁判失败处理"
-                className="h-8 w-full rounded-md border border-input bg-surface-2/50 px-2 text-[12px] text-ink hover:border-ink-3/40 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <option value="">review — 转人工复核（默认）</option>
-                <option value="block">block — 直接拦截</option>
-                <option value="allow">allow — 放行（fail-open）</option>
-              </select>
+              {/* 草稿里空串表示「跟随默认 review」；Radix 的 item 不接受空 value，
+                  用哨兵值承载该状态，提交语义保持不变（仍写空串）。 */}
+              <Select value={draft.on_error || '__default'} onValueChange={v => { setDraft(d => ({ ...d, on_error: v === '__default' ? '' : v })); setError('') }} disabled={busy}>
+                <SelectTrigger aria-label="守门裁判失败处理" className="h-8 w-full text-[12px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__default" className="text-[12px]">review — 转人工复核（默认）</SelectItem>
+                  <SelectItem value="block" className="text-[12px]">block — 直接拦截</SelectItem>
+                  <SelectItem value="allow" className="text-[12px]">allow — 放行（fail-open）</SelectItem>
+                </SelectContent>
+              </Select>
             </Field>
           </>
         )}
@@ -262,7 +259,7 @@ export function GuardrailJudgeEditor({
                   spellCheck={false}
                   autoCapitalize="none"
                   autoComplete="new-password"
-                  placeholder={guardrail.llm?.api_key_set ? '············（留空保持不变）' : '粘贴 API Key'}
+                  placeholder={guardrail.llm?.api_key_set ? '············' : '粘贴 API Key'}
                   className="font-mono text-[12px]"
                 />
               </Field>

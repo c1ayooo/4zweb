@@ -174,7 +174,8 @@ test('an audit intent with an empty target is refused locally with the API wordi
   await pickType('audit_node_path')
   await act(async () => { button('创建').props.onClick(); await Promise.resolve() })
   assert.equal(calls, 0)
-  assert.match(pageText(), /审计目标三选一：node_path \/ git_url \/ binary_path 必须恰好填一个/)
+  // 空值现场加场景化前缀，接口拒绝原文跟在后面（逐字一致契约不变）。
+  assert.match(pageText(), /目标值不能为空：审计目标三选一：node_path \/ git_url \/ binary_path 必须恰好填一个/)
 })
 
 test('an audit intent with a target sends kind and exactly one target field', async () => {
@@ -191,6 +192,8 @@ test('an audit intent with a target sends kind and exactly one target field', as
   await act(async () => { button('创建').props.onClick(); await Promise.resolve() })
   assert.equal(bodies.length, 0)
   assert.match(pageText(), /只接受 http\(s\):\/\/ 或 ssh 形态的 Git 地址/)
+  // 前缀只给空值现场；点名非法值的拒绝句不加。
+  assert.ok(!pageText().includes('目标值不能为空'), 'the shape refusal names the value, no empty-prefix')
   // A well-formed address goes through as kind + one target field.
   await act(async () => { input.props.onChange({ target: { value: 'ssh://git@example.com/org/app.git' } }) })
   await act(async () => { button('创建').props.onClick(); await Promise.resolve() })

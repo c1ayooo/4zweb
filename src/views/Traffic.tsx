@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Network, RefreshCw, Search, ShieldOff } from 'lucide-react'
 import { Badge, Button, Callout, EmptyState, Input, SkeletonList } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { Page, Panel, pageGutter } from '@/components/Page'
+import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { api, projectID } from '@/lib/api'
 import { fmtTime } from '@/lib/format'
 import { useDebounced, useLoad, usePoll } from '@/lib/hooks'
@@ -66,7 +66,7 @@ export function Traffic({ initialFlow }: { initialFlow?: string }) {
         </Button>
       }
     >
-      <div className={cn('flex h-full min-h-0 flex-col', pageGutter)}>
+      <div className={cn('flex h-full min-h-0 flex-col', pageBodyPad, pageGutter)}>
         <div className="shrink-0 space-y-2 border-b border-hairline py-3">
           {policy.data?.fence_mode === 'unfenced' && (
             <div className="flex items-center gap-2 rounded-lg border border-hairline bg-surface-2/40 px-3 py-2 text-[12px] text-ink-2">

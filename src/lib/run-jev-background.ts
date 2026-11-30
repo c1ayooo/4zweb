@@ -70,6 +70,13 @@ const LIBRARY_STATE_LABELS: Record<string, string> = {
   retired: '已退役',
 }
 
+/** zh-CN label for a known library state, the raw value otherwise. The one
+ *  vocabulary for LibraryChange states: the background panel and the run's
+ *  takeover section must not name the same state differently. */
+export function libraryStateLabel(state: string): string {
+  return LIBRARY_STATE_LABELS[state] ?? state
+}
+
 function timeText(at: string | undefined): string {
   if (!at) return ''
   return at.replace('T', ' ').replace(/Z$/, '').slice(0, 19)
@@ -82,7 +89,7 @@ export function jevLibraryRows(library: JevBackgroundLibraryChange[] | undefined
     return {
       key: String(index),
       state,
-      stateLabel: LIBRARY_STATE_LABELS[state] ?? state,
+      stateLabel: libraryStateLabel(state),
       reflexID: (row.reflex_id ?? '').trim(),
       reason: (row.reason ?? '').trim(),
       at: timeText(row.at),

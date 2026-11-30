@@ -265,6 +265,7 @@
 - **[已确认]** 窄屏 rail → 顶栏 52px + Sheet 抽屉（280px / max 85vw）；容器变窄时 `WorkspaceSidebar` 降级为 disclosure。证据：`src/components/ConsoleRail.tsx:67-80`、`src/components/WorkspaceSidebar.tsx:24,28`。
 - **[已确认]** 触控目标：`pointer: coarse` 下 dock 拖柄从 8px 放大到 24px（WCAG 2.5.8）。证据：`src/app.css:803-812`。
 - **[已确认]** 图区（`graph` 容器）内的列显隐、工具条折叠、时间轴重排全部由容器查询驱动（`<44rem/<40rem/<38rem/<26rem`），viewport 宽度无权改变它们。证据：`src/app.css:825-996`。
+- **[已确认]** 页头行高上限由标题行决定（`text-h2` 28px / `text-h1` 32px）：页头纵向 padding `py-2.5 sm:py-3 3xl:py-3.5`、换行间距 `gap-y-1.5`；页头动作一律 `size="sm"`（不出现 default/xs 控件），标题单行 `truncate`、副标题 `line-clamp-2`——长文案只截断、不撑高横幅。证据：`Page.tsx:79-105`、`PageSkeleton.tsx:23`、`App.tsx`（Boot 镜像）。
 - **[合法变体]** 超宽屏密度：≥1440 与 ≥2200 提升控件高度与页头字号（`text-h2`→`text-h1`）、页边距加到 `px-10/py-6`。证据：`src/app.css:656-667`、`Page.tsx:30,90,135`。
 - **[已确认]**（2026-11-28 裁决）2200px 已收敛为命名断点 `3xl`（`src/app.css` `@theme inline` 的 `--breakpoint-3xl: 2200px`），src 中 `min-[2200px]:` 零残留；app.css 的 `@media (width >= 2200px)` 只管 CSS 变量（控件高度），两者分工明确。新增超宽样式一律写 `3xl:`。
 

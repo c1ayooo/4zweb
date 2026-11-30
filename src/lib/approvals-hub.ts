@@ -50,3 +50,12 @@ export const guardrailRestartConfirm = {
   description: '裁判决策是重启类配置：保存后本机宿主会立即按新配置重启，在跑的 run 会中断。',
   confirmLabel: '保存并重启',
 } as const
+
+/**
+ * Can the operator pick the jev/hybrid judge? Radix 的收起态下拉在渲染测试里
+ * 不渲染条目，置灰与否就下沉成这个纯判定：显式 false（无凭据）才锁，
+ * true 与字段缺席（旧宿主没有投影）都放行——未知不等于缺失。
+ */
+export function guardrailJudgeJevReady(jevConfigured?: boolean): boolean {
+  return jevConfigured !== false
+}
