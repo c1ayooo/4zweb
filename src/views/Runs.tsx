@@ -10,6 +10,7 @@ import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { WorkspaceSidebar } from '@/components/WorkspaceSidebar'
 import { RunEvidenceView } from '@/components/RunEvidenceView'
 import { RunReview } from '@/components/RunReview'
+import { runScanIntelSummary } from '@/lib/run-scan-intel.ts'
 import { GuardrailCard } from '@/components/GuardrailCard'
 import { RunBackgroundPanel } from '@/components/RunBackground'
 import { RunSubagentsPanel } from '@/components/RunSubagents'
@@ -222,6 +223,10 @@ export function Runs({
   const selected = current?.id ?? null
   const currentIntent = current ? intentOf(current) : undefined
   const currentExecutor = current ? executorOf(current) : null
+  // The scan's built-in review facts (工单 29-07): attempts from the run's loot
+  // markers, the workers' spend when the engine reported it. Null for runs with
+  // no scan activity — no line, not a zero.
+  const scanIntel = current ? runScanIntelSummary(current).text : null
   const firstLoad = runs.loading && !runs.data
 
   // Keep the initial group stable when another executor starts during polling.
@@ -637,6 +642,9 @@ export function Runs({
                     <span>工具失败 {current.tool_failures ?? '未记录'}</span>
                     {!!current.native_subagent_calls && (
                       <span>原生 subagent {current.native_subagent_calls} 次</span>
+                    )}
+                    {scanIntel && (
+                      <span className="zrcin-break" data-testid="run-scan-intel">{scanIntel}</span>
                     )}
                     {current.note_read && (
                       <span>

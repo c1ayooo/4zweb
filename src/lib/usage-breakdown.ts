@@ -62,6 +62,9 @@ export interface UsageBreakdownView {
   /** 裁判：JEV / LLM，kept separate on purpose. */
   judge: UsagePart[]
   judgeTotal: UsagePart
+  /** 扫描复核：内建复核 / 指纹情报，kept apart like the judges. */
+  scanIntel: UsagePart[]
+  scanIntelTotal: UsagePart
   all: UsagePart
   /** True when at least one total was reported (including a real 0). */
   anyData: boolean
@@ -95,8 +98,11 @@ export function usageBreakdownView(breakdown?: UsageBreakdown | null): UsageBrea
   const jev = part('jev', 'JEV', breakdown?.judge?.jev)
   const llm = part('llm', 'LLM', breakdown?.judge?.llm)
   const judgeTotal = part('judge', '裁判合计', breakdown?.judge?.total)
-  const all = part('all', '全部（含裁判）', breakdown?.all)
-  const parts = [commander, executor, combined, jev, llm, judgeTotal, all]
+  const intelVerify = part('intel-verify', '内建复核', breakdown?.scan_intel?.verify)
+  const intelSniper = part('intel-sniper', '指纹情报', breakdown?.scan_intel?.sniper)
+  const intelTotal = part('scan-intel', '扫描复核合计', breakdown?.scan_intel?.total)
+  const all = part('all', '全部（含裁判·扫描复核）', breakdown?.all)
+  const parts = [commander, executor, combined, jev, llm, judgeTotal, intelVerify, intelSniper, intelTotal, all]
   const anyData = parts.some((entry) => entry.available)
   const missing = parts.filter((entry) => !entry.available).map((entry) => entry.label)
   let note = ''
@@ -111,6 +117,8 @@ export function usageBreakdownView(breakdown?: UsageBreakdown | null): UsageBrea
     main: [commander, executor, combined],
     judge: [jev, llm],
     judgeTotal,
+    scanIntel: [intelVerify, intelSniper],
+    scanIntelTotal: intelTotal,
     all,
     anyData,
     missing,
