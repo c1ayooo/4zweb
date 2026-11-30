@@ -26,14 +26,17 @@ const VERDICT_FILTERS: { id: string; label: string }[] = [
  * mono packet text and an explicit body preview, so a 64 KiB body cannot push
  * the layout sideways.
  */
-export function Traffic() {
+export function Traffic({ initialFlow }: { initialFlow?: string }) {
   const [q, setQ] = useState('')
   const query = useDebounced(q, 200)
   const [offset, setOffset] = useState(0)
-  const [selected, setSelected] = useState('')
+  const [selected, setSelected] = useState(initialFlow ?? '')
   const [verdict, setVerdict] = useState('')
   const list = usePoll(async () => ({...await api.httpFlows(query, offset, verdict), query, offset, verdict}), 5000, [query, offset, verdict])
   useEffect(() => { setOffset(0); setSelected('') }, [query, verdict])
+  // A deep link (`?flow=<run>/<id>`) selects its exchange whenever it arrives;
+  // after that the list's own clicks own the selection again.
+  useEffect(() => { if (initialFlow) setSelected(initialFlow) }, [initialFlow])
   // The fence banner and the verdict card's rule text come from the policy
   // aggregate; the lookup is one request, not per-row.
   const policy = useLoad<ProjectPolicyView | null>(() => {

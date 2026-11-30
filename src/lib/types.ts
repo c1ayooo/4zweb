@@ -1354,6 +1354,17 @@ export interface Event {
   usage_missing?: number
   context_tokens?: number
   context_window?: number
+  /** Process observation fields (kind process, 4zdesign/29 ticket 08). */
+  operation_id?: string
+  operation_call_id?: string
+  operation_parent_id?: string
+  operation_resource?: string
+  operation_state?: 'started' | 'completed' | string
+  process_name?: string
+  process_failure?: string
+  process_exit?: number
+  process_session_state?: string
+  process_output_bytes?: number
   /** Guardrail event fields (kind guardrail_decision / guardrail_review). */
   guardrail_action?: 'record' | 'review' | 'block' | string
   guardrail_reason?: string
@@ -1874,6 +1885,20 @@ export interface ReportMeta {
   findings: number
   run_id?: string
   checks?: ReportCheck[]
+  /** One bounded repair round per entry (4zdesign/29 ticket 16). Absent in
+   *  reports that passed validation first try — and in old reports. */
+  repairs?: ReportRepairRound[]
+}
+
+/** What one repair round produced: a validation state, or a turn that failed. */
+export type ReportRepairOutcome = 'ready' | 'incomplete' | 'turn_failed'
+
+/** One entry of report.json's `repairs`: the rules fed back and what came out. */
+export interface ReportRepairRound {
+  round: number
+  at: string
+  failed: string[]
+  outcome: ReportRepairOutcome
 }
 
 /**
@@ -1886,6 +1911,10 @@ export interface ReportMeta {
 export interface ReportFinding {
   fact: string
   verdict: string
+  /** How the conclusion was established (`static` / `reproduced` /
+   *  `not_attempted`). Absent in reports written before the field existed —
+   *  the UI renders that as 未记录 and never guesses a method. */
+  verification?: string
   title: string
   severity?: string
   location?: string
@@ -2352,6 +2381,28 @@ export interface NodeProxyView {
   env_override?: string
   source?: string
   reason?: string
+}
+/**
+ * The package manager's catalogue (`GET /api/tools/catalog`): the engine's
+ * own `arsenal list` output, verbatim — the console parses it for display,
+ * the shell does not re-shape it.
+ */
+export interface ToolCatalog {
+  state: 'connected' | 'unavailable'
+  output?: string
+  error?: string
+  checked_at: string
+}
+/**
+ * The node's egress RIGHT NOW (`GET /api/proxy/current`): the engine's own
+ * `proxy current` output, credentials masked server-side. `unavailable` is a
+ * failed read with its reason — it must never render as a direct connection.
+ */
+export interface EgressCurrent {
+  state: 'connected' | 'unavailable'
+  output?: string
+  error?: string
+  checked_at: string
 }
 
 /** What the harness proxy does to traffic, per the operator's cyber.yaml. */

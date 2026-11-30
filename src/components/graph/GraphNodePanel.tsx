@@ -162,6 +162,8 @@ function NodeWorkspace({
   onChildIntent,
   /** Cross-page link: open one run in the run ledger. */
   onOpenRun,
+  /** Cross-page link: open one captured exchange on the traffic tab. */
+  onOpenFlow,
   treeActive = false,
   onOnlyTree,
   onShowAll,
@@ -183,6 +185,8 @@ function NodeWorkspace({
   onChildIntent: (parent: { id: string; title: string }) => void
   /** Cross-page link: open one run in the run ledger (`?view=runs&run=…`). */
   onOpenRun?: (runID: string) => void
+  /** Cross-page link: open one captured exchange (`?view=evidence&flow=…`). */
+  onOpenFlow?: (ref: string) => void
   /** 「只看这棵树」是否开着（画布上只剩这棵树）。 */
   treeActive?: boolean
   onOnlyTree?: () => void
@@ -632,7 +636,7 @@ function NodeWorkspace({
           {/* 出处：项目图谱记下了从哪来，但打不开（url / artifact / 已删的文件）。
               它不是证据，所以既不做成链接，也不和上面的证据合并计数（D44）。 */}
           {isFact && detailRefs.length > 0 && (
-            <Section title={`出处（打不开，${detailRefs.length}）`}>
+            <Section title={`出处（${detailRefs.length}）`}>
               {detailRefs.map((ref, i) => (
                 <div
                   key={`${ref.scheme}:${ref.locator}:${i}`}
@@ -642,6 +646,11 @@ function NodeWorkspace({
                     {ref.scheme}
                   </span>
                   <span className="zrcin-break min-w-0 flex-1 font-mono text-[11px] text-ink-2">{ref.locator}</span>
+                  {ref.scheme === 'flow' && onOpenFlow && (
+                    <Button variant="ghost" className="h-6 shrink-0 px-2 text-[11px]" onClick={() => onOpenFlow(ref.locator)}>
+                      看流量
+                    </Button>
+                  )}
                 </div>
               ))}
               <div className="text-[11px] leading-relaxed text-ink-3">

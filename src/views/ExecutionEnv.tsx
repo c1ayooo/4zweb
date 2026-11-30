@@ -2,6 +2,7 @@
 // A container, not a rewrite: each child keeps its own <Page> header and logic.
 
 import { TabBar, type TabItem } from '@/components/TabBar'
+import { EgressCurrentCard } from '@/components/EgressCurrentCard'
 import { NodeProxyCard } from '@/components/NodeProxyCard'
 import { useLoad } from '@/lib/hooks'
 import { api } from '@/lib/api'
@@ -44,8 +45,9 @@ export function ExecutionEnv({
         ) : tab === 'shells' ? (
           <Shells />
         ) : tab === 'proxy' ? (
-          <div className="mx-auto max-w-3xl px-4 py-4">
+          <div className="mx-auto max-w-3xl space-y-3 px-4 py-4">
             <NodeProxyCard settings={settings} />
+            <EgressCurrentCard />
           </div>
         ) : (
           <Toolbox />

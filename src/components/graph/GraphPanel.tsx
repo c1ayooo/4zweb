@@ -77,6 +77,8 @@ interface GraphPanelProps {
   onNavigate: (view: string) => void
   /** Cross-page link: open one run in the run ledger (`?view=runs&run=…`). */
   onOpenRun: (runID: string) => void
+  /** Cross-page link: open one captured exchange (`?view=evidence&flow=…`). */
+  onOpenFlow: (ref: string) => void
   onCreateIntent: () => void
   /** Shell refresh: reload the snapshot and the shared board/projects chrome. */
   onRefresh: () => void
@@ -93,6 +95,7 @@ export function GraphPanel({
   onSelect,
   onNavigate,
   onOpenRun,
+  onOpenFlow,
   onCreateIntent,
   onRefresh,
   onError,
@@ -887,6 +890,7 @@ export function GraphPanel({
             childRefresh={childRefresh}
             onChildIntent={(parent) => setChildParent(parent)}
             onOpenRun={onOpenRun}
+            onOpenFlow={onOpenFlow}
             treeActive={Boolean(treeIds)}
             onOnlyTree={chain ? showOnlyTree : undefined}
             onShowAll={showWholeGraph}

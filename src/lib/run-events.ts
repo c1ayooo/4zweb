@@ -20,6 +20,12 @@ export function groupRunEvents(events: Event[]): EventGroup[] {
       const group=byCall.get(callID)
       if(group&&!group.result){group.indices.push(index);group.result=event;return}
     }
+    // Process observations ride their tool call's group: the run page shows
+    // which child processes a call actually started (4zdesign/29 ticket 08).
+    if(event.kind==='process'&&callID){
+      const group=byCall.get(callID)
+      if(group){group.indices.push(index);return}
+    }
     const base=event.event_id || `${event.kind}:${event.turn_id??''}:${callID??''}:${event.at||index}`
     const occurrence=keys.get(base)??0;keys.set(base,occurrence+1)
     const group: EventGroup={key:occurrence?`${base}:${occurrence}`:base,turn,indices:[index]}
