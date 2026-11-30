@@ -717,9 +717,12 @@ export function ReconCard({ settings }: { settings: AsyncState<SettingsView> }) 
    bodyClassName="space-y-3"
   >
    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-    <Badge size="sm" variant={configuredCount > 0 ? 'success' : 'muted'}>
-     {configuredCount > 0 ? `已配置 ${configuredCount} 个来源` : '未配置'}
-    </Badge>
+    {/* Unconfigured, the engine's status sentence starts with「未配置：」and
+        says what to do — a bare badge would repeat the word. With sources,
+        the badge carries the count and the sentence the list. */}
+    {configuredCount > 0 && (
+     <Badge size="sm" variant="success">已配置 {configuredCount} 个来源</Badge>
+    )}
     {view?.source && <span className="text-caption text-ink-3">{view.source}</span>}
    </div>
    <p className="text-caption text-ink-3">

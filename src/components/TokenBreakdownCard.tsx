@@ -92,10 +92,14 @@ export function TokenBreakdownCard({
           <span className="text-ink-3">{view.reflexTotal.label}</span>
           <span className="zrcin-nums font-mono text-ink">{view.reflexTotal.text}</span>
         </span>
-        <span className="ml-auto inline-flex items-baseline gap-1.5">
-          <span className="text-ink-3">全部（含裁判·扫描复核）</span>
-          <span className="zrcin-nums font-mono text-[14px] font-semibold text-ink">{view.all.text}</span>
-        </span>
+      </div>
+
+      {/* The all-in total sits on its own hairline-separated row: pushed with
+          ml-auto it never reached the edge at medium widths and wrapped into
+          the Reflex group. Right-aligned keeps its old end-of-row reading. */}
+      <div className="mt-1.5 flex items-baseline justify-end gap-1.5 border-t border-hairline pt-1.5 text-[12px] text-ink-2">
+        <span className="text-ink-3">全部（含裁判·扫描复核）</span>
+        <span className="zrcin-nums font-mono text-[14px] font-semibold text-ink">{view.all.text}</span>
       </div>
 
       {(view.note || view.sources) && (
