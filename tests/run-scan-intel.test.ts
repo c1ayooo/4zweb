@@ -24,3 +24,21 @@ test('the sniper count states its absence with the reason', () => {
   assert.match(text!, /指纹情报 无记录（scan 未上报查询标记）/)
   assert.doesNotMatch(text!, /指纹情报 0/)
 })
+
+test('the sniper count renders once the engine reports it', () => {
+  const text = runScanIntelSummary({ scan_verify_attempts: 1, scan_research_attempts: 3 })
+  assert.match(text!, /扫描复核（线索）/)
+  assert.match(text!, /内建复核 1 次/)
+  assert.match(text!, /指纹情报 3 次/)
+  assert.doesNotMatch(text!, /无记录/)
+  assert.doesNotMatch(text!, /已复核/)
+})
+
+test('a sniper-only run still shows its query count', () => {
+  const text = runScanIntelSummary({ scan_verify_attempts: 0, scan_research_attempts: 2 })
+  assert.match(text!, /扫描复核（线索）/)
+  assert.match(text!, /指纹情报 2 次/)
+  // The verify segment stays out instead of printing 内建复核 0 次.
+  assert.doesNotMatch(text!, /内建复核/)
+  assert.doesNotMatch(text!, /已复核/)
+})

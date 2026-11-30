@@ -935,6 +935,13 @@ export interface Run {
    * kind=scan_intel_usage are the record, the usage breakdown reads them.
    */
   scan_verify_attempts?: number
+  /**
+   * How many loot rows the scanner's sniper pass researched, the same 线索
+   * semantics as scan_verify_attempts. The engine rides one ResearchStatus
+   * sidecar per researched fingerprint loot; an engine without it leaves the
+   * field absent and the console says the count is unknown instead of 0.
+   */
+  scan_research_attempts?: number
   commander_round?: number
   note_read?: NoteRef
   note_writes?: NoteRef[]
