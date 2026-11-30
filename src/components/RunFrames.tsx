@@ -155,7 +155,7 @@ export function RunFramesPanel({ runID }: { runID: string }) {
         <>
           {truncatedIndex && (
             <p className="mb-1 text-[11px] leading-4 text-warning">
-              只列了最早的 {frames.length} 帧，全部 {total} 帧；更早的往下不再列。
+              只列最早的 {frames.length} 帧（共 {total} 帧）；其余是更晚的帧，没有列出。
             </p>
           )}
           <ul role="list" aria-label="模型帧列表" className="space-y-0.5">
