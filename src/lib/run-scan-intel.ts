@@ -10,25 +10,15 @@
 import { fmtInt } from './format.ts'
 import type { Run } from './types.ts'
 
-export interface RunScanIntelSummary {
-  /** 内建复核（verify）尝试的 loot 数；0 = 这一轮没有触发过内建复核。 */
-  attempts: number
-  /** The facts row's text, already worded as 线索; null when the run has no scan-intel facts at all. */
-  text: string | null
-}
-
 /**
  * One line for the run facts row: how many built-in verify attempts the scan
  * made. Only rendered when a run actually attempted one — a run that never ran
  * a scan gets no line, not a zero.
  */
-export function runScanIntelSummary(run: Pick<Run, 'scan_verify_attempts'>): RunScanIntelSummary {
+export function runScanIntelSummary(run: Pick<Run, 'scan_verify_attempts'>): string | null {
   const attempts = run.scan_verify_attempts ?? 0
   if (attempts === 0) {
-    return { attempts: 0, text: null }
+    return null
   }
-  return {
-    attempts,
-    text: `扫描复核（线索）· 内建复核 ${fmtInt(attempts)} 次 · 指纹情报 无记录（scan 未上报查询标记）`,
-  }
+  return `扫描复核（线索）· 内建复核 ${fmtInt(attempts)} 次 · 指纹情报 无记录（scan 未上报查询标记）`
 }
