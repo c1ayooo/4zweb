@@ -23,7 +23,7 @@ import {
   TRAFFIC_RETENTION_MAX_MIB,
   TRAFFIC_RETENTION_MIN_MIB,
 } from '@/lib/settings'
-import type { RuntimeSettings, SettingsView } from '@/lib/types'
+import type { NodeDoctorReport, RuntimeSettings, SettingsView } from '@/lib/types'
 
 const SETTINGS_TABS = [
   { id: 'model', label: '模型', icon: Cable },
@@ -104,6 +104,7 @@ export function SettingsPage() {
    </div>
    <div role="tabpanel" id="settings-panel-extensions" aria-labelledby="settings-tab-extensions" hidden={tab !== 'extensions'} className="space-y-4">
     <ExtensionsPanel settings={settings} />
+    {settings.data && <ReconCard settings={settings} />}
    </div>
    <div role="tabpanel" id="settings-panel-reviews" aria-labelledby="settings-tab-reviews" hidden={tab !== 'reviews'} className="space-y-4">
     <div className="grid items-stretch gap-4 @3xl:grid-cols-2">
@@ -568,6 +569,226 @@ export function CaptureFramesPanel({ settings }: { settings: AsyncState<Settings
     {error && <Callout tone="destructive">{error}</Callout>}
     {settings.error && <Callout tone="warning">读取设置失败：{settings.error}</Callout>}
    </div>
+  </Panel>
+ )
+}
+
+/** 测绘源凭据卡（recon）：hunter/tavily 密钥 + 源代理 + 单次限额。scan 启动时
+ *  读取，保存需重启本机宿主（响应如实转述）。密钥只写不读；代理读回打码，
+ *  掩码回传沿用已存凭据。「配好了没有」的可观测信号是节点启动行与自检——
+ *  「测试连接」调节点自检接口（一次出网动作，无自动轮询），只显示引擎自检里
+ *  测绘那一族行的原文，外壳不另写一套测试。 */
+const RECON_CHECK_NAMES = new Set(['recon', 'hunter', 'fofa', 'tavily'])
+
+export function ReconCard({ settings }: { settings: AsyncState<SettingsView> }) {
+ const data = settings.data
+ const view = data?.recon
+ const [hunterKey,setHunterKey] = useState('')
+ const [clearHunter,setClearHunter] = useState(false)
+ const [tavilyKey,setTavilyKey] = useState('')
+ const [clearTavily,setClearTavily] = useState(false)
+ const [revealKeys,setRevealKeys] = useState(false)
+ const [proxy,setProxy] = useState('')
+ const [proxyTouched,setProxyTouched] = useState(false)
+ const [limit,setLimit] = useState('')
+ const [clearLimit,setClearLimit] = useState(false)
+ const [busy,setBusy] = useState(false)
+ const [error,setError] = useState('')
+ const [notice,setNotice] = useState<{tone:'success'|'warning'|'info';text:string}|null>(null)
+ const [test,setTest] = useState<{busy:boolean; report?:NodeDoctorReport; error?:string}>({busy:false})
+ useEffect(()=>{
+  if(!data || proxyTouched) return
+  setProxy(data.recon?.proxy ?? '')
+ },[data, proxyTouched])
+ useEffect(()=>{
+  if(!data) return
+  setLimit(data.recon?.limit != null ? String(data.recon.limit) : '')
+  setClearLimit(false)
+ },[data])
+ const limitDraft = limit.trim() === '' ? null : Number(limit)
+ const limitValid = limit.trim() === '' || (Number.isInteger(limitDraft) && (limitDraft as number) >= 0)
+ const limitChanged = clearLimit || (limitValid && limitDraft !== (view?.limit ?? null))
+ const dirty = !!data && (
+  hunterKey.trim() !== '' || clearHunter || tavilyKey.trim() !== '' || clearTavily ||
+  (proxyTouched && proxy.trim() !== (view?.proxy ?? '')) ||
+  limitChanged
+ )
+ const configuredCount = (view?.hunter_key_set?1:0) + (view?.tavily_key_set?1:0)
+ const uid = useId()
+
+ async function save(){
+  if(busy || !data || !dirty || !limitValid) return
+  setBusy(true); setError(''); setNotice(null)
+  try{
+   const write: NonNullable<SettingsView['recon_write']> = {}
+   if(clearHunter) write.clear_hunter_key = true
+   else if(hunterKey.trim()) write.hunter_api_key = hunterKey.trim()
+   if(clearTavily) write.clear_tavily_key = true
+   else if(tavilyKey.trim()) write.tavily_key = tavilyKey.trim()
+   if(proxyTouched && proxy.trim() !== (view?.proxy ?? '')) write.proxy = proxy.trim()
+   if(clearLimit) write.clear_limit = true
+   else if(limitValid && limitDraft !== null && limitDraft !== (view?.limit ?? null)) write.limit = limitDraft
+   const saved = await api.saveSettings({ recon_write: write })
+   settings.setData(saved)
+   setHunterKey(''); setClearHunter(false); setTavilyKey(''); setClearTavily(false)
+   setProxyTouched(false); setProxy(saved.recon?.proxy ?? '')
+   setLimit(saved.recon?.limit != null ? String(saved.recon.limit) : ''); setClearLimit(false)
+   setNotice(settingsApplyNotice(saved))
+  }catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}
+ }
+
+ async function runTest(){
+  if(test.busy) return
+  setTest({busy:true}); setError('')
+  try{
+   const report = await api.nodeDoctor()
+   setTest({busy:false, report})
+  }catch(e){setTest({busy:false, error:e instanceof Error?e.message:String(e)})}
+ }
+
+ const testRows = test.report?.state === 'ok' ? (test.report.doctor ?? []).filter(row => RECON_CHECK_NAMES.has(row.name)) : []
+ const keyField = (id: string, label: string, value: string, onValue: (v: string) => void, clear: boolean, onClear: (next: boolean) => void, hasStored: boolean | undefined, savedLabel: string) => (
+  <div className="block space-y-1.5">
+   <label htmlFor={id} className="block text-[12px] font-medium leading-4 text-ink-2">{label}</label>
+   <div className="flex flex-wrap gap-1.5">
+    <div className="flex min-w-0 flex-1 gap-1.5">
+     <Input
+      id={id}
+      aria-label={label}
+      type={revealKeys ? 'text' : 'password'}
+      autoComplete="new-password"
+      spellCheck={false}
+      autoCapitalize="none"
+      value={value}
+      onChange={(e) => { onValue(e.target.value); if (e.target.value) onClear(false) }}
+      placeholder={hasStored ? '留空保留已保存的 key' : `填写 ${savedLabel}`}
+      className="min-w-0 flex-1"
+     />
+     <Button
+      type="button"
+      size="icon-sm"
+      variant="ghost"
+      aria-pressed={revealKeys}
+      aria-label={revealKeys ? '隐藏新输入的密钥' : '显示新输入的密钥'}
+      title={revealKeys ? '隐藏新输入的密钥' : '显示新输入的密钥'}
+      onClick={() => setRevealKeys((current) => !current)}
+     >
+      {revealKeys ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+     </Button>
+    </div>
+    <Button
+     type="button"
+     size="sm"
+     variant={clear ? 'destructive' : 'outline'}
+     disabled={!hasStored}
+     aria-pressed={clear}
+     onClick={() => { onClear(!clear); onValue('') }}
+    >
+     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> {clear ? '取消清除' : '清除'}
+    </Button>
+   </div>
+  </div>
+ )
+
+ return (
+  <Panel
+   title="测绘源"
+   extra={<Badge variant="outline" size="sm">recon</Badge>}
+   bodyClassName="space-y-3"
+  >
+   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <Badge size="sm" variant={configuredCount > 0 ? 'success' : 'muted'}>
+     {configuredCount > 0 ? `已配置 ${configuredCount} 个来源` : '未配置'}
+    </Badge>
+    {view?.source && <span className="text-caption text-ink-3">{view.source}</span>}
+   </div>
+   <p className="text-caption text-ink-3">
+    passive 测绘在模型回合的 bash 里可用，命令菜单不出现；配置在 scan 启动时读取，保存后需重启本机宿主。
+   </p>
+   {data?.recon_error && <Callout tone="destructive">已存的 recon 段引擎不接受：<span className="zrcin-break">{data.recon_error}</span></Callout>}
+   <div className="space-y-3">
+    {keyField(`${uid}-hunter`, 'Hunter API Key', hunterKey, setHunterKey, clearHunter, setClearHunter, view?.hunter_key_set, 'Hunter key（64 位十六进制）')}
+    {keyField(`${uid}-tavily`, 'Tavily Key', tavilyKey, setTavilyKey, clearTavily, setClearTavily, view?.tavily_key_set, 'Tavily key')}
+    <div className="block space-y-1.5">
+     <label htmlFor={`${uid}-proxy`} className="block text-[12px] font-medium leading-4 text-ink-2">测绘出网代理（可选）</label>
+     <Input
+      id={`${uid}-proxy`}
+      aria-label="测绘出网代理"
+      autoComplete="off"
+      spellCheck={false}
+      value={proxy}
+      onChange={(e) => { setProxy(e.target.value); setProxyTouched(true) }}
+      placeholder="socks5://host:port；留空保持不变，清空 = 直连"
+      className="font-mono text-caption"
+     />
+     <span className="block text-[11px] leading-4 text-ink-3">已存凭据按 *** 显示；保存回 *** 沿用已存凭据。</span>
+    </div>
+    <div className="block space-y-1.5">
+     <label htmlFor={`${uid}-limit`} className="block text-[12px] font-medium leading-4 text-ink-2">单次查询限额（可选）</label>
+     <div className="flex flex-wrap gap-1.5">
+      <Input
+       id={`${uid}-limit`}
+       aria-label="单次查询限额"
+       type="number"
+       min={0}
+       value={clearLimit ? '' : limit}
+       onChange={(e) => { setLimit(e.target.value); setClearLimit(false) }}
+       placeholder="0 = 不限量"
+       className={`w-32 ${limitValid ? '' : 'border-destructive'}`}
+      />
+      {view?.limit != null && (
+       <Button
+        type="button"
+        size="sm"
+        variant={clearLimit ? 'destructive' : 'outline'}
+        aria-pressed={clearLimit}
+        onClick={() => { setClearLimit((current)=>!current); setLimit('') }}
+       >
+        {clearLimit ? '取消清除' : '清除限额'}
+       </Button>
+      )}
+     </div>
+     {!limitValid && <span className="block text-[11px] leading-4 text-destructive">限额是非负整数。</span>}
+    </div>
+   </div>
+   <div aria-live="polite" className="space-y-2">
+    {notice && <Callout tone={notice.tone}>{notice.text}</Callout>}
+    {error && <Callout tone="destructive">{error}</Callout>}
+    {settings.error && <Callout tone="warning">读取设置失败：{settings.error}</Callout>}
+   </div>
+   <div className="zrcin-settings-actions flex flex-wrap items-center gap-2">
+    <Button onClick={() => void save()} disabled={busy || !data || !dirty || !limitValid}>
+     {busy && <Spinner size="sm" />} 保存测绘源
+    </Button>
+    <Button type="button" variant="outline" onClick={() => void runTest()} disabled={test.busy || busy || !data}>
+     {test.busy && <Spinner size="sm" />} 测试连接
+    </Button>
+    <Button type="button" variant="outline" onClick={() => settings.reload()} disabled={busy || settings.refreshing}>
+     刷新配置
+    </Button>
+   </div>
+   <p className="text-caption text-ink-3">
+    测试连接是一次出网动作（doctor --online 拿真凭据测模型与配了密钥的测绘源），不做自动轮询。
+   </p>
+   {test.error && <Callout tone="destructive">自检请求失败：{test.error}</Callout>}
+   {test.report && test.report.state !== 'ok' && (
+    <Callout tone={test.report.state === 'unavailable' ? 'warning' : 'destructive'}>
+     自检{test.report.state === 'unavailable' ? '没跑起来' : '失败'}：<span className="zrcin-break">{test.report.error || test.report.doctor_error || ''}</span>
+    </Callout>
+   )}
+   {test.report && test.report.state === 'ok' && (
+    testRows.length === 0
+     ? <Callout tone="info">自检里没有测绘相关的行：未配置来源时引擎不产生对应检查。</Callout>
+     : <div className="space-y-1">
+        {testRows.map(row => (
+         <div key={row.name} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
+          <Badge size="sm" variant={row.ok ? 'success' : 'destructive'}>{row.ok ? '通过' : '失败'}</Badge>
+          <span className="font-mono">{row.name}</span>
+          <span className="min-w-0 basis-40 grow text-ink-3"><span className="zrcin-break">{row.message}</span></span>
+         </div>
+        ))}
+       </div>
+   )}
   </Panel>
  )
 }

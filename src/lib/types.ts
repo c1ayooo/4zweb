@@ -2369,6 +2369,21 @@ export interface SettingsView {
    *  removes the key (direct egress). Never echoed back — the refreshed
    *  node_proxy projection is the source of truth after a save. */
   node_proxy_write?: { proxy: string }
+  /** 测绘源凭据（recon）：hunter/tavily 密钥只有「是否已存」，代理读回打码
+   *  （*** userinfo），限额为空 = 未设置。scan 启动时读取，保存需重启。 */
+  recon?: { hunter_key_set: boolean; tavily_key_set: boolean; proxy?: string; limit?: number; source?: string }
+  /** 已存的 recon 段引擎不接受（声明图拒绝）时点名；卡片如实报错而非当未配置。 */
+  recon_error?: string
+  /** 只写输入。nil = 不动；空密钥保留已存值；clear_* 移除。从不回显。 */
+  recon_write?: {
+    hunter_api_key?: string
+    clear_hunter_key?: boolean
+    tavily_key?: string
+    clear_tavily_key?: boolean
+    proxy?: string
+    limit?: number
+    clear_limit?: boolean
+  }
 }
 
 /** The node's scanner egress proxy, per the operator's cyber.yaml
@@ -2403,6 +2418,20 @@ export interface EgressCurrent {
   output?: string
   error?: string
   checked_at: string
+}
+
+/** 节点自检报告（POST /api/nodes/doctor）：三态 + 引擎原话 JSON 原样透传。
+ *  doctor 是引擎的 [{name, ok, message}] 数组，接口层不改写结构——
+ *  只有 state 与 error 是外壳的可解释层。展示层（测绘卡）按行名挑测绘族
+ *  展示原文，属于卡片行为，不属于本报告的契约。 */
+export interface NodeDoctorReport {
+  state: 'ok' | 'unavailable' | 'failed'
+  error?: string
+  doctor?: Array<{ name: string; ok: boolean; message: string }>
+  doctor_error?: string
+  config_validate?: { diagnostics?: unknown[]; target?: string; valid: boolean }
+  config_validate_error?: string
+  checked_at?: string
 }
 
 /** What the harness proxy does to traffic, per the operator's cyber.yaml. */
