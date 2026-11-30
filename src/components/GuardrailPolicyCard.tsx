@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { KeyRound, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Callout, Field, Input, Switch } from '@cyber/ui'
+import { ShieldCheck, ShieldOff, TriangleAlert, KeyRound } from 'lucide-react'
+import { Badge, Button, Callout, Field, Input } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
-import { guardrailModeStatus, guardrailModeTarget, jevProjectionNotice, jevSwitchStatus, settingsApplyNotice } from '@/lib/settings'
+import { settingsApplyNotice } from '@/lib/settings'
 import type { AsyncState } from '@/lib/hooks'
+import { GuardrailJudgeEditor, GuardrailModeSwitch } from '@/components/GuardrailJudgeControls'
+import { JEVSwitchControls } from '@/components/JEVSwitchControls'
 import {
   guardrailAllowPrefixesExplainText,
   guardrailAllowPrefixesSummary,
@@ -18,12 +20,15 @@ import {
   guardrailScopeSummary,
   guardrailUsesLLM,
 } from '@/lib/settings'
-import type { GuardrailModeResult, JEVSwitchResult, SettingsGuardrailSummary, SettingsJEVSummary, SettingsView } from '@/lib/types'
+import type { SettingsGuardrailSummary, SettingsJEVSummary, SettingsView } from '@/lib/types'
 
 /**
  * Summary of the operator's `guardrail` policy, plus two editors: the judge
  * decision (provider/mode/on_error/shadow and the llm judge subsection) and
- * the JEV credentials (`jev`).
+ * the JEV credentials (`jev`). The live controls themselves (mode switch,
+ * decision editor, JEV switches) live in the shared
+ * {@link GuardrailJudgeControls}/{@link JEVSwitchControls} modules — the
+ * approvals hub mounts the same ones.
  *
  * scope/allow_prefixes and every other policy oddity stay read-only (the
  * operator writes them in cyber.yaml directly). The decision and the secrets
@@ -54,6 +59,10 @@ export function GuardrailPolicyCard({
   jev?: SettingsJEVSummary
   settings: AsyncState<SettingsView>
 }) {
+  // The clear-key button refuses while takeover is live; the shared switches
+  // mirror their live value back so the gate tracks a switch made seconds ago,
+  // not only the last settings read.
+  const [takeoverMode, setTakeoverMode] = useState<string>(jev?.mode || 'off')
   // An older server has no guardrail projection at all: render nothing instead
   // of inventing a "not configured" state that could be wrong.
   if (!guardrail) return null
@@ -121,11 +130,11 @@ export function GuardrailPolicyCard({
         </div>
       </dl>
 
-      <ModeSwitcher guardrail={guardrail} />
+      <GuardrailModeSwitch guardrail={guardrail} />
 
-      <DecisionEditor guardrail={guardrail} settings={settings} />
+      <GuardrailJudgeEditor guardrail={guardrail} settings={settings} />
 
-      <JEVEditor jev={jev} settings={settings} />
+      <JEVEditor jev={jev} settings={settings} takeoverMode={takeoverMode} onTakeoverMode={setTakeoverMode} />
 
       {/* How to read the two operator-facing switches. These are the same
           caveats the harness documentation states; the card must not imply that
@@ -154,273 +163,33 @@ export function GuardrailPolicyCard({
   )
 }
 
-/** The live switch (28 号工单 07): one button — 全部转人工 flips every node's
- *  mode to safe online (runs, sessions and the pending queue survive; the
- *  pending approvals are never released), clicking again switches back — and
- *  one status line answering both the standing mode and the per-node outcome
- *  of the last click. The engine sends no per-switch receipt, so a quiet
- *  confirmation window is worded as "未报告拒绝", never as a confirmed
- *  binding. Mode-only edits ride the online push; a decision save with any
- *  other field change still needs a restart (the decision editor below). */
-function ModeSwitcher({ guardrail }: { guardrail: SettingsGuardrailSummary }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [result, setResult] = useState<GuardrailModeResult | null>(null)
-  const mode = guardrail.mode?.trim() || 'auto'
-  const target = guardrailModeTarget(mode)
-  const lock = useRef(false)
-
-  async function switchMode() {
-    if (lock.current) return
-    lock.current = true; setBusy(true); setError('')
-    try {
-      setResult(await api.switchGuardrailMode(target))
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { lock.current = false; setBusy(false) }
-  }
-
-  const status = guardrailModeStatus(result, mode)
-  return (
-    <div className="space-y-2 border-t border-hairline pt-2.5" data-testid="guardrail-mode-switch">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant={target === 'safe' ? 'default' : 'outline'}
-          disabled={busy}
-          aria-label={target === 'safe' ? '全部转人工' : '切回自动'}
-          onClick={() => { void switchMode() }}
-        >
-          {busy ? '切换中…' : target === 'safe' ? '全部转人工' : '切回自动'}
-        </Button>
-        <span
-          className={`text-[12px] ${status.tone === 'success' ? 'text-success' : status.tone === 'warning' ? 'text-warning' : 'text-ink-2'}`}
-          role="status"
-        >
-          {status.text}
-        </span>
-      </div>
-      {error && <p className="text-[12px] text-destructive" role="alert">{error}</p>}
-    </div>
-  )
-}
-
-/** The decision editor: who judges (provider), what a verdict does (mode),
- *  the fail-open stance (on_error), the grey rollout (shadow), and the llm
- *  judge subsection — the path that needs no JEV at all: any OpenAI-compatible
- *  endpoint judges. The llm key follows the keep-on-empty contract. scope and
- *  allow_prefixes stay read-only: they narrow a checked surface the operator
- *  should think about in the file, not flip from a dashboard. */
-function DecisionEditor({ guardrail, settings }: { guardrail: SettingsGuardrailSummary; settings: AsyncState<SettingsView> }) {
-  const [draft, setDraft] = useState({
-    provider: '', mode: '', on_error: '', shadow: false,
-    llm_base_url: '', llm_model: '', llm_api_key: '',
-  })
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [apply, setApply] = useState<{ tone: 'success' | 'warning' | 'info'; text: string } | null>(null)
-  const baseline = useRef({ provider: '', mode: '', on_error: '', shadow: false, llm_base_url: '', llm_model: '' })
-  const lock = useRef(false)
-  useEffect(() => {
-    const next = {
-      provider: guardrail.provider || 'none', mode: guardrail.mode || 'auto',
-      on_error: guardrail.on_error || '', shadow: guardrail.shadow ?? false,
-      llm_base_url: guardrail.llm?.base_url || '', llm_model: guardrail.llm?.model || '',
-    }
-    const old = baseline.current
-    baseline.current = next
-    setDraft(current => (current.provider === old.provider && current.mode === old.mode
-      && current.on_error === old.on_error && current.shadow === old.shadow
-      && current.llm_base_url === old.llm_base_url && current.llm_model === old.llm_model
-      ? { ...current, ...next, llm_api_key: '' } : current))
-  }, [guardrail])
-  const dirty = draft.provider !== baseline.current.provider || draft.mode !== baseline.current.mode
-    || draft.on_error !== baseline.current.on_error || draft.shadow !== baseline.current.shadow
-    || draft.llm_base_url !== baseline.current.llm_base_url || draft.llm_model !== baseline.current.llm_model
-    || draft.llm_api_key.trim() !== ''
-
-  async function save() {
-    if (lock.current || !settings.data || !dirty) return
-    lock.current = true; setBusy(true); setError(''); setApply(null)
-    try {
-      const llm: Record<string, unknown> = {
-        base_url: draft.llm_base_url.trim(),
-        model: draft.llm_model.trim(),
-      }
-      if (draft.llm_api_key.trim()) llm.api_key = draft.llm_api_key.trim()
-      // Only the decision section is sent; the server keeps the model fields
-      // a request leaves out.
-      const next = await api.saveSettings({
-        guardrail_decision_write: {
-          provider: draft.provider, mode: draft.mode,
-          ...(draft.on_error ? { on_error: draft.on_error } : {}),
-          shadow: draft.shadow,
-          llm,
-        },
-      })
-      settings.setData(next)
-      const g = next.guardrail
-      baseline.current = {
-        provider: g?.provider || 'none', mode: g?.mode || 'auto', on_error: g?.on_error || '',
-        shadow: g?.shadow ?? false, llm_base_url: g?.llm?.base_url || '', llm_model: g?.llm?.model || '',
-      }
-      setDraft({ ...baseline.current, llm_api_key: '' })
-      setApply(settingsApplyNotice(next))
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { lock.current = false; setBusy(false) }
-  }
-
-  const usesLLMJudge = draft.provider === 'llm' || draft.provider === 'hybrid'
-  return (
-    <div className="space-y-2.5 border-t border-hairline pt-2.5" data-testid="guardrail-decision">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[12px] font-medium text-ink-2">裁判决策</span>
-        <span className="text-[11px] text-ink-3">guardrail · scan 启动时读取；scope 与 allow_prefixes 仍在 cyber.yaml 手改</span>
-      </div>
-      <div className="grid gap-2 @lg:grid-cols-3">
-        <Field label="裁判来源（provider）">
-          <select
-            value={draft.provider}
-            onChange={e => { setDraft(d => ({ ...d, provider: e.target.value })); setError('') }}
-            disabled={busy}
-            aria-label="守门裁判来源"
-            className="h-8 w-full rounded-md border border-input bg-surface-2/50 px-2 text-[12px] text-ink hover:border-ink-3/40 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="none">none — 不判定（默认）</option>
-            <option value="llm">llm — OpenAI 兼容模型（无需 JEV）</option>
-            <option value="jev">jev — JEV 两阶段判定</option>
-            <option value="hybrid">hybrid — 小模型先判，异常交 JEV</option>
-          </select>
-        </Field>
-        <Field label="裁决模式（mode）">
-          <select
-            value={draft.mode}
-            onChange={e => { setDraft(d => ({ ...d, mode: e.target.value })); setError('') }}
-            disabled={busy}
-            aria-label="守门裁决模式"
-            className="h-8 w-full rounded-md border border-input bg-surface-2/50 px-2 text-[12px] text-ink hover:border-ink-3/40 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="auto">auto — 机器裁决直接生效</option>
-            <option value="safe">safe — 非放行转人工审批</option>
-          </select>
-        </Field>
-        <Field label="裁判失败时（on_error）" hint={draft.provider === 'llm' || draft.provider === 'hybrid' ? 'llm/hybrid 专用' : 'jev 自带默认'}>
-          <select
-            value={draft.on_error}
-            onChange={e => { setDraft(d => ({ ...d, on_error: e.target.value })); setError('') }}
-            disabled={busy}
-            aria-label="守门裁判失败处理"
-            className="h-8 w-full rounded-md border border-input bg-surface-2/50 px-2 text-[12px] text-ink hover:border-ink-3/40 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="">review — 转人工复核（默认）</option>
-            <option value="block">block — 直接拦截</option>
-            <option value="allow">allow — 放行（fail-open）</option>
-          </select>
-        </Field>
-      </div>
-      <label className="flex items-center gap-2 text-[12px] text-ink-2">
-        <input
-          type="checkbox"
-          checked={draft.shadow}
-          disabled={busy}
-          onChange={e => { setDraft(d => ({ ...d, shadow: e.target.checked })); setError('') }}
-          aria-label="影子模式（shadow）"
-          className="h-3.5 w-3.5 accent-current"
-        />
-        影子模式（shadow）——只判定并记录，永远放行；用于灰度统计
-      </label>
-
-      {usesLLMJudge && (
-        <div className="space-y-2 rounded-lg bg-surface-2 p-2.5">
-          <p className="text-[11px] leading-relaxed text-ink-3">
-            provider={draft.provider} 走 OpenAI 兼容的 <code className="rounded bg-surface-2 px-1 font-mono text-[11px]">/chat/completions</code>
-            ：任何模型都能当裁判，不需要 JEV。判定提示词刻意偏向放行——只有明确且不可逆的破坏才判 BLOCK，不确定一律放行并记录。
-          </p>
-          <div className="grid gap-2 @md:grid-cols-2">
-            <Field label="裁判 Base URL">
-              <Input
-                value={draft.llm_base_url}
-                onChange={e => { setDraft(d => ({ ...d, llm_base_url: e.target.value })); setError('') }}
-                disabled={busy}
-                aria-label="LLM 裁判 Base URL"
-                spellCheck={false}
-                autoCapitalize="none"
-                placeholder="https://relay.example/v1"
-                className="font-mono text-[12px]"
-              />
-            </Field>
-            <Field label="裁判模型">
-              <Input
-                value={draft.llm_model}
-                onChange={e => { setDraft(d => ({ ...d, llm_model: e.target.value })); setError('') }}
-                disabled={busy}
-                aria-label="LLM 裁判模型"
-                spellCheck={false}
-                autoCapitalize="none"
-                className="font-mono text-[12px]"
-              />
-            </Field>
-          </div>
-          <Field
-            label="裁判 API Key"
-            hint={guardrail.llm?.api_key_set ? '已配置——留空保持不变，输入新值即轮换' : '未配置。本地网关可不填'}
-          >
-            <Input
-              type="password"
-              value={draft.llm_api_key}
-              onChange={e => { setDraft(d => ({ ...d, llm_api_key: e.target.value })); setError('') }}
-              disabled={busy}
-              aria-label="LLM 裁判 API Key"
-              spellCheck={false}
-              autoCapitalize="none"
-              autoComplete="new-password"
-              placeholder={guardrail.llm?.api_key_set ? '············（留空保持不变）' : '粘贴 API Key'}
-              className="font-mono text-[12px]"
-            />
-          </Field>
-        </div>
-      )}
-
-      {error && <p className="text-[12px] text-destructive" role="alert">{error}</p>}
-      {apply && <Callout tone={apply.tone}>{apply.text}</Callout>}
-
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          disabled={busy || !dirty}
-          aria-label="保存守门决策"
-          onClick={() => { void save() }}
-        >
-          {busy ? '保存中…' : '保存决策'}
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: AsyncState<SettingsView> }) {
+/** The JEV credentials editor. The two runtime switches are the shared
+ *  {@link JEVSwitchControls}; this piece owns base_url/model/api_key with the
+ *  keep-on-empty contract: an untouched key field must not reach the wire, a
+ *  typed one rotates it, and removal is an explicit action that the live
+ *  takeover switch blocks. */
+function JEVEditor({
+  jev,
+  settings,
+  takeoverMode,
+  onTakeoverMode,
+}: {
+  jev?: SettingsJEVSummary
+  settings: AsyncState<SettingsView>
+  takeoverMode: string
+  onTakeoverMode: (mode: string) => void
+}) {
   const [draft, setDraft] = useState({ base_url: '', model: '', api_key: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [apply, setApply] = useState<{ tone: 'success' | 'warning' | 'info'; text: string } | null>(null)
   const baseline = useRef({ base_url: '', model: '' })
-  const lock = useRef(false)
-  // The two runtime switches: the standing values come from the projection and
-  // the last switch's answer updates them until the next settings refresh.
-  const [live, setLive] = useState({ mode: jev?.mode || 'off', learning: jev?.learning || 'auto' })
-  const [switchResult, setSwitchResult] = useState<JEVSwitchResult | null>(null)
-  const [switchBusy, setSwitchBusy] = useState(false)
-  const [switchError, setSwitchError] = useState('')
-  const switchLock = useRef(false)
   useEffect(() => {
     const next = { base_url: jev?.base_url || '', model: jev?.model || '' }
     const old = baseline.current
     baseline.current = next
     setDraft(current => (current.base_url === old.base_url && current.model === old.model ? { ...current, ...next } : current))
   }, [jev])
-  useEffect(() => {
-    setLive({ mode: jev?.mode || 'off', learning: jev?.learning || 'auto' })
-  }, [jev?.mode, jev?.learning])
-  const configured = jev?.configured ?? false
   const dirty = draft.base_url.trim() !== baseline.current.base_url
     || draft.model.trim() !== baseline.current.model
     || draft.api_key.trim() !== ''
@@ -446,18 +215,9 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { lock.current = false; setBusy(false) }
   }
 
-  async function switchSwitches(mode: string, learning: string) {
-    if (switchLock.current) return
-    switchLock.current = true; setSwitchBusy(true); setSwitchError(''); setSwitchResult(null)
-    try {
-      const result = await api.switchJEVSwitches(mode, learning)
-      setSwitchResult(result)
-      setLive({ mode: result.mode || mode, learning: result.learning || learning })
-    } catch (e) { setSwitchError(e instanceof Error ? e.message : String(e)) } finally { switchLock.current = false; setSwitchBusy(false) }
-  }
-  const switchStatus = jevSwitchStatus(switchResult, live.mode, live.learning)
-  const projectionNotice = jevProjectionNotice(jev?.projection_bytes, live.mode)
-  const takeoverOn = live.mode === 'auto'
+  const configured = jev?.configured ?? false
+  const lock = useRef(false)
+  const takeoverOn = takeoverMode === 'auto'
 
   // An older server has no jev projection: render nothing rather than an
   // editor whose save would be rejected.
@@ -476,48 +236,7 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
         <span className="text-[11px] text-ink-3">jev 段 · 凭据重启读取</span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-hairline bg-surface-2/40 px-3 py-2.5">
-        <div className="flex items-center gap-3">
-          <Switch
-            id="jev-takeover"
-            checked={takeoverOn}
-            disabled={switchBusy || (!configured && !takeoverOn)}
-            onCheckedChange={next => { void switchSwitches(next ? 'auto' : 'off', live.learning) }}
-            aria-label="JEV 接管开关"
-          />
-          <label htmlFor="jev-takeover" className="cursor-pointer text-[12px] font-medium text-ink">
-            接管 · {takeoverOn ? '自动' : '关'}
-          </label>
-        </div>
-        <div className="flex items-center gap-3">
-          <Switch
-            id="jev-learning"
-            checked={live.learning === 'auto'}
-            disabled={switchBusy || !configured}
-            onCheckedChange={next => { void switchSwitches(live.mode, next ? 'auto' : 'frozen') }}
-            aria-label="JEV 学习开关"
-          />
-          <label htmlFor="jev-learning" className="cursor-pointer text-[12px] font-medium text-ink">
-            学习 · {live.learning === 'frozen' ? '冻结' : '自动'}
-          </label>
-        </div>
-      </div>
-      <p className="text-[11px] leading-relaxed text-ink-3">热接管通过不等于省钱，冷学习一次可能上百万 token。</p>
-      {projectionNotice && <p className="text-[11px] leading-relaxed text-warning">{projectionNotice}</p>}
-      {!configured && (
-        <p className="text-[11px] leading-relaxed text-ink-3">
-          {takeoverOn
-            ? '没有 JEV 凭据：可以切回关，不能开启或改学习。'
-            : '没有 JEV 凭据，接管与学习开关不可用（先在下方保存 api_key）。'}
-        </p>
-      )}
-      <span
-        className={`text-[12px] ${switchStatus.tone === 'success' ? 'text-success' : switchStatus.tone === 'warning' ? 'text-warning' : 'text-ink-2'}`}
-        role="status"
-      >
-        {switchStatus.text}
-      </span>
-      {switchError && <p className="text-[12px] text-destructive" role="alert">{switchError}</p>}
+      <JEVSwitchControls jev={jev} onLiveMode={onTakeoverMode} />
 
       {jev.reason && (
         <Callout tone="warning" icon={<TriangleAlert className="h-4 w-4" aria-hidden="true" />}>

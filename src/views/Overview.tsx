@@ -36,6 +36,7 @@ import {
 } from '@cyber/ui'
 import { cn } from '@cyber/theme'
 import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
+import { ApprovalsQuickEntry } from '@/components/ApprovalsQuickEntry'
 import { ChatComposer } from '@/components/ChatComposer'
 import { CreateGoalDialog } from '@/components/CreateGoalDialog'
 import { RetryIntentDialog } from '@/components/RetryIntentDialog'
@@ -251,11 +252,16 @@ function OverviewView({
         </>
       }
       actions={
-        // The one daily action on this page. Refreshing is the board's own job
-        // (5s poll), and creating a project belongs to the instance page.
-        <Button size="sm" className="gap-1.5" onClick={() => setNewGoal(true)}>
-          <Flag className="h-3.5 w-3.5" /> 新建目标
-        </Button>
+        <>
+          {/* 审批快捷入口：徽标是两个队列的诚实计数（守门未启用只算资产、
+              读取失败显「!」），面板是审批页的窄版。刷新与新建目标照旧。 */}
+          <ApprovalsQuickEntry onOpenPage={onNavigate ? () => onNavigate('approvals') : undefined} />
+          {/* The one daily action on this page. Refreshing is the board's own job
+              (5s poll), and creating a project belongs to the instance page. */}
+          <Button size="sm" className="gap-1.5" onClick={() => setNewGoal(true)}>
+            <Flag className="h-3.5 w-3.5" /> 新建目标
+          </Button>
+        </>
       }
       scroll={false}
     >

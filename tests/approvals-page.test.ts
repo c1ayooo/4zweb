@@ -41,6 +41,24 @@ test('the approvals page carries both queues on one screen', () => {
   assert.match(html, /不改变授权边界/)
 })
 
+test('the 谁来判 row is three cells on one equal-height grid', () => {
+  // 三格同一行的结构钉在标记上：一个 grid（lg 起三列）承载三个各自带 testid
+  // 的格。把三格拆成两行、塞回一张卡或换成表格的改法都会在这里碎。
+  const html = renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null, React.createElement(Approvals)),
+  )
+  assert.match(html, /data-testid="approvals-hub"/)
+  assert.match(html, /lg:grid-cols-3/)
+  assert.match(html, /data-testid="approvals-hub-judge"/)
+  assert.match(html, /data-testid="approvals-hub-assets"/)
+  assert.match(html, /data-testid="approvals-hub-jev"/)
+  // 格头是三个域的名字；SSR 里数据未到，三格都以 Skeleton 占位（不放假状态），
+  // 格一的数据态由 approvals-quick-panel.test 以真实组件喂断言。
+  assert.match(html, /工具与命令/)
+  assert.match(html, /待审资产/)
+  assert.match(html, /JEV 接管/)
+})
+
 test('the project nav reaches the page under ?view=approvals', async () => {
   // The NAV array is the router's own source of view ids; a removed entry
   // would silently 404 the deep link and the rail button together.
@@ -52,4 +70,13 @@ test('the project nav reaches the page under ?view=approvals', async () => {
   // the rail item renders but the click resolves nowhere — the reported
   // "无法点击".
   assert.match(source, /approvals: \{ view: 'approvals' \}/)
+})
+
+test('the overview header carries the quick entry wired to the approvals jump', async () => {
+  // 态势页页头的快捷入口：按钮在 actions 里、跳转指向审批视图。计数本身
+  // 由 approvals-hub.test（纯函数）与 approvals-quick-panel.test（面板）钉住。
+  const { readFile } = await import('node:fs/promises')
+  const source = await readFile(fileURLToPath(new URL('../src/views/Overview.tsx', import.meta.url)), 'utf8')
+  assert.match(source, /ApprovalsQuickEntry/)
+  assert.match(source, /onNavigate\('approvals'\)/)
 })

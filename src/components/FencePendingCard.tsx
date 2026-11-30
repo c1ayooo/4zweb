@@ -28,6 +28,63 @@ export function removeRowById(rows: FencePendingAsset[], id: string): FencePendi
   return rows.filter((row) => row.id !== id)
 }
 
+export type FenceResolveOutcome = 'resolved' | 'already' | 'failed'
+
+/**
+ * One fence decision, shared by the sidebar card and the approvals quick
+ * panel: rejecting asks the app-wide confirm (the same wording), a row someone
+ * decided elsewhere is quietly dropped, and the caller learns the outcome so
+ * it can show its own receipt. `receipt`/`failure` here are the card's own
+ * inline lines; panel consumers that render their own feedback can ignore
+ * them and use the returned outcome.
+ */
+export function useFenceResolve({ onChanged }: { onChanged?: () => void } = {}) {
+  const confirm = useConfirm()
+  const [busy, setBusy] = useState('')
+  const [receipt, setReceipt] = useState('')
+  const [failure, setFailure] = useState('')
+
+  async function resolve(row: FencePendingAsset, approve: boolean): Promise<FenceResolveOutcome> {
+    if (busy) return 'failed'
+    if (!approve) {
+      const ok = await confirm({
+        title: `拒绝 ${row.key}？`,
+        description: '拒绝后资产标记为不在授权范围，停测指令生效；之后对它的请求按围栏外处理，不再进入待审。',
+        confirmLabel: '拒绝',
+        destructive: true,
+      })
+      if (!ok) return 'failed'
+    }
+    setBusy(row.id)
+    setReceipt('')
+    setFailure('')
+    try {
+      const out = await api.resolveFencePending([row.id], approve)
+      const res = out.results?.[0]
+      if (res?.error && !isAlreadyHandled(res.error)) {
+        setFailure(res.error)
+        return 'failed'
+      }
+      setReceipt(
+        res?.error
+          ? `${row.key} 已被处理（可能已由别处决定），已从待审移除。`
+          : approve
+            ? `已批准：${row.key} 加入围栏，测试可恢复。`
+            : `已拒绝：${row.key} 不在授权范围。`,
+      )
+      onChanged?.()
+      return res?.error ? 'already' : 'resolved'
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : String(e))
+      return 'failed'
+    } finally {
+      setBusy('')
+    }
+  }
+
+  return { resolve, busy, receipt, failure }
+}
+
 export function FencePendingCard({ onChanged }: { onChanged?: () => void }) {
   const pending = usePoll(() => api.fencePending(), 8000)
   const rows = pending.data?.pending ?? []
@@ -58,10 +115,7 @@ export function FencePendingList({
   onRetry?: () => void
   onChanged?: () => void
 }) {
-  const confirm = useConfirm()
-  const [busy, setBusy] = useState('')
-  const [receipt, setReceipt] = useState('')
-  const [failure, setFailure] = useState('')
+  const { resolve, busy, receipt, failure } = useFenceResolve({ onChanged })
   // The visible list: props until a decision lands, then the decided row is
   // dropped on the spot — the click removes it immediately and the next poll
   // (8s) only confirms what the server already answered.
@@ -71,42 +125,10 @@ export function FencePendingList({
     setVisible(rows)
   }, [rowsKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function resolve(row: FencePendingAsset, approve: boolean) {
-    if (busy) return
-    if (!approve) {
-      const ok = await confirm({
-        title: `拒绝 ${row.key}？`,
-        description: '拒绝后资产标记为不在授权范围，停测指令生效；之后对它的请求按围栏外处理，不再进入待审。',
-        confirmLabel: '拒绝',
-        destructive: true,
-      })
-      if (!ok) return
-    }
-    setBusy(row.id)
-    setReceipt('')
-    setFailure('')
-    try {
-      const out = await api.resolveFencePending([row.id], approve)
-      const res = out.results?.[0]
-      if (res?.error && !isAlreadyHandled(res.error)) {
-        setFailure(res.error)
-        return
-      }
-      // Decided (here or already elsewhere): the row leaves the list now.
-      setVisible((current) => removeRowById(current, row.id))
-      setReceipt(
-        res?.error
-          ? `${row.key} 已被处理（可能已由别处决定），已从待审移除。`
-          : approve
-            ? `已批准：${row.key} 加入围栏，测试可恢复。`
-            : `已拒绝：${row.key} 不在授权范围。`,
-      )
-      onChanged?.()
-    } catch (e) {
-      setFailure(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy('')
-    }
+  async function decide(row: FencePendingAsset, approve: boolean) {
+    const outcome = await resolve(row, approve)
+    // Decided (here or already elsewhere): the row leaves the list now.
+    if (outcome !== 'failed') setVisible((current) => removeRowById(current, row.id))
   }
 
   return (
@@ -134,10 +156,10 @@ export function FencePendingList({
                   {row.key}
                 </span>
                 <span className="ml-auto flex shrink-0 gap-1">
-                  <Button size="xs" variant="outline" disabled={busy === row.id} onClick={() => resolve(row, true)}>
+                  <Button size="xs" variant="outline" disabled={busy === row.id} onClick={() => decide(row, true)}>
                     批准
                   </Button>
-                  <Button size="xs" variant="ghost" className="text-destructive" disabled={busy === row.id} onClick={() => resolve(row, false)}>
+                  <Button size="xs" variant="ghost" className="text-destructive" disabled={busy === row.id} onClick={() => decide(row, false)}>
                     拒绝
                   </Button>
                 </span>

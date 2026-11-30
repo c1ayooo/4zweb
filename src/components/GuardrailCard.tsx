@@ -326,8 +326,12 @@ export function GuardrailApprovalButtons({
  * opens on Cancel, shows the exact tool/arguments being allowed, and the
  * destructive (reject) action is styled as such. A 409 is rendered as the
  * host's answer with its reason, not as a generic network failure.
+ *
+ * Exported so the approvals quick panel relays the exact same confirmation —
+ * an approval from the overview header and one from this card are the same
+ * dialog, not two wordings of it.
  */
-function GuardrailResolveDialog({
+export function GuardrailResolveDialog({
   item,
   approve,
   onClose,
