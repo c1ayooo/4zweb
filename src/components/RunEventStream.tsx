@@ -77,6 +77,9 @@ interface GroupCardProps {
 const GroupCard = memo(function GroupCard({ group, events, runID, sessionID, open, focused, copied, live, onToggle, onCopy }: GroupCardProps) {
   const first = events[group.indices[0]]
   const failed = group.indices.some((i) => eventFailed(events[i]))
+  // A honeypot row is a display hint, not a failure: neutral badge, warned
+  // only when the group itself failed.
+  const honeypot = first.kind === 'honeypot'
   // The evaluator's verdict is already folded into the status text; the row
   // badge lets the operator spot pass/fail/error without opening the group.
   const evaluator = parseEvaluatorEvent(first)
@@ -102,7 +105,9 @@ const GroupCard = memo(function GroupCard({ group, events, runID, sessionID, ope
           title={live ? '这次运行仍在运行，事件流可能继续追加' : undefined}
           className={`mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full ${live ? 'bg-success' : 'bg-ink-3/35'}`}
         />
-        <Badge size="sm" variant={failed ? 'warning' : 'muted'}>{first.kind}</Badge>
+        <Badge size="sm" variant={failed ? 'warning' : honeypot ? 'secondary' : 'muted'}>
+          {honeypot ? '蜜罐提示' : first.kind}
+        </Badge>
         {evaluator && (
           <Badge size="sm" variant={evaluatorBadgeVariant(evaluator)} title={first.text}>
             {evaluatorVerdictLabel(evaluator)}

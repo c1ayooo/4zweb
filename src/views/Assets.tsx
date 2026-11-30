@@ -23,6 +23,7 @@ import {
 import { Page, Panel } from '@/components/Page'
 import { AssetGraphPanel } from '@/components/assets/AssetGraphPanel'
 import { AssetTags } from '@/components/assets/AssetTags'
+import { HoneypotBadge, HoneypotSection } from '@/components/assets/HoneypotHint'
 import { ImportDialog } from '@/components/assets/ImportDialog'
 import { api } from '@/lib/api'
 import {
@@ -280,6 +281,7 @@ function AssetTableRow({ row, onOpen }: { row: AssetRow; onOpen: () => void }) {
       <td className="px-3 py-2.5">
         <span className="zrcin-break font-mono text-[13px] font-medium text-ink">{row.key}</span>
         <span className="ml-2 text-[11px] text-ink-3">{kindLabel(row.kind)}</span>
+        <HoneypotBadge hint={row.honeypot} className="ml-2 align-middle" />
       </td>
       <td className="zrcin-nums hidden px-3 py-2.5 text-right font-mono text-[11px] text-ink-2 @xl:table-cell">{row.host_count}</td>
       <td className="zrcin-nums hidden px-3 py-2.5 text-right font-mono text-[11px] text-ink-2 @xl:table-cell">{row.urls}</td>
@@ -415,8 +417,11 @@ function DetailBody({ detail, onChanged }: { detail: AssetDetail; onChanged: () 
         {row.target !== undefined && (
           <Badge size="sm" variant="muted">{row.target ? '目标' : '非目标'}</Badge>
         )}
+        <HoneypotBadge hint={row.honeypot} />
         <span className="text-[11px] text-ink-3">{kindLabel(row.kind)} · {row.host_count} 主机 · {row.requests} 请求</span>
       </div>
+
+      {row.honeypot && <HoneypotSection hint={row.honeypot} />}
 
       {((row.ports?.length ?? 0) > 0 || (row.passive_urls?.length ?? 0) > 0) && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-ink-2">
@@ -438,6 +443,7 @@ function DetailBody({ detail, onChanged }: { detail: AssetDetail; onChanged: () 
             <li key={host.host} className="flex flex-wrap items-center gap-2 px-3 py-2">
               <span className="zrcin-break font-mono text-[12px] text-ink">{host.host}</span>
               <Badge size="sm" variant={fenceVariant(host.fence)}>{FENCE_LABELS[fenceStateOf(host)]}</Badge>
+              <HoneypotBadge hint={host.honeypot} />
               <span className="zrcin-nums ml-auto font-mono text-[11px] text-ink-3">
                 {host.requests} 请求
                 {host.intents?.length ? ` · ${host.intents.length} 意图` : ''}

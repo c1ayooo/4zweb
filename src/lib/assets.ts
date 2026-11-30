@@ -2,7 +2,7 @@
 // table and the detail panel render, these decide — so the filters and the
 // three-state reading have tests without a DOM.
 
-import type { AssetRow } from './types.ts'
+import type { AssetHoneypot, AssetHoneypotMatch, AssetRow } from './types.ts'
 
 /** The fence chips the page filters by. `unregistered` means the engagement
  *  has no asset record for the row (未登记) — never "out of fence". */
@@ -147,4 +147,39 @@ export function kindLabel(kind: string): string {
     default:
       return '域名'
   }
+}
+
+/** The honeypot field vocabulary as the operator reads it: the engine's
+ *  signature condition names, translated. `banner` stays technical. */
+const HONEYPOT_FIELD_LABELS: Record<string, string> = {
+  port: '端口',
+  banner: 'banner',
+  http_title: 'HTTP 标题',
+  http_body: 'HTTP 正文',
+  cert_subject: '证书主题',
+  cert_issuer: '证书颁发者',
+}
+
+/** The one badge label; the block heading uses the same word. */
+export const HONEYPOT_LABEL = '疑似蜜罐'
+
+/** Two fixed decimals, the one score formatting every surface uses. */
+export function honeypotScore(score: number): string {
+  return score.toFixed(2)
+}
+
+/** The table row's badge; absent means no hint — never a zero-score badge. */
+export function honeypotBadge(hint: AssetHoneypot | undefined): { label: string; title: string } | undefined {
+  if (!hint || hint.targets.length === 0) return undefined
+  const all = hint.targets.flatMap((target) => target.hits.map((hit) => hit.name || hit.id))
+  const names = all.slice(0, 3)
+  const suffix = all.length > names.length ? ` 等 ${all.length} 条` : ''
+  const title = names.length > 0 ? `最高 ${honeypotScore(hint.score)} · ${names.join('、')}${suffix}` : `最高 ${honeypotScore(hint.score)}`
+  return { label: HONEYPOT_LABEL, title }
+}
+
+/** One evidence line: which observed field matched, and what it matched. */
+export function honeypotMatchLabel(match: AssetHoneypotMatch): string {
+  const field = HONEYPOT_FIELD_LABELS[match.field] ?? match.field
+  return `${field}：${match.value || match.pattern}`
 }

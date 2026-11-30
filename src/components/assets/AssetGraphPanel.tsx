@@ -34,6 +34,7 @@ import {
   useConfirm,
 } from '@cyber/ui'
 import { AssetTags } from '@/components/assets/AssetTags'
+import { HoneypotBadge, HoneypotSection } from '@/components/assets/HoneypotHint'
 import { GraphCanvas, type GraphControls } from '@/components/GraphCanvas'
 import { GraphListView } from '@/components/graph/GraphListView'
 import { GraphMinimap } from '@/components/graph/GraphMinimap'
@@ -380,6 +381,7 @@ function AssetNodePanel({
           <Badge size="sm" variant={fenceVariant(node.fence)}>{FENCE_LABELS[fenceStateOf({ fence: node.fence })]}</Badge>
         )}
         {node.tested && <Badge size="sm" variant="muted">{node.tested === 'concluded' ? '有结论' : node.tested === 'reached' ? '已触达' : '未触达'}</Badge>}
+        <HoneypotBadge hint={node.honeypot} />
         <Button size="xs" variant="ghost" className="ml-auto px-1.5" onClick={onClose}>
           收起
         </Button>
@@ -406,6 +408,8 @@ function AssetNodePanel({
             <span><span className="zrcin-nums font-mono">{node.passive_urls!.length}</span> 个测绘 URL</span>
           )}
         </div>
+
+        {node.honeypot && <HoneypotSection hint={node.honeypot} />}
 
         {canFocus && (
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onFocus(node.id)}>
