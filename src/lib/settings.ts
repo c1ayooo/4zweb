@@ -1,4 +1,5 @@
 import type {
+  GuardrailModeResult,
   MCPServerConfig,
   ProjectInfo,
   ScopeRules,
@@ -322,6 +323,38 @@ export function guardrailPolicyFlags(guardrail?: SettingsGuardrailSummary): Guar
     shadow: Boolean(guardrail?.shadow),
     label: enabled ? '守门已启用' : '守门未启用',
   }
+}
+
+/** The live switch's one status line, kept pure for the tests. The card shows
+ *  the standing mode when nothing was clicked; a click's answer summarizes the
+ *  per-node outcomes — and a "no rejection reported" window is worded as such,
+ *  never as a confirmed binding (the engine sends no per-switch receipt). */
+export function guardrailModeStatus(
+  result: GuardrailModeResult | null,
+  mode: string,
+): { tone: 'success' | 'warning' | 'info'; text: string } {
+  const modeLabel = mode === 'safe' ? 'safe（转人工审批）' : 'auto（机器裁决生效）'
+  if (!result) return { tone: 'info', text: `当前：${modeLabel}` }
+  if (result.error) return { tone: 'warning', text: `已保存为 ${result.mode}，但未推送成功：${result.error}` }
+  if (result.applied === 'current') return { tone: 'info', text: `已是 ${modeLabel}，没有切换` }
+  if (result.applied === 'saved') return { tone: 'warning', text: result.note || `已保存为 ${result.mode}；下次启动时生效` }
+  const nodes = result.nodes ?? []
+  const applied = nodes.filter(n => n.state === 'applied').length
+  const problems = nodes.filter(n => n.state !== 'applied')
+  const parts: string[] = []
+  if (applied > 0) parts.push(`${applied} 个节点已生效`)
+  for (const n of problems) {
+    const who = n.name?.trim() || n.agent
+    if (n.state === 'rejected') parts.push(`${who} 未生效：${n.detail || '宿主拒绝'}`)
+    else parts.push(`${who} 未确认：${n.detail || '无回执'}`)
+  }
+  if (parts.length === 0) parts.push('Hub 没有已连接的节点')
+  return { tone: problems.length > 0 ? 'warning' : 'success', text: `已切换为 ${result.mode}；${parts.join('；')}` }
+}
+
+/** The switch's target: the one other mode. Kept pure for the tests. */
+export function guardrailModeTarget(mode?: string): 'safe' | 'auto' {
+  return mode?.trim() === 'safe' ? 'auto' : 'safe'
 }
 
 export function guardrailProviderLabel(provider?: string): string {
