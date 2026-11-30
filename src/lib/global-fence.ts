@@ -2,15 +2,18 @@
 // the page renders, these decide list transformations, validation and the
 // labels the audit table shows — so the rules have tests without a DOM.
 
-import type { FenceHit, GlobalFence, GlobalFenceCommand, GlobalFenceDomain } from './types.ts'
+import type { FenceBuiltinRow, FenceHit, GlobalFence, GlobalFenceCommand, GlobalFenceDomain } from './types.ts'
 
 export const COMMAND_ACTION_LABELS: Record<string, string> = {
   deny: '拒绝',
-  review: '待审',
+  // 转人工 says what the action does: the row suspends a match for a human
+  // call. 待审 stays with hit states, where a review really is pending.
+  review: '转人工',
 }
 
 export const HIT_SOURCE_LABELS: Record<string, string> = {
   global: '全局',
+  builtin: '内置',
   rule: '项目规则',
 }
 
@@ -52,29 +55,90 @@ export function normalizeClientFence(raw: Partial<GlobalFence> | undefined): Glo
   }
 }
 
-/** A list is "armed" only when it is enabled AND holds rows: a switch on an
- *  empty list changes nothing, and the page should not read it as coverage. */
-export function fenceListArmed(enabled: boolean, rows: unknown[]): boolean {
-  return enabled && rows.length > 0
-}
-
-export function fenceSummary(fence: GlobalFence) {
-  const denyCommands = fence.commands.filter((row) => row.action !== 'review').length
-  return {
-    commands: fence.commands.length,
-    domains: fence.domains.length,
-    denyCommands,
-    reviewCommands: fence.commands.length - denyCommands,
-    commandsArmed: fenceListArmed(fence.enabled_commands, fence.commands),
-    domainsArmed: fenceListArmed(fence.enabled_domains, fence.domains),
-  }
-}
-
 /** Enabling a list that already holds rows is the dangerous action: from the
  *  next turn every node refuses (or asks) on a match. Disabling never needs a
  *  confirmation — it is the safe direction and keeps the rows. */
 export function needsEnableConfirm(rows: unknown[], enabledAfter: boolean): boolean {
   return enabledAfter && rows.length > 0
+}
+
+// ---- builtin group (fork patch 31): the factory command red lines ----
+
+/** The page's reading of the builtin block: `enabled` is the group switch,
+ *  `disabled` holds the ids whose row switch is off, `rows` is the factory
+ *  list itself — read-only in the console, edited upstream. */
+export interface FenceBuiltinState {
+  enabled: boolean
+  disabled: Set<string>
+  rows: FenceBuiltinRow[]
+}
+
+/** The wire omits the block and its sub-fields freely (Go omitempty): a
+ *  missing block reads as all-on with nothing disabled, missing rows as an
+ *  empty list the panel renders as switch and count alone. */
+export function normalizeBuiltin(raw: { enabled?: boolean; disabled?: string[]; rows?: FenceBuiltinRow[] } | undefined): FenceBuiltinState {
+  return {
+    enabled: raw?.enabled ?? true,
+    disabled: new Set(raw?.disabled ?? []),
+    rows: raw?.rows ?? [],
+  }
+}
+
+export function withBuiltinEnabled(builtin: FenceBuiltinState, next: boolean): FenceBuiltinState {
+  return { ...builtin, enabled: next }
+}
+
+/** Toggling one row rewrites the disabled set; the old state stays readable
+ *  until the save commits. */
+export function withBuiltinRowDisabled(builtin: FenceBuiltinState, id: string, disabled: boolean): FenceBuiltinState {
+  const next = new Set(builtin.disabled)
+  if (disabled) next.add(id)
+  else next.delete(id)
+  return { ...builtin, disabled: next }
+}
+
+/** The builtin block rides the same PUT as the fence lists, as two top-level
+ *  fields (not a nested object). A client that never received the block sends
+ *  nothing: absent keys keep the stored values, the same contract as
+ *  allow_domains. */
+export function builtinSave(builtin: FenceBuiltinState | undefined): { builtin_enabled?: boolean; builtin_disabled?: string[] } {
+  if (!builtin) return {}
+  return { builtin_enabled: builtin.enabled, builtin_disabled: [...builtin.disabled].sort() }
+}
+
+/** Disabling the whole builtin group is the dangerous direction — it waves the
+ *  factory red lines through — so that direction alone asks first. Enabling
+ *  never does, and per-row switches are granular enough to stay unconfirmed. */
+export function needsBuiltinDisableConfirm(enabledAfter: boolean): boolean {
+  return !enabledAfter
+}
+
+export const BUILTIN_CATEGORY_LABELS: Record<string, string> = {
+  disk: '磁盘',
+  sysdir: '系统目录',
+  avail: '可用性',
+  power: '关机重启',
+  defense: '节点防护',
+  win: 'Windows',
+  revshell: '反弹 shell',
+  exfil: '外泄',
+  target: '目标数据',
+}
+
+/** The panel groups in this order; a category the factory list adds later
+ *  still renders, appended after the known ones under its raw id. */
+const BUILTIN_CATEGORY_ORDER: readonly string[] = ['disk', 'sysdir', 'avail', 'power', 'defense', 'win', 'revshell', 'exfil', 'target']
+
+export function groupBuiltinRows(rows: FenceBuiltinRow[]): [string, FenceBuiltinRow[]][] {
+  const buckets = new Map<string, FenceBuiltinRow[]>()
+  for (const row of rows) {
+    const bucket = buckets.get(row.category)
+    if (bucket) bucket.push(row)
+    else buckets.set(row.category, [row])
+  }
+  const known = BUILTIN_CATEGORY_ORDER.filter((c) => buckets.has(c)).map((c) => [c, buckets.get(c)!] as [string, FenceBuiltinRow[]])
+  const extra = [...buckets.keys()].filter((c) => !BUILTIN_CATEGORY_ORDER.includes(c)).map((c) => [c, buckets.get(c)!] as [string, FenceBuiltinRow[]])
+  return [...known, ...extra]
 }
 
 function newID(): string {
@@ -191,18 +255,4 @@ export function hitActionLabel(hit: Pick<FenceHit, 'action' | 'state'>): string 
 /** What the rule column shows: the row's own text, else the id. */
 export function hitRuleText(hit: Pick<FenceHit, 'rule_text' | 'rule_id'>): string {
   return hit.rule_text && hit.rule_text.trim() ? hit.rule_text : hit.rule_id
-}
-
-export function hitCounts(hits: FenceHit[]) {
-  let global = 0
-  let rule = 0
-  let block = 0
-  let review = 0
-  for (const hit of hits) {
-    if (hit.source === 'global') global++
-    else if (hit.source === 'rule') rule++
-    if (hit.action === 'block') block++
-    else if (hit.action === 'review') review++
-  }
-  return { global, rule, block, review }
 }

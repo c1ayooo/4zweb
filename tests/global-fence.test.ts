@@ -1,20 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  builtinSave,
+  COMMAND_ACTION_LABELS,
   commandProblem,
   domainProblem,
   emptyGlobalFence,
-  fenceListArmed,
-  fenceSummary,
   forSave,
+  groupBuiltinRows,
+  HIT_ACTION_LABELS,
   hitActionLabel,
-  hitCounts,
   hitKindLabel,
   hitRuleText,
   hitSourceLabel,
+  needsBuiltinDisableConfirm,
   needsEnableConfirm,
+  normalizeBuiltin,
   normalizeClientFence,
   withAllowDomainAdded,
+  withBuiltinEnabled,
+  withBuiltinRowDisabled,
   withCommandAdded,
   withCommandRemoved,
   withCommandUpdated,
@@ -22,7 +27,7 @@ import {
   withDomainRemoved,
   withDomainUpdated,
 } from '../src/lib/global-fence.ts'
-import type { FenceHit } from '../src/lib/types.ts'
+import type { FenceBuiltinRow, FenceHit } from '../src/lib/types.ts'
 
 const base = {
   ...emptyGlobalFence(),
@@ -99,24 +104,77 @@ test('saving drops placeholder ids on allow rows too', () => {
   assert.equal('allow_domains' in forSave(legacy), false)
 })
 
-test('a list is armed only when enabled and non-empty', () => {
-  assert.equal(fenceListArmed(true, base.commands), true)
-  assert.equal(fenceListArmed(false, base.commands), false)
-  assert.equal(fenceListArmed(true, []), false)
-  const summary = fenceSummary(base)
-  assert.equal(summary.commands, 1)
-  assert.equal(summary.denyCommands, 1)
-  assert.equal(summary.commandsArmed, false)
-  const armed = fenceSummary({ ...base, enabled_commands: true, enabled_domains: true })
-  assert.equal(armed.commandsArmed, true)
-  assert.equal(armed.domainsArmed, true)
+// The rule action must not read as a to-do: 待审 named a pending task while
+// the row is a standing rule. The page says 转人工 — what the action does —
+// and keeps 待审 for hit states, where a review really is pending.
+test('the rule action label says 转人工; hit states keep 待审', () => {
+  assert.equal(COMMAND_ACTION_LABELS.review, '转人工')
+  assert.equal(HIT_ACTION_LABELS.review, '待审')
+  assert.equal(hitActionLabel({ action: 'review', state: 'pending' }), '待审')
 })
 
-// Enabling rows is the dangerous direction; disabling never is.
-test('enabling a non-empty list needs confirmation', () => {
+// The builtin group is the factory red lines with client-side bookkeeping
+// only. A control plane without the block reads as all-on with nothing
+// disabled; rows ride a newer build and their absence renders the switch and
+// the count alone.
+test('normalizeBuiltin defaults a missing block to all-on with no rows', () => {
+  const empty = normalizeBuiltin(undefined)
+  assert.equal(empty.enabled, true)
+  assert.equal(empty.disabled.size, 0)
+  assert.deepEqual(empty.rows, [])
+  const wire = normalizeBuiltin({
+    enabled: false,
+    disabled: ['disk-rm-rf'],
+    rows: [{ id: 'disk-rm-rf', desc: '递归删除文件与目录', category: 'disk', action: 'deny' }],
+  })
+  assert.equal(wire.enabled, false)
+  assert.deepEqual([...wire.disabled], ['disk-rm-rf'])
+  assert.equal(wire.rows[0].desc, '递归删除文件与目录')
+})
+
+test('builtin switches rewrite the state without mutating it', () => {
+  const start = normalizeBuiltin({ disabled: ['revshell-1'] })
+  const stopped = withBuiltinEnabled(start, false)
+  assert.equal(stopped.enabled, false)
+  assert.deepEqual([...stopped.disabled], [...start.disabled])
+  // The boolean is the row's post-toggle state: disabled=true files the id,
+  // disabled=false re-arms it. The row switch itself reads !disabled.
+  const off = withBuiltinRowDisabled(start, 'disk-rm-rf', true)
+  assert.deepEqual([...off.disabled].sort(), ['disk-rm-rf', 'revshell-1'])
+  const on = withBuiltinRowDisabled(off, 'disk-rm-rf', false)
+  assert.deepEqual([...on.disabled], ['revshell-1'])
+  // The previous state is untouched: the switch renders from it until commit.
+  assert.deepEqual([...start.disabled], ['revshell-1'])
+})
+
+test('the builtin save block sends two top-level fields; without a block it sends none', () => {
+  const block = builtinSave(normalizeBuiltin({ enabled: true, disabled: ['b', 'a'] }))
+  assert.deepEqual(block, { builtin_enabled: true, builtin_disabled: ['a', 'b'] })
+  // Mirror of the allow_domains legacy case: absent keys keep stored values.
+  assert.deepEqual(builtinSave(undefined), {})
+})
+
+// Enabling rows is the dangerous direction for the custom lists; the builtin
+// group inverts it — switching the factory red lines off is what asks first.
+test('builtin confirmation follows the dangerous direction', () => {
+  assert.equal(needsBuiltinDisableConfirm(false), true)
+  assert.equal(needsBuiltinDisableConfirm(true), false)
   assert.equal(needsEnableConfirm(base.commands, true), true)
   assert.equal(needsEnableConfirm([], true), false)
   assert.equal(needsEnableConfirm(base.commands, false), false)
+})
+
+test('builtin rows group in the fixed category order, unknown last', () => {
+  const rows: FenceBuiltinRow[] = [
+    { id: 'r1', desc: '建立反向连接', category: 'revshell', action: 'deny' },
+    { id: 'r2', desc: '递归删除', category: 'disk', action: 'deny' },
+    { id: 'r3', desc: '以后新增的类别', category: 'future', action: 'review' },
+    { id: 'r4', desc: '系统目录', category: 'sysdir', action: 'deny' },
+  ]
+  const groups = groupBuiltinRows(rows)
+  assert.deepEqual(groups.map(([category]) => category), ['disk', 'sysdir', 'revshell', 'future'])
+  assert.deepEqual(groups[0][1].map((row) => row.id), ['r2'])
+  assert.deepEqual(groups[3][1].map((row) => row.id), ['r3'])
 })
 
 // Client pre-checks mirror the server's bounds, not its grammar (Go RE2 stays
@@ -149,6 +207,7 @@ function hit(over: Partial<FenceHit>): FenceHit {
 
 test('audit labels never invent a state', () => {
   assert.equal(hitSourceLabel('global'), '全局')
+  assert.equal(hitSourceLabel('builtin'), '内置')
   assert.equal(hitSourceLabel('rule'), '项目规则')
   assert.equal(hitSourceLabel('other'), '未记录')
   assert.equal(hitKindLabel('command'), '命令')
@@ -160,11 +219,3 @@ test('audit labels never invent a state', () => {
   assert.equal(hitRuleText({ rule_id: 'gf-9' }), 'gf-9')
 })
 
-test('hit counts split by source and action', () => {
-  const counts = hitCounts([
-    hit({}),
-    hit({ source: 'rule', action: 'review' }),
-    hit({ kind: 'command', action: 'review' }),
-  ])
-  assert.deepEqual(counts, { global: 2, rule: 1, block: 1, review: 2 })
-})

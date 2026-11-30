@@ -184,7 +184,7 @@ export function GlobalShell() {
             ) : view === 'notifications' ? (
               <Notifications />
             ) : view === 'fence' ? (
-              <Fence />
+              <Fence tab={initialParams.get('tab') ?? undefined} />
             ) : (
               <SettingsPage />
             )}
