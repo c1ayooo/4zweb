@@ -62,7 +62,7 @@ test('the engine refusal names the unlock path', () => {
     React.createElement(CommanderSessionCard, {
       view: HEALTH,
       phase: 'idle',
-      result: { error: '引擎拒绝：宿主拒绝命令：task is running — use /stop first。确认后带 unlock 重试' },
+      result: { error: '引擎拒绝：宿主拒绝命令：task is running — use /stop first。确认后带 unlock 重试', unlockable: true },
       onCompact: () => {},
       onReload: () => {},
     }),

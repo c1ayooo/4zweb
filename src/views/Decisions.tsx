@@ -173,24 +173,18 @@ export function Decisions({ board }: { board?: BoardResponse }) {
 }
 
 /**
- * The long session's health and the operator's manual compaction. Loading
- * lives here; the card renders states. The unlock path is the engine's own
- * refusal followed by one confirmed retry with the stuck turn cancelled —
+ * The long session's health and the operator's manual compaction, loaded like
+ * the rest of this page (useLoad). The unlock path is the engine's own
+ * refusal — the response's structured `unlockable` field, not a string
+ * match — followed by one confirmed retry with the stuck turn cancelled,
  * never an automatic loop.
  */
 function CommanderSessionSection() {
-  const [view, setView] = useState<CommanderSessionView>()
-  const [loadError, setLoadError] = useState('')
+  const health = useLoad(api.commanderSession, [])
   const [phase, setPhase] = useState<'idle' | 'compacting' | 'unlocking'>('idle')
-  const [result, setResult] = useState<{ view?: CommanderCompactView; error?: string }>()
+  const [result, setResult] = useState<{ view?: CommanderCompactView; error?: string; unlockable?: boolean }>()
 
-  const reload = useCallback(() => {
-    api.commanderSession().then((v) => {
-      setView(v)
-      setLoadError('')
-    }).catch((e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)))
-  }, [])
-  useCallbackInit(reload)
+  const reload = useCallback(() => health.reload(), [health])
 
   const compact = useCallback((instructions: string, unlock: boolean) => {
     setPhase(unlock ? 'unlocking' : 'compacting')
@@ -198,31 +192,24 @@ function CommanderSessionSection() {
     api.commanderCompact(instructions || undefined, unlock || undefined).then((v) => {
       setResult({ view: v })
       setPhase('idle')
-      reload()
+      health.reload()
     }).catch((e: unknown) => {
-      setResult({ error: e instanceof Error ? e.message : String(e) })
+      const err = e instanceof Error ? e : new Error(String(e))
+      const body = (e as { body?: { unlockable?: boolean } }).body
+      setResult({ error: err.message, unlockable: body?.unlockable })
       setPhase('idle')
     })
-  }, [reload])
+  }, [health])
 
   return (
     <CommanderSessionCard
-      view={loadError && !view ? { state: 'unavailable', error: loadError, busy: false } : view}
+      view={health.data ?? (health.error ? { state: 'unavailable', error: String(health.error), busy: false } : undefined)}
       phase={phase}
       result={result}
       onCompact={compact}
       onReload={reload}
     />
   )
-}
-
-/** Run one init callback once, without an effect dependency dance. */
-function useCallbackInit(init: () => void) {
-  const [done, setDone] = useState(false)
-  if (!done) {
-    setDone(true)
-    init()
-  }
 }
 
 /** Decider counters: model, rounds, tokens, stall run and the last digest. */

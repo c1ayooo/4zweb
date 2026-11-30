@@ -32,7 +32,7 @@ export function CommanderSessionCard({
 }: {
   view?: CommanderSessionView
   phase: 'idle' | 'compacting' | 'unlocking'
-  result?: { view?: CommanderCompactView; error?: string }
+  result?: { view?: CommanderCompactView; error?: string; unlockable?: boolean }
   onCompact: (instructions: string, unlock: boolean) => void
   onReload: () => void
 }) {
@@ -88,7 +88,7 @@ export function CommanderSessionCard({
       {result?.error && (
         <Callout tone="warning">
           <span className="zrcin-break">{result.error}</span>
-          {result.error.includes('task is running') && (
+          {result.unlockable && (
             <Button
               size="xs"
               variant="outline"
