@@ -73,11 +73,10 @@ test('the full breakdown maps commander / executor_total / combined / judge / al
   assert.equal(view.reflexTotal.text, '375')
   assert.equal(view.all.text, '4,800')
   assert.equal(view.anyData, true)
-  assert.deepEqual(view.missing, [])
   assert.equal(view.note, '')
 })
 
-test('missing judge fields degrade to — with a note, and executor falls back', () => {
+test('missing judge fields degrade to — and stay silent, and executor falls back', () => {
   const view = usageBreakdownView({ commander: { total: 1200 }, executor: { total: 800 }, combined: { total: 2000 } })
   assert.equal(view.judge[0].text, '—')
   assert.equal(view.judge[1].text, '—')
@@ -87,10 +86,9 @@ test('missing judge fields degrade to — with a note, and executor falls back',
   assert.equal(view.reflexTotal.text, '—')
   assert.equal(view.all.text, '—')
   assert.equal(view.main[1].text, '800')
-  assert.match(view.note, /部分分账未上报/)
-  assert.match(view.note, /JEV/)
-  assert.match(view.note, /判断/)
-  assert.match(view.note, /全部（含裁判·扫描复核）/)
+  // 每个「—」已经在原位，散文不再把缺席名单枚举一遍；
+  // 卡头常驻「不估算、不补零；未上报显示 —」，注脚不复读。
+  assert.equal(view.note, '')
 })
 
 test('only-commander, all-zero and empty responses are all honest', () => {
@@ -113,7 +111,6 @@ test('only-commander, all-zero and empty responses are all honest', () => {
   assert.equal(zero.anyData, true, 'a reported zero is data, not absence')
   assert.ok([...zero.main, ...zero.judge, zero.judgeTotal, ...zero.scanIntel, zero.scanIntelTotal, ...zero.reflex, zero.reflexTotal, zero.all].every((entry) => entry.text === '0'))
   assert.equal(zero.note, '')
-  assert.deepEqual(zero.missing, [])
 
   const empty = usageBreakdownView(undefined)
   assert.equal(empty.anyData, false)
@@ -236,4 +233,33 @@ test('absent scan-intel buckets render — next to the 线索 label, never 0', a
   assert.ok(text.includes('扫描复核（线索）'), text)
   assert.ok(text.includes('"—"'), text)
   assert.ok(!text.includes('已复核'), `the clue wording must never read as the shell's review: ${text}`)
+  // 缺席类别不再在注脚里枚举一遍。
+  assert.ok(!text.includes('部分分账未上报'), text)
+})
+
+test('the sources line survives the note removal', async () => {
+  const text = await render({ breakdown: { commander: { total: 5 }, combined: { total: 5 }, sources: { journal: 'available' } } as UsageBreakdown })
+  assert.ok(text.includes('来源：'), text)
+  assert.ok(text.includes('journal=available'), text)
+  assert.ok(!text.includes('不补零）。'), 'no enumeration note next to the sources line')
+})
+
+test('the all-in total owns a fixed row of its own, apart from the Reflex group', async () => {
+  // 结构钉子：合计不再是同一条 flex-wrap 行里 ml-auto 推不动的行尾项——
+  // 换行断位即窄宽下的成立方式，容器自身固定成行，无需视口。
+  await render({ breakdown: full() })
+  const totalRows = renderer!.root.findAll((node) => (
+    typeof node.props.className === 'string' && node.props.className.includes('justify-end')
+  ))
+  assert.equal(totalRows.length, 1, 'exactly one total row')
+  const rowTexts = totalRows[0].children.map((child: any) => child.props.children)
+  assert.deepEqual(rowTexts, ['全部（含裁判·扫描复核）', '4,800'])
+  // 分组行（裁判/扫描复核/Reflex 同一条 flex-wrap）里不再有合计标签。
+  const groupRows = renderer!.root.findAll((node) => (
+    typeof node.props.className === 'string'
+    && node.props.className.includes('flex-wrap') && node.props.className.includes('border-t')
+  ))
+  assert.equal(groupRows.length, 1)
+  const totalLabelInGroupRow = groupRows[0].findAll((node) => node.props.children === '全部（含裁判·扫描复核）')
+  assert.equal(totalLabelInGroupRow.length, 0, 'the groups row must not carry the total')
 })

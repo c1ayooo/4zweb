@@ -372,7 +372,7 @@ function DecisionEditor({ guardrail, settings }: { guardrail: SettingsGuardrailS
               spellCheck={false}
               autoCapitalize="none"
               autoComplete="new-password"
-              placeholder={guardrail.llm?.api_key_set ? '············（留空保持不变）' : '粘贴 API Key'}
+              placeholder={guardrail.llm?.api_key_set ? '············' : '粘贴 API Key'}
               className="font-mono text-[12px]"
             />
           </Field>
@@ -455,7 +455,7 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
       setLive({ mode: result.mode || mode, learning: result.learning || learning })
     } catch (e) { setSwitchError(e instanceof Error ? e.message : String(e)) } finally { switchLock.current = false; setSwitchBusy(false) }
   }
-  const switchStatus = jevSwitchStatus(switchResult, live.mode, live.learning)
+  const switchStatus = switchResult ? jevSwitchStatus(switchResult, live.mode, live.learning) : null
   const projectionNotice = jevProjectionNotice(jev?.projection_bytes, live.mode)
   const takeoverOn = live.mode === 'auto'
 
@@ -511,12 +511,19 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
             : '没有 JEV 凭据，接管与学习开关不可用（先在下方保存 api_key）。'}
         </p>
       )}
-      <span
-        className={`text-[12px] ${switchStatus.tone === 'success' ? 'text-success' : switchStatus.tone === 'warning' ? 'text-warning' : 'text-ink-2'}`}
-        role="status"
-      >
-        {switchStatus.text}
-      </span>
+      {/* The switch rows already say the standing values, so the status slot
+          stays empty until something happens: busy reads 「切换中…」 (the same
+          form the 全部转人工 button uses), then the last answer. */}
+      {switchBusy ? (
+        <span className="text-[12px] text-ink-2" role="status">切换中…</span>
+      ) : switchStatus ? (
+        <span
+          className={`text-[12px] ${switchStatus.tone === 'success' ? 'text-success' : switchStatus.tone === 'warning' ? 'text-warning' : 'text-ink-2'}`}
+          role="status"
+        >
+          {switchStatus.text}
+        </span>
+      ) : null}
       {switchError && <p className="text-[12px] text-destructive" role="alert">{switchError}</p>}
 
       {jev.reason && (
@@ -563,7 +570,7 @@ function JEVEditor({ jev, settings }: { jev?: SettingsJEVSummary; settings: Asyn
           spellCheck={false}
           autoCapitalize="none"
           autoComplete="new-password"
-          placeholder={configured ? '············（留空保持不变）' : '粘贴 TypeSafe API Key'}
+          placeholder={configured ? '············' : '粘贴 TypeSafe API Key'}
           className="font-mono text-[12px]"
         />
       </Field>

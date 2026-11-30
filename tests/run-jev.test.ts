@@ -70,6 +70,7 @@ test('RenderSection: takeover, handoff and library status are visible; plain run
       { kind: 'tool_call', at: '2026-11-30T09:00:02Z', tool: 'bash', call_id: 'c-jev', emitter: 'jev' },
       { kind: 'jev_handoff', at: '2026-11-30T09:00:03Z', jev_reason: '预算用尽', jev_code: 'defer', text: 'JEV 交回：预算用尽（defer）' },
       { kind: 'jev_library_change', at: '2026-11-30T09:00:04Z', jev_state: 'compiling', jev_background: true },
+      { kind: 'jev_library_change', at: '2026-11-30T09:00:05Z', jev_state: 'some_future_state' },
     ]
     await act(async () => {
       renderer = create(React.createElement(RunJevTakeover, { events }))
@@ -81,7 +82,11 @@ test('RenderSection: takeover, handoff and library status are visible; plain run
     assert.ok(text.includes('交回主模型'), text)
     assert.ok(text.includes('预算用尽'), text)
     assert.ok(text.includes('defer'), text)
-    assert.ok(text.includes('compiling'), text)
+    // 与后台学习面板同一套 zh-CN 状态标签，原文留在 title 里。
+    assert.ok(text.includes('编译中'), text)
+    assert.ok(text.includes('compiling'), 'the raw state stays reachable as the title')
+    // 未知状态仍原样显示，不猜标签。
+    assert.ok(text.includes('some_future_state'), text)
     assert.ok(text.includes('后台'), text)
     await act(async () => { renderer!.unmount() })
 

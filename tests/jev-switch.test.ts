@@ -86,6 +86,26 @@ test('the card shows both switches, the standing values and the cost statement',
   assert.ok(text.includes('热接管通过不等于省钱，冷学习一次可能上百万 token'), text)
 })
 
+test('idle renders no status line: the switch rows already say the standing values', async () => {
+  // 空闲状态行把开关行刚说的话用另一套词再说一遍，一信息两词表。
+  // （守门模式切换器的「当前：」行是按钮旁的唯一现状出口，不在此列。）
+  const text = await mount(settingsView())
+  assert.ok(!text.includes('当前：接管'), `the idle JEV slot must stay empty: ${text}`)
+})
+
+test('a pending push shows 切换中…, and the answer replaces it', async () => {
+  // 在线推送的确认窗口里只有开关变灰，二次点击会撞上旧状态，busy 要可读。
+  await mount(settingsView())
+  let release: ((result: JEVSwitchResult) => void) | undefined
+  api.switchJEVSwitches = async () => new Promise<JEVSwitchResult>((resolve) => { release = resolve })
+  await act(async () => { switchNode('JEV 接管开关').props.onCheckedChange(true); await Promise.resolve() })
+  assert.ok(JSON.stringify(renderer!.toJSON()).includes('切换中…'), 'the busy state must be visible')
+  await act(async () => { release!({ mode: 'auto', learning: 'auto', previous_mode: 'off', previous_learning: 'auto', applied: 'online', nodes: [] }) })
+  const text = JSON.stringify(renderer!.toJSON())
+  assert.ok(text.includes('已切换为 接管 自动 · 学习 自动'), text)
+  assert.ok(!text.includes('切换中…'), 'the busy wording must not outlive the answer')
+})
+
 test('flipping takeover saves both switches and reports the online result', async () => {
   await mount(settingsView())
   const calls = stubSwitch({
@@ -94,7 +114,9 @@ test('flipping takeover saves both switches and reports the online result', asyn
   })
   const text = await toggle('JEV 接管开关', true)
   assert.deepEqual(calls, [['auto', 'auto']], 'the takeover flip carries both standing values')
-  assert.ok(text.includes('已切换为 接管 auto · 学习 auto'), text)
+  // 与开关行同一套词：自动/关/冻结，不再是英文枚举。
+  assert.ok(text.includes('已切换为 接管 自动 · 学习 自动'), text)
+  assert.ok(!text.includes('接管 auto'), 'the result line must use the switch row vocabulary', )
   assert.ok(text.includes('1 个节点已生效'), text)
   assert.equal(switchNode('JEV 接管开关').props.checked, true)
 })
@@ -106,7 +128,7 @@ test('flipping learning keeps takeover and sends frozen', async () => {
   })
   const text = await toggle('JEV 学习开关', false)
   assert.deepEqual(calls, [['off', 'frozen']])
-  assert.ok(text.includes('已切换为 接管 off · 学习 frozen'), text)
+  assert.ok(text.includes('已切换为 接管 关 · 学习 冻结'), text)
   assert.ok(text.includes('Hub 没有已连接的节点'), text)
 })
 
@@ -127,7 +149,7 @@ test('without credentials a standing takeover can still be switched off', async 
   })
   const text = await toggle('JEV 接管开关', false)
   assert.deepEqual(calls, [['off', 'auto']])
-  assert.ok(text.includes('已切换为 接管 off · 学习 auto'), text)
+  assert.ok(text.includes('已切换为 接管 关 · 学习 自动'), text)
 })
 
 test('a refused push is worded as a restart, never as an applied switch', async () => {

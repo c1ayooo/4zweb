@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { Workflow } from 'lucide-react'
 import { Badge, Callout } from '@cyber/ui'
 import { parseJevRows } from '@/lib/run-jev'
+import { libraryStateLabel } from '@/lib/run-jev-background'
 import type { Event } from '@/lib/types'
 
 /**
@@ -32,13 +33,20 @@ export function RunJevTakeover({ events }: { events: Event[] }) {
             {row.code && <>（<span className="font-mono text-[11px]">{row.code}</span>）</>}
           </li>
         ))}
-        {view.library.map((row) => (
-          <li key={`l${row.index}`}>
-            库变更 <span className="font-mono text-[11px]">{row.state || '（未报告状态）'}</span>
-            {row.reason && <>：{row.reason}</>}
-            {row.background && <span className="text-ink-3">（后台学习）</span>}
-          </li>
-        ))}
+        {view.library.map((row) => {
+          // 与后台学习面板同一套 zh-CN 状态标签；原文留在 title 里，
+          // 未知值仍原样显示。
+          const stateLabel = libraryStateLabel(row.state)
+          return (
+            <li key={`l${row.index}`}>
+              库变更 <span title={row.state !== stateLabel ? row.state : undefined}>
+                {stateLabel || '（未报告状态）'}
+              </span>
+              {row.reason && <>：{row.reason}</>}
+              {row.background && <span className="text-ink-3">（后台学习）</span>}
+            </li>
+          )
+        })}
       </ul>
     </Callout>
   )

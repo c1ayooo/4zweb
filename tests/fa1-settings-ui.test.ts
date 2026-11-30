@@ -145,6 +145,39 @@ test('settings cards live in the tab named after their function', async () => {
   assert.ok(insidePanel('traffic-retention', 'settings-panel-traffic'), 'the retention card sits in 流量捕获')
 })
 
+test('the three review cards share one row and the guardrail card stays full-width below', async () => {
+  // 复核默认值 / 复核与报告并发 / 扫描器内建复核 三卡同一行（@3xl 两列、
+  // @4xl 三列，沿用页面既有容器断点），等高由网格 stretch 承担；守门策略
+  // 大卡不进这个网格，作为通栏块排在这行下面。
+  await mountSettings({
+    guardrail: { configured: true, provider: 'none', mode: 'auto', on_error: 'review', shadow: false, scope: [], llm: { configured: false } },
+    jev: { configured: false },
+    traffic_capture: { configured: true, capture_mode: 'relay', decrypt_https: false },
+  })
+  const rows = renderer!.root.findAll((node) => (
+    typeof node.props.className === 'string' && node.props.className.includes('@4xl:grid-cols-3')
+  ))
+  assert.equal(rows.length, 1, 'exactly one three-column row grid in settings')
+  const row = rows[0]
+  const rowHas = (predicate: (node: any) => boolean) =>
+    row.findAll(predicate).length > 0
+  assert.ok(rowHas((n) => n.props?.id === 'review-default'), '复核默认值 is in the row')
+  assert.ok(rowHas((n) => n.props?.['aria-label'] === '复核与报告并发'), '复核与报告并发 is in the row')
+  assert.ok(rowHas((n) => n.props?.['aria-label'] === '扫描器内建复核'), '扫描器内建复核 is in the row')
+  assert.match(row.props.className, /@3xl:grid-cols-2/, 'the two-column step survives below the three-column one')
+  assert.ok(!row.props.className.includes('grid-cols-2 ') || row.props.className.indexOf('@4xl:grid-cols-3') > row.props.className.indexOf('@3xl:grid-cols-2'), 'three columns win at @4xl')
+  // 守门策略卡不在这个网格里（通栏，排在这行下面）。
+  const guardrail = renderer!.root.findAllByProps({ 'data-testid': 'guardrail-policy' })[0]
+  assert.ok(guardrail, 'guardrail card rendered')
+  let cur: any = guardrail.parent
+  let insideRow = false
+  while (cur) {
+    if (cur === row) insideRow = true
+    cur = cur.parent
+  }
+  assert.ok(!insideRow, 'the guardrail card must sit outside the three-column row grid')
+})
+
 test('the model record form carries autofill hygiene on address, model and key fields', async () => {
   await mountSettings()
   const baseURL = renderer!.root.findByProps({ 'aria-label': '接口地址' })

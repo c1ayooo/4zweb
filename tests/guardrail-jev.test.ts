@@ -77,7 +77,9 @@ async function clickSave() {
 test('a configured judge shows its status and never the key', async () => {
   const text = await mount(settingsView())
   assert.ok(text.includes('JEV 凭据已配置'), text)
-  assert.ok(text.includes('留空保持不变'), text)
+  // hint 保留轮换契约；placeholder 只剩圆点——「留空保持不变」不再同屏三处重复。
+  assert.ok(text.includes('留空保持不变，输入新值即轮换'), text)
+  assert.ok(!text.includes('（留空保持不变）'), `the placeholder must be dots only: ${text}`)
   assert.equal(input('JEV API Key').props.value, '')
   assert.equal(input('JEV Base URL').props.value, 'https://relay.example/v1')
   assert.equal(input('JEV 模型').props.value, 'judge-1')
