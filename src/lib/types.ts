@@ -2810,6 +2810,11 @@ export interface AssetRow {
   requests: number
   statuses?: Record<string, number>
   vulns: number
+  /** Union of the row's asset-record labels (import source + operator edits). */
+  tags?: string[]
+  /** Passive recon's own columns; display/provenance only. */
+  ports?: string[]
+  passive_urls?: string[]
   tested: 'untouched' | 'reached' | 'concluded' | string
   last_seen?: string
 }
@@ -2818,6 +2823,9 @@ export interface AssetHostDetail {
   host: string
   asset_id?: string
   fence?: string
+  tags?: string[]
+  ports?: string[]
+  passive_urls?: string[]
   urls: number
   requests: number
   statuses?: Record<string, number>
@@ -2870,6 +2878,7 @@ export interface FencePendingAsset {
   /** Always 'pending' on this queue; kept for the row's own identity. */
   fence: string
   source?: string
+  tags?: string[]
   created_at?: string
   updated_at?: string
   /** Where the host came from, assembled from the refused exchanges and
@@ -2914,6 +2923,10 @@ export interface AssetGraphNode {
   vulns?: number
   requests?: number
   urls?: number
+  /** The node's own asset-record labels; absent on nodes with no asset record. */
+  tags?: string[]
+  ports?: string[]
+  passive_urls?: string[]
   vuln_tags?: AssetGraphVulnTag[]
 }
 
@@ -2950,6 +2963,7 @@ export interface ImportPreviewItem {
   host: string
   kind: string
   ports?: number
+  urls?: number
   requests?: number
   ip?: string
   classification: 'in_fence' | 'out_of_fence' | 'unjudged'
@@ -2959,7 +2973,7 @@ export interface ImportPreviewItem {
 }
 
 export interface ImportPreview {
-  kind: 'assets' | 'traffic'
+  kind: 'assets' | 'traffic' | 'passive'
   path: string
   /** result lines (scan) or HAR entries */
   records: number
@@ -2969,6 +2983,10 @@ export interface ImportPreview {
   unjudged: number
   fence_enabled: boolean
   truncated?: number
+  /** Rows the parser could not turn into a host identity (passive only). */
+  skipped?: number
+  /** Source names a passive stream carries (or the one the caller named). */
+  sources?: string[]
   items: ImportPreviewItem[]
 }
 

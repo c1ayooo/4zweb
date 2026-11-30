@@ -42,6 +42,7 @@ import type { ImportPreview, ImportResult } from '@/lib/types'
 export function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported: () => void }) {
   const [kind, setKind] = useState<ImportKind>('assets')
   const [path, setPath] = useState('')
+  const [sourceName, setSourceName] = useState('')
   const [preview, setPreview] = useState<ImportPreview>()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [loading, setLoading] = useState(false)
@@ -51,7 +52,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
 
   const groups = useMemo(() => groupImportPreview(preview), [preview])
   const impact = useMemo(() => selectionImpact(preview, selected), [preview, selected])
-  const problem = importConfirmProblem(preview, path, busy)
+  const problem = importConfirmProblem(preview, path, busy, sourceName)
 
   const reset = () => {
     setPreview(undefined)
@@ -71,8 +72,16 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
     setSelected(new Set())
     setPreview(undefined)
     try {
-      const next = kind === 'traffic' ? await api.trafficImportPreview(path.trim()) : await api.assetImportPreview(path.trim())
+      const next =
+        kind === 'traffic'
+          ? await api.trafficImportPreview(path.trim())
+          : await api.assetImportPreview(path.trim(), kind === 'passive' ? 'passive' : '', sourceName)
       setPreview(next)
+      // A passive stream usually names its source; prefill the one source so
+      // the operator does not retype what the file already says.
+      if (next.kind === 'passive' && (next.sources?.length ?? 0) === 1 && !sourceName.trim()) {
+        setSourceName(next.sources![0])
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -85,15 +94,29 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
     setBusy(true)
     setError('')
     try {
-      const hosts = impact.fenceHosts
-      const result: ImportResult = kind === 'traffic' ? await api.importTraffic(path.trim(), hosts) : await api.importAssets(path.trim(), hosts)
+      const hosts = kind === 'passive' ? [] : impact.fenceHosts
+      const result: ImportResult =
+        kind === 'traffic'
+          ? await api.importTraffic(path.trim(), hosts)
+          : await api.importAssets(path.trim(), hosts, kind === 'passive' ? 'passive' : '', sourceName)
       const records = Number(result.records ?? result.entries ?? preview.records)
       const hostCount = Number(result.hosts ?? preview.hosts)
       const added = Number(result.fence_added ?? 0)
-      setReceipt(
-        `${importKindLabel(kind)}导入完成：${records} 条记录 · ${hostCount} 个主机` +
-          (added > 0 ? ` · ${added} 个主机加入围栏` : ''),
-      )
+      if (kind === 'passive') {
+        const created = Number(result.created ?? 0)
+        const updated = Number(result.updated ?? 0)
+        const unchanged = Number(result.unchanged ?? 0)
+        const assetCount = Number(result.assets ?? hostCount)
+        setReceipt(
+          `被动测绘导入完成：${records} 条记录 · ${assetCount} 个资产（新建 ${created} · 更新 ${updated} · 已存在 ${unchanged}）` +
+            ' · 已进待审队列，批准后才入围栏',
+        )
+      } else {
+        setReceipt(
+          `${importKindLabel(kind)}导入完成：${records} 条记录 · ${hostCount} 个主机` +
+            (added > 0 ? ` · ${added} 个主机加入围栏` : ''),
+        )
+      }
       setSelected(new Set())
       setPreview(undefined)
       onImported()
@@ -119,6 +142,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
             value={kind}
             onValueChange={(value) => {
               setKind(value as ImportKind)
+              setSourceName('')
               reset()
             }}
             disabled={busy}
@@ -126,11 +150,18 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
           >
             <ToggleGroupItem value="assets">扫描结果</ToggleGroupItem>
             <ToggleGroupItem value="traffic">HAR 流量</ToggleGroupItem>
+            <ToggleGroupItem value="passive">被动测绘</ToggleGroupItem>
           </ToggleGroup>
 
           <Field
             label="文件路径"
-            hint={kind === 'traffic' ? 'HAR 文件在服务器上的位置；相对路径按案例目录解析。' : '扫描结果（JSONL/数组）在服务器上的位置；相对路径按案例目录解析。'}
+            hint={
+              kind === 'traffic'
+                ? 'HAR 文件在服务器上的位置；相对路径按案例目录解析。'
+                : kind === 'passive'
+                  ? 'passive 的输出（JSON 数组或 JSONL）在服务器上的位置；相对路径按案例目录解析。'
+                  : '扫描结果（JSONL/数组）在服务器上的位置；相对路径按案例目录解析。'
+            }
           >
             <div className="flex gap-2">
               <Input
@@ -140,7 +171,9 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
                   setPath(e.target.value)
                   reset()
                 }}
-                placeholder={kind === 'traffic' ? 'traffic/capture.har' : 'scan/result.jsonl'}
+                placeholder={
+                  kind === 'traffic' ? 'traffic/capture.har' : kind === 'passive' ? 'recon/passive.json' : 'scan/result.jsonl'
+                }
                 aria-label="导入文件路径"
                 className="h-8 font-mono text-[12px]"
                 spellCheck={false}
@@ -152,6 +185,23 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
             </div>
           </Field>
 
+          {kind === 'passive' && (
+            <Field
+              label="测绘来源"
+              hint="结果行自带 source 时自动填入；fofa/hunter 的输出没有来源名，需要填写。它只作为资产标签，不改变围栏。"
+            >
+              <Input
+                value={sourceName}
+                disabled={loading || busy}
+                onChange={(e) => setSourceName(e.target.value)}
+                placeholder="shodan"
+                aria-label="测绘来源"
+                className="h-8 font-mono text-[12px]"
+                spellCheck={false}
+              />
+            </Field>
+          )}
+
           {error && <Callout tone="destructive">{error}</Callout>}
 
           {loading && !preview && <SkeletonList count={3} />}
@@ -162,8 +212,23 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
                 <Badge size="sm" variant="secondary">{importKindLabel(kind)}</Badge>
                 <span className="zrcin-nums font-mono">{preview.records} 条记录 · {preview.hosts} 个主机</span>
                 {preview.truncated ? <span className="text-warning">超出上限的 {preview.truncated} 个主机不会导入</span> : null}
+                {preview.skipped ? <span className="text-warning">{preview.skipped} 条结果无法解析出主机</span> : null}
+                {preview.kind === 'passive' && (preview.sources?.length ?? 0) > 0 && (
+                  <span>来源 {preview.sources!.join('、')}</span>
+                )}
               </div>
 
+              {kind === 'passive' ? (
+                <section aria-label="待审" className="rounded-lg border border-hairline px-3 py-2">
+                  <p className="text-[12px] text-ink">
+                    {preview.hosts} 个资产身份先进待审队列
+                  </p>
+                  <p className="mt-1 text-[11px] leading-4 text-ink-3">
+                    批准后才写入围栏并恢复测试；拒绝则标记不在范围。导入不产生事实，原文作为证据保存。
+                  </p>
+                </section>
+              ) : (
+              <>
               <section aria-label="围栏内" className="rounded-lg border border-hairline px-3 py-2">
                 <div className="flex items-center gap-2">
                   <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
@@ -243,6 +308,8 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
                   ? `勾选的 ${impact.fenceCount} 个主机先写入围栏（并落资产），随后整批导入。`
                   : '不勾选：整批直接导入，围栏不变。'}
               </p>
+              </>
+              )}
             </div>
           )}
 
@@ -255,7 +322,13 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
           </Button>
           <Button size="sm" className="gap-1.5" onClick={() => void confirm()} disabled={Boolean(problem)}>
             {busy ? <Spinner size="sm" /> : <Upload className="h-3.5 w-3.5" />}
-            {busy ? '导入中…' : impact.fenceCount > 0 ? `确认导入（${impact.fenceCount} 项加入围栏）` : '确认导入'}
+            {busy
+              ? '导入中…'
+              : kind === 'passive'
+                ? '确认导入（进待审）'
+                : impact.fenceCount > 0
+                  ? `确认导入（${impact.fenceCount} 项加入围栏）`
+                  : '确认导入'}
           </Button>
         </DialogFooter>
       </DialogContent>

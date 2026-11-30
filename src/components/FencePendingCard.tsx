@@ -164,6 +164,13 @@ export function FencePendingList({
                   </Button>
                 </span>
               </div>
+              {(row.tags?.length ?? 0) > 0 && (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {row.tags!.map((tag) => (
+                    <Badge key={tag} size="sm" variant="secondary">{tag}</Badge>
+                  ))}
+                </div>
+              )}
               {row.provenance && (
                 <div className="mt-1 space-y-0.5 text-[11px] leading-4 text-ink-3">
                   {row.provenance.intent_title && (

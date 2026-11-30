@@ -67,10 +67,27 @@ test('the overview folds each top-level asset into one cluster, click zooms in',
 
 test('leaving the fence goes through the stated consequences', () => {
   const panel = read('components/assets/AssetGraphPanel.tsx')
+  const copy = read('lib/assets.ts')
   assert.match(panel, /useConfirm\(\)/)
-  assert.match(panel, /停测指令/)
-  assert.match(panel, /停测后/)
-  assert.match(panel, /changeAssetFence\(node\.asset_id, 'leave'\)/)
+  assert.match(copy, /停测指令/)
+  assert.match(copy, /停测后/)
+  assert.match(panel, /fenceActionConfirm\(action, assetKey, node\.fence\)/)
+  assert.match(panel, /changeAssetFence\(node\.asset_id, action\)/)
+})
+
+test('the inspector offers both membership actions and tag editing', () => {
+  const panel = read('components/assets/AssetGraphPanel.tsx')
+  assert.match(panel, /迁入围栏/)
+  assert.match(panel, /移出围栏/)
+  assert.match(panel, /<AssetTags tags=\{node\.tags\} assetId=\{node\.asset_id\}/)
+})
+
+test('the passive import is a third source that lands pending', () => {
+  const dialog = read('components/assets/ImportDialog.tsx')
+  assert.match(dialog, /value="passive"/)
+  assert.match(dialog, /进待审/)
+  assert.match(dialog, /assetImportPreview\(path\.trim\(\), kind === 'passive' \? 'passive' : '', sourceName\)/)
+  assert.match(dialog, /kind === 'passive' \? \[\] : impact\.fenceHosts/)
 })
 
 test('the node panel lists instructions and vulnerability tags by reference', () => {

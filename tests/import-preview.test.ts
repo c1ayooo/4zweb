@@ -5,6 +5,7 @@ import {
   importConfirmProblem,
   importKindLabel,
   isSelectable,
+  passiveSourceProblem,
   selectAllOutOfFence,
   selectionImpact,
   toggleImportHost,
@@ -79,6 +80,20 @@ test('impact counts only selected out-of-fence hosts and the batch it will impor
   assert.equal(selectionImpact(undefined, new Set()).records, 0)
   assert.equal(importKindLabel('traffic'), 'HAR 流量')
   assert.equal(importKindLabel('assets'), '扫描结果')
+})
+
+// A passive stream may carry its source (the uncover shape does); fofa/hunter
+// rows do not, so the operator names it. Multiple detected sources are a
+// choice the operator must make, not a value to guess.
+test('passive imports require a source only when the stream does not name one', () => {
+  const passive: ImportPreview = { ...preview, kind: 'passive', sources: ['shodan'] }
+  assert.equal(passiveSourceProblem(passive, ''), undefined)
+  assert.match(passiveSourceProblem({ ...passive, sources: [] }, '') ?? '', /来源名/)
+  assert.match(passiveSourceProblem({ ...passive, sources: ['fofa', 'hunter'] }, '') ?? '', /多个来源/)
+  assert.equal(passiveSourceProblem({ ...passive, sources: ['fofa', 'hunter'] }, 'fofa'), undefined)
+  assert.match(importConfirmProblem({ ...passive, sources: [] }, 'passive.json', false, '') ?? '', /来源/)
+  assert.equal(importConfirmProblem(passive, 'passive.json', false, ''), undefined)
+  assert.equal(importKindLabel('passive'), '被动测绘')
 })
 
 test('confirm is refused without a preview or a path', () => {

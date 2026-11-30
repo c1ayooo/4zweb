@@ -68,18 +68,70 @@ export function statusSummary(statuses: Record<string, number> | undefined): str
 export interface AssetTableFilter {
   query: string
   fence: FenceFilter
+  /** Exact tag match; empty means no tag filter. */
+  tag?: string
 }
 
 /** Search matches the row key and any observed host; the fence chip narrows
- *  by the row's own standing. */
+ *  by the row's own standing; the tag filter is an exact label match. */
 export function filterAssetRows(rows: AssetRow[], filter: AssetTableFilter): AssetRow[] {
   const needle = filter.query.trim().toLowerCase()
   return rows.filter((row) => {
     if (filter.fence && fenceStateOf(row) !== filter.fence) return false
+    if (filter.tag && !(row.tags ?? []).includes(filter.tag)) return false
     if (!needle) return true
     if (row.key.toLowerCase().includes(needle)) return true
     return row.hosts.some((host) => host.toLowerCase().includes(needle))
   })
+}
+
+/** The one confirmation copy for both membership directions, shared by the
+ *  asset sheet and the graph inspector. A pending row was never in the fence,
+ *  so its leave action is a rejection, not a removal. */
+export interface FenceConfirmCopy {
+  title: string
+  description: string
+  confirmLabel: string
+  destructive?: boolean
+}
+
+export function fenceActionConfirm(action: 'join' | 'leave', key: string, fence?: string): FenceConfirmCopy {
+  if (action === 'join') {
+    return {
+      title: `将 ${key} 加入围栏？`,
+      description: '加入后写入放行规则，并建立「继续测试」意图、通知指挥官；此后对该资产的请求按围栏内处理。',
+      confirmLabel: '加入围栏',
+    }
+  }
+  if (fence === 'pending') {
+    return {
+      title: `拒绝 ${key}？`,
+      description: '拒绝后资产标记为不在授权范围，停测指令生效；之后对它的请求按围栏外处理，不再进入待审。',
+      confirmLabel: '拒绝',
+      destructive: true,
+    }
+  }
+  return {
+    title: `将 ${key} 移出围栏？`,
+    description:
+      '移出后系统会登记一条停测指令并停掉这个资产正在运行的意图；之后对它的请求按围栏外处理，停测之后才到达的事实会被标注为「停测后」，而不是当作已有结论。',
+    confirmLabel: '移出围栏',
+    destructive: true,
+  }
+}
+
+/** Every tag the table can filter by, in first-seen order. */
+export function allAssetTags(rows: AssetRow[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const row of rows) {
+    for (const tag of row.tags ?? []) {
+      if (seen.has(tag)) continue
+      seen.add(tag)
+      out.push(tag)
+    }
+  }
+  return out
 }
 
 /** The kind label the table shows next to a key: a CIDR range is not a

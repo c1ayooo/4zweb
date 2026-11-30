@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  allAssetTags,
+  fenceActionConfirm,
   fenceStateOf,
   fenceVariant,
   filterAssetRows,
@@ -73,6 +75,49 @@ test('row filtering composes query and fence', () => {
     ['example.com'],
   )
   assert.equal(filterAssetRows(rows, { query: 'nothing', fence: '' }).length, 0)
+})
+
+// Tags are an exact label filter composed with the query and fence chips;
+// the filter options are the distinct labels in first-seen order.
+test('row filtering narrows by an exact tag and lists every tag', () => {
+  const rows = [
+    row({ key: 'a.example', tags: ['被动测绘', '来源:shodan'] }),
+    row({ key: 'b.example', tags: ['被动测绘', '来源:fofa'] }),
+    row({ key: 'c.example' }),
+  ]
+  assert.deepEqual(allAssetTags(rows), ['被动测绘', '来源:shodan', '来源:fofa'])
+  assert.deepEqual(
+    filterAssetRows(rows, { query: '', fence: '', tag: '来源:fofa' }).map((r) => r.key),
+    ['b.example'],
+  )
+  assert.deepEqual(
+    filterAssetRows(rows, { query: 'a.', fence: '', tag: '被动测绘' }).map((r) => r.key),
+    ['a.example'],
+  )
+  assert.equal(filterAssetRows(rows, { query: '', fence: '', tag: '不存在' }).length, 0)
+  assert.equal(filterAssetRows(rows, { query: '', fence: '' }).length, 3)
+})
+
+// Both membership directions share one confirmation copy: join states the
+// authorization expansion; leaving a pending row is a rejection, not a
+// removal of something that was in the fence.
+test('fence confirmations state the right consequence for each direction', () => {
+  const join = fenceActionConfirm('join', 'a.example', 'denied')
+  assert.match(join.title, /加入围栏/)
+  assert.match(join.description, /放行规则/)
+  assert.match(join.description, /继续测试/)
+  assert.equal(join.destructive, undefined)
+
+  const reject = fenceActionConfirm('leave', 'a.example', 'pending')
+  assert.match(reject.title, /拒绝 a\.example/)
+  assert.match(reject.description, /不在授权范围/)
+  assert.equal(reject.destructive, true)
+
+  const leave = fenceActionConfirm('leave', 'a.example', 'in_fence')
+  assert.match(leave.title, /移出围栏/)
+  assert.match(leave.description, /停测指令/)
+  assert.match(leave.description, /停测后/)
+  assert.equal(leave.destructive, true)
 })
 
 test('kind labels distinguish ranges and IPs from domains', () => {
