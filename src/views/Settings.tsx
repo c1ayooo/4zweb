@@ -107,16 +107,16 @@ export function SettingsPage() {
     {settings.data && <ReconCard settings={settings} />}
    </div>
    <div role="tabpanel" id="settings-panel-reviews" aria-labelledby="settings-tab-reviews" hidden={tab !== 'reviews'} className="space-y-4">
-    <div className="grid items-stretch gap-4 @3xl:grid-cols-2">
+    {/* 三张实例级卡片同一行（@3xl 两列、@4xl 三列，沿用页面既有容器断点），
+        等高由网格 stretch 承担；守门策略大卡不进网格，通栏排在这行下面。 */}
+    <div className="grid items-stretch gap-4 @3xl:grid-cols-2 @4xl:grid-cols-3">
      <ReviewDefaultPanel runtime={runtime} />
      <RuntimeConcurrencyPanel runtime={runtime} />
      {settings.data && <ScanVerifyCard settings={settings} />}
-     {settings.data?.guardrail && (
-      <div className="@3xl:col-span-2">
-       <GuardrailPolicyCard guardrail={settings.data.guardrail} jev={settings.data.jev} settings={settings} />
-      </div>
-     )}
     </div>
+    {settings.data?.guardrail && (
+     <GuardrailPolicyCard guardrail={settings.data.guardrail} jev={settings.data.jev} settings={settings} />
+    )}
    </div>
    <div role="tabpanel" id="settings-panel-traffic" aria-labelledby="settings-tab-traffic" hidden={tab !== 'traffic'} className="space-y-4">
     <div className="grid items-stretch gap-4 @3xl:grid-cols-2">
