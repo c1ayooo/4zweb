@@ -21,10 +21,11 @@ after(async () => {
   await server?.close()
 })
 
-const FIXTURE = `*  v16.0.0   rg                 [chainreactors      ] ripgrep, fast search
+const FIXTURE = `#  v16.0.0   rg                 [chainreactors      ] ripgrep, fast search
+*  v2.15.0   gogo               [chainreactors      ] host discovery
             nuclei              [projectdiscovery   ] template-based scanner
 ??? drifted ???
-1/2 installed`
+2/3 installed`
 
 test('the catalogue table shows install state, version and the drifted line', () => {
   const html = renderToStaticMarkup(
@@ -34,9 +35,23 @@ test('the catalogue table shows install state, version and the drifted line', ()
       onRefresh: () => {},
     }),
   )
-  for (const text of ['工具包目录', 'rg', '16.0.0', 'nuclei', '已装', '未装', '1 行没有按已知格式解析', '??? drifted ???']) {
+  for (const text of ['工具包目录', 'rg', '16.0.0', 'gogo', 'nuclei', '已装', '未装', '1 行没有按已知格式解析', '??? drifted ???']) {
     assert.ok(html.includes(text), `missing ${text}`)
   }
+})
+
+// The 来源 column says where an installed binary came from. An uninstalled
+// row has no current binary, so it shows a dash instead of guessing.
+test('the source column names embedded and runtime installs', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(ArsenalTable, {
+      view: { kind: 'live', catalog: parseArsenalList(FIXTURE) },
+      refreshing: false,
+      onRefresh: () => {},
+    }),
+  )
+  assert.ok(html.includes('内嵌'), 'the bundle-restored row is marked embedded')
+  assert.ok(html.includes('现装'), 'the runtime-installed row is marked installed')
 })
 
 test('an unavailable read shows its reason', () => {

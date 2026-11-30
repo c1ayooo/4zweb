@@ -2,6 +2,7 @@ import { Download } from 'lucide-react'
 import { Badge, Button, Callout, EmptyState, SkeletonList } from '@cyber/ui'
 import { Panel } from '@/components/Page'
 import type { ArsenalActionState, ArsenalView } from '@/lib/arsenal'
+import { arsenalSourceLabel } from '@/lib/arsenal'
 
 /**
  * The package manager's catalogue, parsed from the engine's own table. A
@@ -86,7 +87,15 @@ export function ArsenalTable({
                   </td>
                   <td className="py-1.5 pr-2 font-mono font-medium text-ink">{row.name}</td>
                   <td className="zrcin-nums py-1.5 pr-2 font-mono text-ink-2">{row.version ?? ''}</td>
-                  <td className="py-1.5 pr-2 text-ink-3">{row.org ?? ''}</td>
+                  <td className="py-1.5 pr-2">
+                    {row.source ? (
+                      <Badge size="sm" variant="muted">
+                        {arsenalSourceLabel(row.source)}
+                      </Badge>
+                    ) : (
+                      <span className="text-[12px] text-ink-3">—</span>
+                    )}
+                  </td>
                   <td className="zrcin-break py-1.5 pr-2 text-ink-2">{row.description ?? ''}</td>
                   <td className="py-1.5">
                     {onAction && (
