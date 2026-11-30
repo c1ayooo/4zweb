@@ -1460,6 +1460,9 @@ export interface Event {
   session_id?: string
   kind: string
   at: string
+  /** The AOP publisher (harness Event.emitter). On tool_call/tool_result rows
+   *  "jev" says the Reflex executed the call, not the model. */
+  emitter?: string
   tool?: string
   role?: string
   text?: string
@@ -1501,6 +1504,26 @@ export interface Event {
   guardrail_call_id?: string
   /** The scope rule that produced the verdict (parsed from the reason's rule=<id> token). */
   guardrail_rule_id?: string
+  /** JEV runtime-event fields (kind jev_*; dispatch/result ride tool rows with
+   *  emitter=jev). Empty means the payload did not carry it. */
+  jev_reflex_id?: string
+  jev_claim_id?: string
+  /** The event belongs to the post-turn learning pipeline, not this turn's
+   *  takeover. */
+  jev_background?: boolean
+  /** Boundary/Handoff/LibraryChange reason; Handoff also carries a code. */
+  jev_reason?: string
+  jev_code?: string
+  /** LibraryChange/Generation state (compiling, settled, reflex_published, done, …). */
+  jev_state?: string
+  /** Generation.kind (parameters_llm, claim_llm, compiler_round, …). */
+  jev_generation_kind?: string
+  jev_purpose?: string
+  jev_request_id?: string
+  /** The payload's own elapsed time (JEV-side; distinct from duration_ms). */
+  jev_elapsed_ms?: number
+  jev_error?: string
+  jev_error_stage?: string
 }
 
 export interface IOARecord {

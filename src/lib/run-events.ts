@@ -70,6 +70,15 @@ export function eventFailed(event: Event): boolean {
   return eventOutcome(event)==='failed'
 }
 
+/**
+ * 由 JEV 的 Reflex 执行的工具行：Reflex 绕过核心事件发布，后端把它的派发与
+ * 结果还原成标准 tool_call/tool_result 行（internal/aopexec/jev.go），emitter
+ * 就是「谁执行的」标记——这两种 kind 且 emitter=jev 的行，渲染时加 Reflex 徽章。
+ */
+export function isReflexToolRow(event: Event): boolean {
+  return (event.kind==='tool_call'||event.kind==='tool_result')&&event.emitter==='jev'
+}
+
 export function runEventMetrics(events: Event[]) {
   const completed=events.filter(e=>e.kind==='tool_result')
   const timestamps=events.map(e=>Date.parse(e.at)).filter(Number.isFinite)
