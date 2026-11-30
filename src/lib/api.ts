@@ -98,6 +98,8 @@ import type {
   Run,
   RunBackgroundDispositionResponse,
   RunBackgroundResponse,
+  RunFramesIndex,
+  RunFrameBody,
   RunBackgroundOutputResponse,
   ProjectBackgroundsResponse,
   RunCommandsResponse,
@@ -1018,6 +1020,11 @@ export const api = {
     get<RunCommandsResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/commands`),
   runBackground: (id: string) =>
     get<RunBackgroundResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/background`),
+  // The model-request originals: a capped index, then one masked body.
+  runFrames: (id: string) =>
+    get<RunFramesIndex>(`${pbase()}/api/runs/${encodeURIComponent(id)}/frames`),
+  runFrame: (id: string, index: number) =>
+    get<RunFrameBody>(`${pbase()}/api/runs/${encodeURIComponent(id)}/frames${queryString({ index })}`),
   runBackgroundOutput: (id: string, sid: string) =>
     post<RunBackgroundOutputResponse>(`${pbase()}/api/runs/${encodeURIComponent(id)}/background/${encodeURIComponent(sid)}/output`, {}),
   runBackgroundKill: (id: string, sid: string) =>

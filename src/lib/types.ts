@@ -1032,6 +1032,36 @@ export interface RunBackgroundOutputResponse {
   output: string
 }
 
+/**
+ * The model-request originals (`GET /api/runs/{id}/frames`): the provider
+ * request/response frames the run's journal already holds, typed and masked
+ * server-side. `index_truncated` with the honest `total` is a capped listing;
+ * the body read (`?index=N`) carries its own truncation marker.
+ */
+export interface RunFrameSummary {
+  index: number
+  at?: string
+  provider?: string
+  protocol?: string
+  event_type?: string
+  direction: string
+  transport?: string
+  media_type?: string
+  bytes: number
+}
+
+export interface RunFramesIndex {
+  frames: RunFrameSummary[]
+  total: number
+  index_truncated: boolean
+}
+
+export interface RunFrameBody extends RunFrameSummary {
+  body: string
+  truncated: boolean
+  truncated_reason?: string
+}
+
 /** POST /api/runs/{id}/background/{sid}/{kill,keep} — one operator disposition. */
 export interface RunBackgroundDispositionResponse {
   ok: boolean
