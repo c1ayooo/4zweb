@@ -173,9 +173,9 @@ const full = (): UsageBreakdown => ({
   all: { runs: 10, input: 4160, output: 640, total: 4800 },
 })
 
-test('the card shows the six labelled figures from the mock payload', async () => {
+test('the card shows the labelled figures from the mock payload', async () => {
   const text = await render({ breakdown: full() })
-  for (const label of ['Token 记账', '指挥官', '执行者（含复核·报告）', '合计（指挥官+执行者）', '裁判', 'JEV', 'LLM', '扫描复核（线索）', '内建复核', '指纹情报', '全部（含裁判·扫描复核）']) {
+  for (const label of ['Token 记账', '指挥官', '执行者（含复核·报告）', '合计（指挥官+执行者）', '裁判', 'JEV', 'LLM', '扫描复核（线索）', '内建复核', '指纹情报', '扫描复核合计', '全部（含裁判·扫描复核）']) {
     assert.ok(text.includes(label), `missing label ${label}: ${text}`)
   }
   for (const value of ['1,200', '3,400', '4,600', '120', '80', '200', '4,800']) {

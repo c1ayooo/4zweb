@@ -224,9 +224,8 @@ export function Runs({
   const currentIntent = current ? intentOf(current) : undefined
   const currentExecutor = current ? executorOf(current) : null
   // The scan's built-in review facts (工单 29-07): attempts from the run's loot
-  // markers, the workers' spend when the engine reported it. Null for runs with
-  // no scan activity — no line, not a zero.
-  const scanIntel = current ? runScanIntelSummary(current).text : null
+  // markers. Null for runs with no scan activity — no line, not a zero.
+  const scanIntel = current ? runScanIntelSummary(current) : null
   const firstLoad = runs.loading && !runs.data
 
   // Keep the initial group stable when another executor starts during polling.

@@ -879,18 +879,6 @@ export interface ScanIntelUsageBreakdown {
 }
 
 /**
- * One built-in scanner worker's token usage as one run observed it. Presence is
- * the measurement: an absent field means nothing was reported (the engine does
- * not route these usage events onto the run's stream yet), never a measured 0.
- */
-export interface ScanUsage {
-  input_tokens?: number
-  output_tokens?: number
-  total_tokens?: number
-  calls: number
-}
-
-/**
  * GET /api/usage/breakdown: project-level token accounting.
  *
  * Buckets: commander; executor (+ support = executor_total); judge (JEV / LLM
@@ -942,13 +930,11 @@ export interface Run {
   /**
    * Loot rows whose built-in verify worker reported a status: one per loot the
    * scan's verify pass attempted. A lead's research record — the console must
-   * present it as 线索, never as the shell's own review.
+   * present it as 线索, never as the shell's own review. The workers' token
+   * usage stays off the run row (like the judges'): the journal rows
+   * kind=scan_intel_usage are the record, the usage breakdown reads them.
    */
   scan_verify_attempts?: number
-  /** The verify worker's reported spend; absent = nothing was reported. */
-  scan_verify_usage?: ScanUsage
-  /** The sniper researcher's reported spend; absent = nothing was reported. */
-  scan_sniper_usage?: ScanUsage
   commander_round?: number
   note_read?: NoteRef
   note_writes?: NoteRef[]

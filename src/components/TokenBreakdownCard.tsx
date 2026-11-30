@@ -75,6 +75,10 @@ export function TokenBreakdownCard({
             <span className="zrcin-nums font-mono font-medium text-ink">{entry.text}</span>
           </span>
         ))}
+        <span className="inline-flex items-baseline gap-1" title={view.scanIntelTotal.detail || undefined}>
+          <span className="text-ink-3">{view.scanIntelTotal.label}</span>
+          <span className="zrcin-nums font-mono text-ink">{view.scanIntelTotal.text}</span>
+        </span>
         <span className="ml-auto inline-flex items-baseline gap-1.5">
           <span className="text-ink-3">全部（含裁判·扫描复核）</span>
           <span className="zrcin-nums font-mono text-[14px] font-semibold text-ink">{view.all.text}</span>
