@@ -91,9 +91,16 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
     setCountry(stored?.country || '')
     setRefresh(stored?.refresh || '')
   }, [settings.data?.node_clash])
-  const dirty = draft.trim() !== baseline.current
-  const problem = nodeProxyProblem(draft)
   const clashSpec = isClashSubscription(draft)
+  const storedClash = settings.data?.node_clash
+  // A policy-only change must be savable too: the selectors ride the same
+  // save, and dirty covers them against the stored projection.
+  const clashDirty = clashSpec && (!!strategy && strategy !== (storedClash?.strategy || '') ||
+    !!country && country !== (storedClash?.country || '') ||
+    !!refresh && refresh !== (storedClash?.refresh || ''))
+  const stalePolicy = !clashSpec && !!storedClash?.present
+  const dirty = draft.trim() !== baseline.current || clashDirty || stalePolicy
+  const problem = nodeProxyProblem(draft)
 
   async function save() {
     if (lock.current || !settings.data || !dirty) return
@@ -115,6 +122,11 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
           country: country || undefined,
           refresh: refresh || undefined,
         }
+      } else if (stalePolicy) {
+        // The address no longer names a subscription: the stored policy is a
+        // husk the node still fetches on its refresh interval, so clearing it
+        // rides the same save. Clear deletes the whole entry server-side.
+        body.node_clash_write = { clear: true }
       }
       const next = await api.saveSettings(body)
       settings.setData(next)
@@ -262,7 +274,7 @@ function ProxyEditor({ proxy, settings }: { proxy: NodeProxyView; settings: Asyn
           重置
         </Button>
         <span className="text-[11px] text-ink-3">
-          保存后写入 cyber.yaml；scan 在启动时读取该值，需重启本机宿主后生效。
+          保存后写入 cyber.yaml：代理地址 scan 启动时读取，需重启本机宿主；订阅策略随共享文档在线生效。
         </span>
       </div>
     </Panel>

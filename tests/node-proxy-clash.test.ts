@@ -50,7 +50,7 @@ test('policy options appear only for a clash:// address', () => {
   )
   // A socks5 draft shows no policy block: the fields travel with a clash
   // address only.
-  assert.ok(!plain.includes('订阅策略'))
+  assert.ok(!plain.includes('node-clash-policy'), 'a socks5 draft shows no policy block')
 })
 
 test('the saved policy is readable from the projection', () => {
@@ -58,6 +58,7 @@ test('the saved policy is readable from the projection', () => {
     React.createElement(NodeProxyCard, { settings: { data: SETTINGS(), loading: false } }),
   )
   assert.ok(html.includes('节点出网代理地址'))
+  assert.ok(html.includes('在线生效'), 'the hint says the policy section applies online — not the restart gate')
 })
 
 test('the spec is the URL behind the clash:// scheme', () => {
