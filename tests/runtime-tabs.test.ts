@@ -18,6 +18,12 @@ let renderer: ReactTestRenderer | undefined
 let GraphView: any, ConfirmProvider: any
 const storage = new Map<string, string>()
 const timers = new Map<number, () => void>()
+// setTimeout ids handed out through the window stub. The stub's timers fire on
+// the real event loop: one left pending when its test ended fired after `after`
+// had restored the globals and hit the missing document stub ("document is not
+// defined") — green inside a busy full run, red on a fast single-file run.
+// afterEach cancels them, so a late callback never outlives its test.
+const pendingTimeouts = new Set<ReturnType<typeof setTimeout>>()
 let timerID = 0
 const history: { mode: string; url: string }[] = []
 const originals = {
@@ -64,7 +70,12 @@ before(async () => {
     },
     setInterval: (fn: () => void) => { timers.set(++timerID, fn); return timerID },
     clearInterval: (id: number) => { timers.delete(id) },
-    setTimeout, clearTimeout,
+    setTimeout: (fn: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+      const id = setTimeout(() => { pendingTimeouts.delete(id); fn(...args) }, ms, ...args)
+      pendingTimeouts.add(id)
+      return id
+    },
+    clearTimeout: (id: ReturnType<typeof setTimeout>) => { clearTimeout(id); pendingTimeouts.delete(id) },
     addEventListener(type: string, fn: () => void) {
       const set = listeners.get(type) ?? new Set<() => void>()
       set.add(fn)
@@ -86,6 +97,8 @@ before(async () => {
 
 afterEach(async () => {
   await act(async () => { renderer?.unmount(); renderer = undefined })
+  for (const id of pendingTimeouts) clearTimeout(id)
+  pendingTimeouts.clear()
   storage.clear(); timers.clear(); history.length = 0
 })
 
@@ -100,6 +113,11 @@ after(async () => {
 
 /** Render the real shell on the runtime group and wait for the tab strip. */
 async function openRuntime(search: string) {
+  // Retire the previous shell first: an abandoned GraphView keeps its panel
+  // warm-up timer chain alive with `cancelled` still false, and its next fire
+  // can outlive the test — reading the document stub after `after` restored
+  // the globals ("document is not defined" in a fast single-file run).
+  await act(async () => { renderer?.unmount() })
   window.location.pathname = '/p/alpha/'
   window.location.search = search
   window.location.hash = ''

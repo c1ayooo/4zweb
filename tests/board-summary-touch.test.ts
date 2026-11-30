@@ -4,7 +4,7 @@
 // 所以「按下即开、随后的 click 忽略」是主要路径，CSS 的 hover/focus-within 是补充。
 // 断言：touch pointerdown 打开、紧随的两次 click 不把它关掉、鼠标 click 正常开合、
 // Esc 收起且下一次聚焦恢复、五行真数据 + sr-only「快照已载 …」常在。
-import { before, test } from 'node:test'
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import React from 'react'
@@ -42,6 +42,12 @@ before(async () => {
     },
   })
   BoardSummary = (await server.ssrLoadModule('/src/components/BoardCounters.tsx')).BoardSummary
+})
+
+// An unclosed Vite dev server keeps the event loop alive after the last test:
+// this file used to hang a force-exit-free `pnpm test` here.
+after(async () => {
+  await server?.close()
 })
 
 // Real shapes from the live project (88 intents / 468 facts / 559 nodes).
