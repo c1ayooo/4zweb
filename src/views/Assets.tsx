@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Boxes, Network, Search, ShieldAlert, ShieldCheck, ShieldOff, Table2, Upload } from 'lucide-react'
+import { AlertTriangle, Boxes, Network, Plus, Search, ShieldAlert, ShieldCheck, ShieldOff, Table2, Upload } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -21,6 +21,7 @@ import {
   useConfirm,
 } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
+import { AddAssetDialog } from '@/components/assets/AddAssetDialog'
 import { AssetGraphPanel } from '@/components/assets/AssetGraphPanel'
 import { AssetTags } from '@/components/assets/AssetTags'
 import { HoneypotBadge, HoneypotSection } from '@/components/assets/HoneypotHint'
@@ -77,6 +78,7 @@ export function Assets() {
   const [selected, setSelected] = useState<string>('')
   const [unlinkedOpen, setUnlinkedOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
   const unlinked = table.data?.unlinked_vulns ?? 0
 
   // A selection that the filter (or a reload) no longer shows must not leave
@@ -96,6 +98,9 @@ export function Assets() {
       subtitle={`${rows.length} 个域名与网段 · 待审 ${rows.filter((r) => r.fence === 'pending').length}`}
       actions={
         <div className="flex flex-wrap items-center gap-1.5">
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setAddOpen(true)}>
+            <Plus className="h-3.5 w-3.5" /> 添加资产
+          </Button>
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setImportOpen(true)}>
             <Upload className="h-3.5 w-3.5" /> 导入
           </Button>
@@ -186,7 +191,7 @@ export function Assets() {
               title={rows.length === 0 ? '还没有资产' : '没有匹配的资产'}
               description={
                 rows.length === 0
-                  ? '资产不支持手工添加：用页头「导入」从文件批量引入；创建项目时填写的地址段与执行轮捕获的流量也会落成资产。'
+                  ? '手工登记单个资产用页头「添加资产」；批量数据用「导入」从文件引入。创建项目时填写的地址段与执行轮捕获的流量也会落成资产。'
                   : '换个关键词或围栏筛选。'
               }
             />
@@ -253,6 +258,16 @@ export function Assets() {
           onClose={() => setImportOpen(false)}
           onImported={() => {
             setImportOpen(false)
+            setView('table')
+            table.reload()
+          }}
+        />
+      )}
+      {addOpen && (
+        <AddAssetDialog
+          onClose={() => setAddOpen(false)}
+          onAdded={() => {
+            setAddOpen(false)
             setView('table')
             table.reload()
           }}

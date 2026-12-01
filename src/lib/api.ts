@@ -15,6 +15,7 @@ import type {
   ProjectDeleteReceipt,
   AssetDetail,
   AssetGraph,
+  AssetRow,
   AssetTableResponse,
   FencePendingAsset,
   BoardResponse,
@@ -1304,6 +1305,16 @@ export const api = {
   /** Operator tag edits on one asset row: one add/remove set per save. */
   updateAssetTags: (id: string, add: string[] = [], remove: string[] = []) =>
     post<{ asset: unknown }>(`${pbase()}/api/assets/${encodeURIComponent(id)}/tags`, { add, remove }),
+  /** Manual single-row asset entry (POST /api/assets): one declared domain,
+   *  IP literal or CIDR block with optional ports. An existing identity
+   *  answers 409 with the stored row — the add form never rewrites an
+   *  existing row's fence standing. */
+  addAsset: (input: { kind: 'domain' | 'ip' | 'cidr'; value: string; ports?: string[] }) =>
+    post<{ asset: AssetRow }>(`${pbase()}/api/assets`, {
+      kind: input.kind,
+      value: input.value,
+      ...(input.ports && input.ports.length > 0 ? { ports: input.ports } : {}),
+    }),
   /** The fence-out pending queue: assets waiting for the operator's
    *  join/reject decision; the resolve endpoint takes ids in one batch. */
   fencePending: (options?: RequestOptions) =>
