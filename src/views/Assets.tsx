@@ -181,15 +181,15 @@ export function Assets() {
               </div>
             )}
             {!table.loading && !table.error && filtered.length === 0 && (
-              <EmptyState
-                icon={Boxes}
-                title={rows.length === 0 ? '还没有资产' : '没有匹配的资产'}
-                description={
-                  rows.length === 0
-                    ? '创建项目时填的围栏、导入的扫描结果与执行轮捕获的流量都会落成资产。'
-                    : '换个关键词或围栏筛选。'
-                }
-              />
+            <EmptyState
+              icon={Boxes}
+              title={rows.length === 0 ? '还没有资产' : '没有匹配的资产'}
+              description={
+                rows.length === 0
+                  ? '资产不支持手工添加：用页头「导入」从文件批量引入；创建项目时填写的地址段与执行轮捕获的流量也会落成资产。'
+                  : '换个关键词或围栏筛选。'
+              }
+            />
             )}
             {filtered.length > 0 && (
               <div

@@ -133,7 +133,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
         <DialogHeader>
           <DialogTitle>导入</DialogTitle>
           <DialogDescription>
-            先预览：解析后按项目围栏逐条判定，预览阶段不写账。勾选超出围栏的主机会先把它们加入围栏，再整批落库。
+            资产不支持手工逐个添加：文件导入是唯一的批量引入方式。先预览：解析后按项目围栏逐条判定，预览阶段不写账。勾选超出围栏的主机会先把它们加入围栏，再整批落库。
           </DialogDescription>
         </DialogHeader>
 
