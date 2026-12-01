@@ -19,6 +19,8 @@ let renderer: ReactTestRenderer | undefined
 const uploads: string[] = []
 let uploadReport: unknown = { imported: 0, skipped: 0, conflicts: 0, files: [] }
 
+const KIND = { id: 'pocs', label: 'POC', extensions: ['.yaml', '.yml'], format: 'nuclei 模板，单文档或列表；身份是 id', layout: 'pocs/<文件名>.yaml', identity: 'id', builtin_content: true, category: false }
+
 const globals = globalThis as Record<string, any>
 const saved: Record<string, any> = {}
 const noop = () => {}
@@ -54,8 +56,9 @@ before(async () => {
       })
     }
     let body: unknown = {}
-    if (path.startsWith('/api/rules/status')) body = { reported: false }
-    else if (path.startsWith('/api/rules')) body = { rules: [], matched: 0 }
+    if (path.startsWith('/api/rules/kinds')) body = { kinds: [KIND] }
+    else if (path.startsWith('/api/rules/status')) body = { reported: false }
+    else if (path.startsWith('/api/rules')) body = { rules: [], matched: 0, builtin: { pocs: 0 } }
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' },

@@ -1988,15 +1988,60 @@ export interface AttentionReason {
   detail: string
 }
 
-/** One rule of the library (docs/20): a fingerprint or a POC, built in or this instance's. */
+/** Where a rule lived before the console lists it: what the node started with,
+ *  an operator file, or an executioner's generated entry under <kind>/gen/. */
+export type RuleOrigin = 'builtin' | 'instance' | 'generated'
+
+/** One kind of the rule library: a top-level directory, its
+ *  extension, source shape, layout and identity. The registry lives in the
+ *  shell; the console never keeps a second list. */
+export interface RuleKind {
+  id: string
+  label: string
+  extensions: string[]
+  format: string
+  layout: string
+  identity: 'name' | 'id' | 'key' | 'file' | 'none'
+  builtin_content: boolean
+  /** The kind sorts its files into one category level (fingerprints' tag). */
+  category: boolean
+  /** The subdirectories a routed kind writes into (proton's keys, spray,
+   *  spray-proton). The operator picks one; the shell never keeps a second
+   *  list. */
+  routes?: string[]
+  /** The kind is used per invocation and never enters the library; every
+   *  write route refuses it and the pickers disable it. */
+  per_call?: boolean
+  /** The per-invocation spelling shown in the refusal and next to the kind. */
+  per_call_hint?: string
+  example?: string
+}
+
+/** The executioner's provenance block for a generated rule. */
+export interface RuleGeneratedBy {
+  project?: string
+  intent?: string
+  run?: string
+  node?: string
+  at?: string
+}
+
+/** One rule of the library: a rule file or one entry inside it, built in, the
+ *  operator's, or the executioner's. */
 export interface Rule {
-  kind: 'finger' | 'poc'
+  /** The kind's directory name (fingers, pocs, dicts, …). */
+  kind: string
   name: string
   id?: string
   /** The instance file, relative to the library directory. */
   path?: string
-  origin: 'builtin' | 'instance'
-  /** An instance rule taking the place of a built-in one: a fingerprint of the same name, a POC of the same id. */
+  origin: RuleOrigin
+  /** The node's word about who wrote the file: operator or generated. */
+  source?: 'operator' | 'generated'
+  generated_by?: RuleGeneratedBy
+  /** The file used to live under <kind>/gen/ and was promoted. */
+  promoted?: boolean
+  /** An instance rule taking the place of a built-in one with the same identity. */
   covers_builtin?: boolean
   /** The fingerprints a POC names in its finger field; the scan pipeline selects a POC by them. */
   fingers?: string[]
@@ -2006,11 +2051,31 @@ export interface Rule {
   cves?: string[]
   severity?: string
   protocol?: string
+  /** The entry count: dictionary/rule lines, mapping keys, or the count a built-in manifest reported. */
+  lines?: number
+  /** The raw kind value from the node's state file (older bricks write poc/finger). */
+  node_kind?: string
   /** What the node said about an instance file; empty until it reports. */
   state?: string
   reason?: string
   revision?: string
   size?: number
+}
+
+/** One page of the library plus its context: which kinds' built-ins came from
+ *  the embedded fallback, and the per-kind built-in counts the node reported.
+ *  A kind absent from `builtin` has no manifest and is shown as not reported. */
+export interface RulesListing {
+  dir: string
+  rules: Rule[] | null
+  matched?: number
+  fallback_kinds?: string[]
+  builtin?: Record<string, number>
+}
+
+/** The kinds registry (GET /api/rules/kinds). */
+export interface RuleKinds {
+  kinds: RuleKind[]
 }
 
 /** A rule's text, as the content endpoint returns it. */
@@ -2020,6 +2085,13 @@ export interface RuleContent {
   path: string
   name: string
   content: string
+}
+
+/** The answer to an explicit promote action. */
+export interface RulePromotion {
+  from: string
+  to: string
+  generated_by?: RuleGeneratedBy
 }
 
 /** One uploaded file's verdict (POST /api/rules/upload). The server explains
@@ -2052,13 +2124,41 @@ export interface RulesNodeState {
   reason?: string
   pending?: boolean
   error?: string
-  builtin?: { fingers?: number; pocs?: number }
-  files?: { path: string; kind: string; state: string; reason?: string }[]
+  builtin?: Record<string, number>
+  fallback_kinds?: string[]
+  /** Per-engine handoff failures the node could not complete (gogo fingers,
+   *  gogo POCs, zombie). An engine with no failure is absent. */
+  handoffs?: Record<string, { error?: string; at?: string }>
+  files?: {
+    path: string
+    kind: string
+    state: string
+    reason?: string
+    source?: 'operator' | 'generated'
+    generated_by?: RuleGeneratedBy
+    lines?: number
+  }[]
+}
+
+/** One node's rule-library sync result (the shell's per-node record). The
+ *  digest is the control-plane snapshot the record describes; conflicts name
+ *  the pending paths the node returned but the control plane refused. */
+export interface RulesNodeSyncRow {
+  node: string
+  state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'unanswered' | 'skipped' | 'unreported' | string
+  digest?: string
+  applied?: string
+  error?: string
+  conflicts?: string[]
+  at?: string
 }
 
 export interface RulesStatus {
   reported: boolean
   state?: RulesNodeState
+  /** Per-node delivery results; a node with no record is reported as
+   *  unreported, never as synced. */
+  nodes?: RulesNodeSyncRow[]
 }
 
 /** The GitHub rule source's saved settings. The token is never echoed; token_set

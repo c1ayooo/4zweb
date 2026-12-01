@@ -83,6 +83,9 @@ import type {
   PlaybooksResponse,
   Rule,
   RuleContent,
+  RuleKinds,
+  RulePromotion,
+  RulesListing,
   RuleSourceResponse,
   RuleSourceSyncResponse,
   RulesStatus,
@@ -1184,10 +1187,12 @@ export const api = {
     return Array.isArray(body) ? (body as ReportFinding[]) : []
   },
 
-  // The rule library (docs/20): both layers, filtered and paged by the server.
-  // matched counts the rows q keeps, before offset and limit.
+  // The rule library (docs/rules.md): twelve kinds, filtered and paged by the
+  // server. matched counts the rows q keeps, before offset and limit. The list
+  // also carries fallback_kinds and the per-kind built-in counts, so a kind
+  // with no manifest is shown as not reported rather than zero.
   rules: (params: { kind?: string; source?: string; q?: string; offset?: number; limit?: number } = {}) =>
-    get<{ dir: string; rules: Rule[] | null; matched?: number }>(
+    get<RulesListing>(
       `/api/rules${queryString({
         kind: params.kind,
         source: params.source,
@@ -1196,13 +1201,15 @@ export const api = {
         limit: params.limit || undefined,
       })}`,
     ),
+  // The kinds registry: the console's only list of kinds.
+  ruleKinds: () => get<RuleKinds>('/api/rules/kinds'),
   // An instance rule by path, a built-in by kind and name.
   ruleContent: (ref: { kind?: string; source?: string; path?: string; name?: string }) =>
     get<RuleContent>(`/api/rules/content${queryString(ref)}`),
-  // A pasted rule has no path: its content names the file. A rewrite carries
-  // the revision the console read.
+  // A pasted rule has no path: its kind and name (or content) name the file. A
+  // rewrite carries the revision the console read.
   saveRule: (
-    body: { path?: string; category?: string; content: string; revision?: string },
+    body: { path?: string; kind?: string; name?: string; category?: string; content: string; revision?: string },
     rewrite = false,
   ) =>
     rewrite
@@ -1213,13 +1220,19 @@ export const api = {
       method: 'DELETE',
       body: JSON.stringify({ path, revision }),
     }),
-  importRules: (path: string) => post<ImportResult>('/api/rules/import', { path }),
-  // The body is the raw file; name, category and overwrite travel in the
+  // An explicit operator action: move an executioner's entry out of
+  // <kind>/gen/. The revision guards against a stale list; a target with
+  // different bytes comes back as a conflict.
+  promoteRule: (path: string, revision: string) =>
+    post<RulePromotion>('/api/rules/promote', { path, revision }),
+  importRules: (path: string, kind?: string) => post<ImportResult>('/api/rules/import', { path, kind }),
+  // The body is the raw file; name, kind, category and overwrite travel in the
   // query. A conflict comes back as a per-file verdict the operator resolves,
   // never a silent overwrite.
-  uploadRules: (file: File, opts?: { category?: string; overwrite?: boolean }) => {
+  uploadRules: (file: File, opts?: { kind?: string; category?: string; overwrite?: boolean }) => {
     const query = queryString({
       name: file.name,
+      kind: opts?.kind,
       category: opts?.category,
       overwrite: opts?.overwrite ? 'true' : undefined,
     })
