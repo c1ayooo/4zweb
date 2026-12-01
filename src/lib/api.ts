@@ -54,6 +54,7 @@ import type {
   NodeDoctorReport,
   GlobalFenceSave,
   IOAObservations,
+  InboxResponse,
   Intent,
   Instruction,
   InstructionHistoryResponse,
@@ -1066,6 +1067,10 @@ export const api = {
   // graph.
   messages: (limit = 200) =>
     get<{ messages: Message[] }>(`${pbase()}/api/messages${queryString({ limit })}`).then((r) => r.messages ?? []),
+  // Router receipts (38-01): the host's state plus envelopes in their two
+  // transport states. Operator-only; a session credential gets 403.
+  inbox: (limit = 50) =>
+    get<InboxResponse>(`${pbase()}/api/inbox${queryString({ limit })}`),
 	operatorMessages: (after: number) => get<{messages:Message[];next:number;more:boolean}>(`${pbase()}/api/operator-messages${queryString({ after })}`),
 	operatorMessagesSeen:(through:number)=>post<{read:number}>(`${pbase()}/api/operator-messages/seen`,{through}),
 

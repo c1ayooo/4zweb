@@ -27,6 +27,7 @@ import { WorkspaceSidebar } from '@/components/WorkspaceSidebar'
 import { ChatComposer } from '@/components/ChatComposer'
 import { DeliveryEvidence, type EvidenceContext } from '@/components/DeliveryEvidence'
 import { OperatorInstructionsCard } from '@/components/OperatorInstructions'
+import { InboxRouterCard } from '@/components/InboxRouterCard'
 import { SenderAvatar } from '@/components/SenderAvatar'
 import { alignRecords, type Alignment } from '@/lib/alignment'
 import { buildTimeline, instructionNoticeState, type TimelineEntry } from '@/lib/conversation'
@@ -297,6 +298,7 @@ function MessagesView({ board }: { board: AsyncState<BoardResponse> }) {
               <FencePendingLink />
               <CommunicationBacklog status={communication.data} error={communication.error} people={people} onRetry={() => communication.reload()} />
               <OperatorInstructionsCard />
+              <InboxRouterCard />
             </div>
           </div>
         </WorkspaceSidebar>

@@ -1426,6 +1426,43 @@ export interface Message {
   acked_at?: string
 }
 
+/** Router host lifecycle (GET /p/<id>/api/inbox, 38-01). Only running and
+ *  degraded admit envelopes; unavailable carries the engine's reason. */
+export type InboxHostState = 'stopped' | 'running' | 'degraded' | 'unavailable'
+
+export interface InboxHost {
+  state: InboxHostState
+  reason?: string
+  state_dir: string
+  max_active: number
+}
+
+/** One envelope's transport receipt. The two states are the whole contract:
+ *  received (the router has it, delivery still pending) and routed (targets
+ *  recorded). Completed never appears here — it comes from task.result and
+ *  the ledger. */
+export interface InboxMessage {
+  id: string
+  sender: string
+  source_session?: string
+  kind?: string
+  content_type?: string
+  text: string
+  refs?: { messages?: string[]; nodes?: string[]; facts?: string[] }
+  state: 'received' | 'routed'
+  targets?: string[]
+  error?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface InboxResponse {
+  host: InboxHost
+  received: number
+  routed: number
+  messages: InboxMessage[]
+}
+
 /** One recipient's queue pressure (GET /api/communication; store.QueueStats).
  *  Cursor is a journal sequence the router advanced to, not a read receipt. */
 export interface CommunicationQueue {
