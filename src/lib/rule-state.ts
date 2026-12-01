@@ -1,4 +1,4 @@
-import type { Rule, RuleGeneratedBy, RuleOrigin, RulesStatus } from './types'
+import type { Rule, RuleGeneratedBy, RuleOrigin, RulesNodeSyncRow, RulesStatus } from './types'
 
 /** A status kind the shared StatusIndicator and Badge both know. */
 export type RuleStatus = 'success' | 'warning' | 'error' | 'idle'
@@ -115,4 +115,53 @@ export function promotable(rule: Rule): boolean {
  *  template's id, otherwise the rule's name. */
 export function contentName(rule: Rule): string {
   return rule.id || rule.name
+}
+
+/** The word for one node's library sync result. The node's own state is the
+ *  only truth here; an unknown value is shown as the shell wrote it. */
+export function nodeSyncState(row: RulesNodeSyncRow): { label: string; status: RuleStatus } {
+  switch (row.state) {
+    case 'synced':
+      return { label: '已同步', status: 'success' }
+    case 'pending':
+      return { label: '等节点空闲', status: 'warning' }
+    case 'failed':
+      return { label: '同步失败', status: 'error' }
+    case 'unsupported':
+      return { label: '节点不支持', status: 'error' }
+    case 'unanswered':
+      return { label: '未应答', status: 'warning' }
+    case 'skipped':
+      return { label: '已跳过（capture）', status: 'idle' }
+    case 'unreported':
+      return { label: '未上报', status: 'idle' }
+    default:
+      return { label: row.state, status: 'idle' }
+  }
+}
+
+/** The aggregate line for the node disclosure: how many nodes report the
+ *  library, and the worst node state when one needs attention. */
+export function nodeSyncSummary(rows: RulesNodeSyncRow[] | undefined): { label: string; status: RuleStatus } | null {
+  if (!rows || rows.length === 0) return null
+  let synced = 0
+  let warning = false
+  let failed = false
+  for (const row of rows) {
+    const state = nodeSyncState(row).status
+    if (state === 'success') synced++
+    if (state === 'warning') warning = true
+    if (state === 'error') failed = true
+  }
+  const label = `${synced}/${rows.length} 节点已同步`
+  if (failed) return { label, status: 'error' }
+  if (warning) return { label, status: 'warning' }
+  return { label, status: synced === rows.length ? 'success' : 'idle' }
+}
+
+/** A generated rule that came back from a remote node: its source block names
+ *  the node. The row is a normal generated entry (promote and delete use the
+ *  same path/revision actions). */
+export function remoteGenerated(rule: Rule): boolean {
+  return rule.origin === 'generated' && Boolean(rule.generated_by?.node)
 }

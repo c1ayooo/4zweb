@@ -42,6 +42,8 @@ import {
   generatedByText,
   nodeState,
   nodeStatus,
+  nodeSyncState,
+  nodeSyncSummary,
   originMeta,
   promotable,
   visibleRules,
@@ -93,6 +95,8 @@ export function Rules() {
   // The key of the rule whose detail is open. Empty on first paint: the detail
   // body stays hidden until the operator opens it or picks a row.
   const [openDetail, setOpenDetail] = useState('')
+  // The row whose per-node sync panel is open; the status column expands here.
+  const [openNodes, setOpenNodes] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [importPath, setImportPath] = useState('')
   const [uploadFile, setUploadFile] = useState<File | null>(null)
@@ -287,12 +291,17 @@ export function Rules() {
   }
 
   const status = nodeStatus(node.data)
+  const nodeRows = node.data?.nodes ?? []
+  const nodeSummary = nodeSyncSummary(nodeRows)
   const origin = current ? originMeta(current.origin) : null
 
   return (
     <Page
       title="规则库"
-      status={status && <StatusIndicator status={status.status} label={status.label} compact />}
+      status={<>
+        {status && <StatusIndicator status={status.status} label={status.label} compact />}
+        {nodeSummary && <StatusIndicator status={nodeSummary.status} label={nodeSummary.label} compact />}
+      </>}
       subtitle={`${matched} 条${searching ? ' · 搜索结果' : ''}`}
       actions={!draft && (
         <Button size="sm" disabled={busy || kindList.length === 0} onClick={startNew}>
@@ -419,13 +428,14 @@ export function Rules() {
                   const meta = originMeta(rule.origin)
                   return (
                     <li key={key}>
+                      <div className="flex items-stretch">
                       <button
                         type="button"
                         onClick={() => { setSelected(key); setOpenDetail(key) }}
                         aria-pressed={active}
                         data-testid="rule-row"
                         data-rule-key={key}
-                        className="flex min-h-[48px] w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-surface-2/60 aria-pressed:bg-surface-2"
+                        className="flex min-h-[48px] w-full flex-1 items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-surface-2/60 aria-pressed:bg-surface-2"
                       >
                         {rule.kind === 'fingers'
                           ? <Fingerprint className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
@@ -447,6 +457,47 @@ export function Rules() {
                         {rule.covers_builtin && <Badge size="sm" variant="warning">覆盖内置</Badge>}
                         <Badge size="sm" variant={meta.variant}>{meta.label}</Badge>
                       </button>
+                      {nodeRows.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setOpenNodes(openNodes === key ? '' : key)}
+                          aria-expanded={openNodes === key}
+                          aria-controls={openNodes === key ? 'rule-node-panel' : undefined}
+                          aria-label="按节点查看规则同步状态"
+                          data-testid="rule-node-toggle"
+                          className="flex w-9 shrink-0 items-center justify-center text-ink-3 transition-colors hover:bg-surface-2/60 hover:text-ink"
+                        >
+                          <ChevronDown
+                            className={'h-3.5 w-3.5 transition-transform motion-reduce:transition-none' + (openNodes === key ? '' : ' -rotate-90')}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      )}
+                      </div>
+                      {openNodes === key && nodeRows.length > 0 && (
+                        <div id="rule-node-panel" data-testid="rule-node-panel" className="border-t border-hairline bg-surface-2/40 px-3 py-2">
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-3">
+                            <span>节点同步</span>
+                            {nodeSummary && <span>{nodeSummary.label}</span>}
+                          </div>
+                          <ul className="space-y-1">
+                            {nodeRows.map(row => {
+                              const state = nodeSyncState(row)
+                              return (
+                                <li key={row.node} className="flex flex-wrap items-center gap-2 text-[11px]">
+                                  <span className="font-mono text-ink-2">{row.node}</span>
+                                  <Badge size="sm" variant={RULE_BADGE[state.status]}>{state.label}</Badge>
+                                  {row.conflicts && row.conflicts.length > 0 && (
+                                    <Badge size="sm" variant="warning">冲突 {row.conflicts.length}</Badge>
+                                  )}
+                                  {row.error && <span className="zrcin-break text-ink-3">{row.error}</span>}
+                                  {row.digest && <span className="font-mono text-ink-3">{row.digest.slice(0, 8)}</span>}
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        </div>
+                      )}
                     </li>
                   )
                 })}

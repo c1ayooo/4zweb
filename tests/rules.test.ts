@@ -5,7 +5,11 @@ import {
   generatedByText,
   nodeState,
   nodeStatus,
+  nodeSyncState,
+  nodeSyncSummary,
   originMeta,
+  promotable,
+  remoteGenerated,
   ruleKey,
   visibleRules,
 } from '../src/lib/rule-state.ts'
@@ -103,4 +107,51 @@ test('a generated rule names where it came from, in one line', () => {
   )
   assert.equal(generatedByText({ node: 'local' }), 'local')
   assert.equal(generatedByText({}), '')
+})
+
+test('each node sync result reads as the shell wrote it', () => {
+  assert.deepEqual(nodeSyncState({ node: 'n1', state: 'synced' }), { label: '已同步', status: 'success' })
+  assert.deepEqual(nodeSyncState({ node: 'n1', state: 'pending' }), { label: '等节点空闲', status: 'warning' })
+  assert.deepEqual(nodeSyncState({ node: 'n1', state: 'failed' }), { label: '同步失败', status: 'error' })
+  assert.deepEqual(nodeSyncState({ node: 'n1', state: 'unsupported' }), { label: '节点不支持', status: 'error' })
+  assert.deepEqual(nodeSyncState({ node: 'n1', state: 'unanswered' }), { label: '未应答', status: 'warning' })
+  assert.deepEqual(nodeSyncState({ node: 'n1', state: 'skipped' }), { label: '已跳过（capture）', status: 'idle' })
+  assert.deepEqual(nodeSyncState({ node: 'n1', state: 'unreported' }), { label: '未上报', status: 'idle' })
+  assert.deepEqual(nodeSyncState({ node: 'n1', state: 'future' }), { label: 'future', status: 'idle' })
+})
+
+test('the node summary counts what reports and keeps the worst state', () => {
+  assert.equal(nodeSyncSummary(undefined), null)
+  assert.deepEqual(
+    nodeSyncSummary([
+      { node: 'local', state: 'synced' },
+      { node: 'remote', state: 'synced' },
+    ]),
+    { label: '2/2 节点已同步', status: 'success' },
+  )
+  assert.deepEqual(
+    nodeSyncSummary([
+      { node: 'local', state: 'synced' },
+      { node: 'remote', state: 'pending' },
+    ]),
+    { label: '1/2 节点已同步', status: 'warning' },
+  )
+  assert.deepEqual(
+    nodeSyncSummary([
+      { node: 'local', state: 'synced' },
+      { node: 'remote', state: 'failed' },
+    ]),
+    { label: '1/2 节点已同步', status: 'error' },
+  )
+})
+
+test('a rule returned by a remote node keeps the normal generated actions', () => {
+  const remote = instance({
+    kind: 'dicts', origin: 'generated', path: 'dicts/gen/remote.txt',
+    generated_by: { node: 'node-a' },
+  })
+  assert.equal(remoteGenerated(remote), true)
+  assert.equal(promotable(remote), true)
+  assert.equal(remoteGenerated(instance({ origin: 'generated', path: 'dicts/gen/local.txt' })), false)
+  assert.equal(promotable(instance({ origin: 'instance', path: 'dicts/x.txt' })), false)
 })

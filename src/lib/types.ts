@@ -2088,9 +2088,25 @@ export interface RulesNodeState {
   }[]
 }
 
+/** One node's rule-library sync result (the shell's per-node record). The
+ *  digest is the control-plane snapshot the record describes; conflicts name
+ *  the pending paths the node returned but the control plane refused. */
+export interface RulesNodeSyncRow {
+  node: string
+  state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'unanswered' | 'skipped' | 'unreported' | string
+  digest?: string
+  applied?: string
+  error?: string
+  conflicts?: string[]
+  at?: string
+}
+
 export interface RulesStatus {
   reported: boolean
   state?: RulesNodeState
+  /** Per-node delivery results; a node with no record is reported as
+   *  unreported, never as synced. */
+  nodes?: RulesNodeSyncRow[]
 }
 
 /** The latest verifier verdict on a mirrored vuln row. The library keeps only
