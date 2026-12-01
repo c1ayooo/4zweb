@@ -118,6 +118,9 @@ export function dbWriteSwitchInput(row: OpsConnectionView, enabled: boolean): Op
     database: row.database,
     fingerprint: row.fingerprint,
     allow_write: enabled,
+    // The update replaces the whole row, so the transport choice must ride
+    // along; omitting it would silently put a TLS MongoDB back on plaintext.
+    tls: row.tls,
     revision: row.revision,
   }
 }

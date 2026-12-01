@@ -11,14 +11,17 @@ import { api } from '../src/lib/api.ts'
 import {
   emptyOpsForm,
   formFromConnection,
+  OPS_TLS_MODES,
   opsAddress,
   opsFormInput,
   opsDeleteConfirm,
   opsFormReady,
   opsGroups,
+  opsHasTLS,
   opsProbeReading,
   opsSourceLabel,
   opsSourceStateLabel,
+  opsTLSLabel,
   type OpsForm,
 } from '../src/lib/ops.ts'
 import type { OpsConnectionView } from '../src/lib/types.ts'
@@ -60,6 +63,7 @@ function row(over: Partial<OpsConnectionView> = {}): OpsConnectionView {
     username: 'root',
     auth: 'password',
     allow_write: false,
+    tls: 'off',
     revision: 1,
     source: { kind: 'fact', fact_id: 'f_fixture' },
     source_run_id: 'r_fixture',
@@ -172,6 +176,54 @@ test('the form renders the database write switch and the SSH key fields by auth'
   assert.match(key, /保存/)
 })
 
+
+test('the MongoDB TLS choice is one closed set, off by default, and only sent where it applies', () => {
+  assert.deepEqual(OPS_TLS_MODES.map((mode) => mode.value), ['off', 'verify', 'skip-verify'])
+  assert.deepEqual(OPS_TLS_MODES.map((mode) => mode.label), ['关闭（直连）', '校验证书', '不校验证书（自签靶场）'])
+  assert.equal(opsTLSLabel('verify'), '校验证书')
+  assert.equal(opsHasTLS('mongodb'), true)
+  for (const kind of ['ssh', 'mysql', 'postgres', 'mssql', 'redis'] as const) {
+    assert.equal(opsHasTLS(kind), false, kind)
+  }
+
+  const mongo = { ...emptyOpsForm(), kind: 'mongodb' as const, port: '27017', host: 'db.example.test', username: 'reader', database: 'app', password: 'secret' }
+  assert.equal(mongo.tls, 'off')
+  assert.equal(opsFormInput(mongo).tls, 'off')
+  assert.equal(opsFormInput({ ...mongo, tls: 'skip-verify' }).tls, 'skip-verify')
+  // A stale choice from a MongoDB form does not ride along when the kind changes.
+  assert.equal(opsFormInput({ ...mongo, kind: 'mysql', port: '3306', tls: 'verify' }).tls, 'off')
+
+  const existing = formFromConnection(row({ kind: 'mongodb', port: 27017, tls: 'verify' }))
+  assert.equal(existing.tls, 'verify')
+  assert.equal(formFromConnection(row()).tls, 'off')
+})
+
+test('the detail reports the TLS mode truthfully and the form offers it only for MongoDB', () => {
+  const detail = (over: Partial<OpsConnectionView>) => renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null, React.createElement(ConnectionDetail, {
+      row: row(over), busy: false, error: '', onEdit: () => {}, onDelete: () => {}, onProbe: () => {},
+    })),
+  )
+  const verify = detail({ kind: 'mongodb', port: 27017, tls: 'verify' })
+  assert.match(verify, /TLS/)
+  assert.match(verify, /校验证书/)
+  assert.match(detail({ kind: 'mongodb', port: 27017, tls: 'skip-verify' }), /不校验证书（自签靶场）/)
+  assert.match(detail({ kind: 'mongodb', port: 27017, tls: 'off' }), /关闭（直连）/)
+  // PostgreSQL has no transport choice, so the detail does not invent one.
+  assert.doesNotMatch(detail({ kind: 'postgres', port: 5432 }), /关闭（直连）/)
+
+  const form = (over: Partial<OpsForm>) => renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null, React.createElement(ConnectionForm, {
+      form: { ...emptyOpsForm(), host: 'db.example.test', ...over },
+      editing: false, busy: false, error: '', onChange: () => {}, onSubmit: () => {}, onCancel: () => {},
+    })),
+  )
+  // The option labels are the closed set above; the server-rendered Select
+  // only exposes the trigger, so the form test pins that the field appears for
+  // MongoDB and nowhere else.
+  assert.match(form({ kind: 'mongodb', port: '27017', tls: 'skip-verify' }), /aria-label="TLS"/)
+  assert.doesNotMatch(form({ kind: 'mysql', port: '3306' }), /aria-label="TLS"/)
+})
 
 test('the client hits the project ops routes and sends the probe body', async () => {
   const originalFetch = globalThis.fetch

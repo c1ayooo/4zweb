@@ -10,6 +10,7 @@ import type {
   OpsKind,
   OpsProbeRecord,
   OpsSource,
+  OpsTLS,
 } from './types.ts'
 
 export interface OpsKindMeta {
@@ -38,6 +39,22 @@ export function opsIsSSH(kind: OpsKind): boolean {
 
 export function opsAuthLabel(auth: OpsAuth): string {
   return auth === 'key' ? '私钥' : '口令'
+}
+
+/** Only MongoDB's driver dials TLS; the other kinds have no transport choice to
+ *  show, so the field stays off their forms and details. */
+export function opsHasTLS(kind: OpsKind): boolean {
+  return kind === 'mongodb'
+}
+
+export const OPS_TLS_MODES: readonly { value: OpsTLS; label: string }[] = [
+  { value: 'off', label: '关闭（直连）' },
+  { value: 'verify', label: '校验证书' },
+  { value: 'skip-verify', label: '不校验证书（自签靶场）' },
+]
+
+export function opsTLSLabel(tls: OpsTLS): string {
+  return OPS_TLS_MODES.find((mode) => mode.value === tls)?.label ?? OPS_TLS_MODES[0].label
 }
 
 /** The two groups the page always talks about; each group keeps the order the
@@ -104,6 +121,7 @@ export interface OpsForm {
   database: string
   fingerprint: string
   allowWrite: boolean
+  tls: OpsTLS
   password: string
   privateKey: string
   passphrase: string
@@ -121,6 +139,7 @@ export function emptyOpsForm(prefill?: Pick<OpsCredentialFact, 'id' | 'host' | '
     database: '',
     fingerprint: '',
     allowWrite: false,
+    tls: 'off',
     password: '',
     privateKey: '',
     passphrase: '',
@@ -138,6 +157,7 @@ export function formFromConnection(row: OpsConnectionView): OpsForm {
     database: row.database ?? '',
     fingerprint: row.fingerprint ?? '',
     allowWrite: row.allow_write,
+    tls: row.tls ?? 'off',
     password: row.credential?.password ?? '',
     privateKey: row.credential?.private_key ?? '',
     passphrase: row.credential?.passphrase ?? '',
@@ -173,6 +193,7 @@ export function opsFormInput(form: OpsForm, preserveEmptyCredential = false): Op
     database: ssh ? '' : form.database.trim(),
     fingerprint: ssh ? form.fingerprint.trim() : '',
     allow_write: ssh ? false : form.allowWrite,
+    tls: opsHasTLS(form.kind) ? form.tls : 'off',
     revision: form.revision,
     fact_id: form.factID,
     credential: sendCredential ? credential : undefined,

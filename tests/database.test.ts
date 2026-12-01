@@ -67,6 +67,7 @@ function row(over: Partial<OpsConnectionView> = {}): OpsConnectionView {
     auth: 'password',
     database: 'app',
     allow_write: false,
+    tls: 'off',
     revision: 7,
     source: { kind: 'manual', operator: 'operator' },
     created_by: 'operator',
@@ -154,6 +155,9 @@ test('toggling the switch sends the row revision and never resends the credentia
   assert.equal(input.kind, 'postgres')
   assert.equal(input.database, 'app')
   assert.equal(input.credential, undefined, 'the sealed block stays on the server')
+  // The update replaces the whole row: a TLS MongoDB must not fall back to
+  // plaintext just because the write switch was toggled.
+  assert.equal(dbWriteSwitchInput(row({ kind: 'mongodb', port: 27017, tls: 'verify' }), true).tls, 'verify')
 })
 
 test('history rows name the statement and verdict without inventing one', () => {

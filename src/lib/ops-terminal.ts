@@ -69,6 +69,7 @@ export function opsTrustInput(row: OpsConnectionView, fingerprint: string): OpsC
     database: row.database ?? '',
     fingerprint,
     allow_write: row.allow_write,
+    tls: row.tls,
     revision: row.revision,
   }
 }

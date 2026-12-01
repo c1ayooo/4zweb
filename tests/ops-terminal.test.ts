@@ -56,6 +56,7 @@ function row(over: Partial<OpsConnectionView> = {}): OpsConnectionView {
     username: 'root',
     auth: 'password',
     allow_write: false,
+    tls: 'off',
     revision: 7,
     fingerprint: 'SHA256:' + 'a'.repeat(43),
     source: { kind: 'manual', operator: 'operator' },

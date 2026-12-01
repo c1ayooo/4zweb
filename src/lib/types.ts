@@ -3784,6 +3784,9 @@ export interface ProjectDeleteReceipt {
 /** Closed connection kinds the console renders as two groups (SSH / database). */
 export type OpsKind = 'ssh' | 'mysql' | 'postgres' | 'mssql' | 'redis' | 'mongodb'
 export type OpsAuth = 'password' | 'key'
+/** MongoDB transport: off is a direct, unencrypted connection; verify checks the
+ *  server against the system roots; skip-verify only for self-signed lab targets. */
+export type OpsTLS = 'off' | 'verify' | 'skip-verify'
 export type OpsSourceKind = 'fact' | 'manual'
 
 export interface OpsSource {
@@ -3814,6 +3817,7 @@ export interface OpsConnectionView {
   database?: string
   fingerprint?: string
   allow_write: boolean
+  tls: OpsTLS
   revision: number
   source: OpsSource
   source_run_id?: string
@@ -3849,6 +3853,7 @@ export interface OpsConnectionInput {
   database?: string
   fingerprint?: string
   allow_write?: boolean
+  tls?: OpsTLS
   revision?: number
   fact_id?: string
   credential?: OpsCredentialInput

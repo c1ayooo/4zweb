@@ -44,12 +44,14 @@ import {
   emptyOpsForm,
   formFromConnection,
   OPS_KINDS,
+  OPS_TLS_MODES,
   opsAddress,
   opsAuthLabel,
   opsDeleteConfirm,
   opsFormInput,
   opsFormReady,
   opsGroups,
+  opsHasTLS,
   opsIsSSH,
   opsKindMeta,
   opsPassword,
@@ -57,9 +59,10 @@ import {
   opsProbeReading,
   opsSourceLabel,
   opsSourceStateLabel,
+  opsTLSLabel,
   type OpsForm,
 } from '@/lib/ops'
-import type { OpsConnectionView, OpsCredentialFact, OpsKind, OpsReceipt } from '@/lib/types'
+import type { OpsConnectionView, OpsCredentialFact, OpsKind, OpsReceipt, OpsTLS } from '@/lib/types'
 
 export function Ops() {
   const connections = usePoll(api.opsConnections, 5000)
@@ -443,6 +446,7 @@ export function ConnectionDetail({
         <DetailTerm>认证</DetailTerm><DetailValue>{opsAuthLabel(row.auth)}</DetailValue>
         <DetailTerm>库名</DetailTerm><DetailValue>{row.database || '—'}</DetailValue>
         <DetailTerm>主机指纹</DetailTerm><DetailValue mono>{row.fingerprint || '—'}</DetailValue>
+        {opsHasTLS(row.kind) && <><DetailTerm>TLS</DetailTerm><DetailValue>{opsTLSLabel(row.tls)}</DetailValue></>}
         <DetailTerm>写操作</DetailTerm><DetailValue>{opsIsSSH(row.kind) ? '—' : row.allow_write ? '允许' : '默认拒绝'}</DetailValue>
         <DetailTerm>来源</DetailTerm><DetailValue>{opsSourceLabel(row.source)}{row.source_run_id ? ` · run ${row.source_run_id}` : ''}{row.origin_fact_id ? ` · 预填 ${row.origin_fact_id}` : ''}</DetailValue>
         <DetailTerm>最近探测</DetailTerm>
@@ -511,7 +515,7 @@ export function ConnectionForm({
             onValueChange={(value) => {
               const kind = value as OpsKind
               const meta = opsKindMeta(kind)
-              set({ kind, port: String(meta.port), auth: opsIsSSH(kind) ? form.auth : 'password' })
+              set({ kind, port: String(meta.port), auth: opsIsSSH(kind) ? form.auth : 'password', tls: opsHasTLS(kind) ? form.tls : 'off' })
             }}
           >
             <SelectTrigger aria-label="连接类型" className="h-8 text-[12px]"><SelectValue /></SelectTrigger>
@@ -547,6 +551,16 @@ export function ConnectionForm({
           </Field>
         )}
       </div>
+      {opsHasTLS(form.kind) ? (
+        <Field label="TLS">
+          <Select value={form.tls} onValueChange={(value) => set({ tls: value as OpsTLS })}>
+            <SelectTrigger aria-label="TLS" className="h-8 text-[12px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {OPS_TLS_MODES.map((mode) => <SelectItem key={mode.value} value={mode.value}>{mode.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Field>
+      ) : null}
       {ssh ? (
         <Field label="主机指纹">
           <Input value={form.fingerprint} onChange={(e) => set({ fingerprint: e.target.value })} aria-label="主机指纹" placeholder="SHA256:…" spellCheck={false} className="font-mono text-[12px]" disabled={busy} />
