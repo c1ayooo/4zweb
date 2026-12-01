@@ -101,7 +101,7 @@ test('the switch shows the effective default without explaining where it came fr
 
 test('the panel says the default only lands when a project attaches', async () => {
   const r = await render({ reviews_disabled: false })
-  assert.ok(text(r).includes('要立即调整运行中项目的复核，请在「项目设置」中操作'), text(r))
+  assert.ok(text(r).includes('要立即调整运行中项目的复核，请进入该项目的「项目设置」页操作'), text(r))
 })
 
 test('a missing field says it is loading instead of pretending reviews are on', async () => {

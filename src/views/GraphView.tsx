@@ -40,6 +40,7 @@ import {
   Waypoints,
   Boxes,
   ClipboardCheck,
+  FolderCog,
 } from 'lucide-react'
 import {
   Badge,
@@ -107,6 +108,7 @@ const PANEL_LOADERS = {
   runtime: () => import('@/views/ExecutionEnv').then((m) => ({ default: m.ExecutionEnv })),
   policy: () => import('@/views/PolicyPanel').then((m) => ({ default: m.PolicyPanel })),
   approvals: () => import('@/views/Approvals').then((m) => ({ default: m.Approvals })),
+  settings: () => import('@/views/ProjectSettings').then((m) => ({ default: m.ProjectSettings })),
 }
 
 type PanelID = keyof typeof PANEL_LOADERS
@@ -134,9 +136,10 @@ const CommanderView = lazy(PANEL_LOADERS.commander)
 const ExecutionEnv = lazy(PANEL_LOADERS.runtime)
 const PolicyPanel = lazy(PANEL_LOADERS.policy)
 const Approvals = lazy(PANEL_LOADERS.approvals)
+const ProjectSettings = lazy(PANEL_LOADERS.settings)
 
 // ---------------------------------------------------------------------------
-// Navigation model (docs/34 §1.1). 16 rail items in 3 groups; several of them
+// Navigation model (docs/34 §1.1). 17 rail items in 3 groups; several of them
 // are merged pages whose tabs live in `?tab=`.
 // ---------------------------------------------------------------------------
 const NAV = [
@@ -156,6 +159,7 @@ const NAV = [
   { id: 'commander', label: '决策', icon: BrainCircuit },
   { id: 'runtime', label: '执行环境', icon: Server },
   { id: 'policy', label: '策略', icon: SlidersHorizontal },
+  { id: 'settings', label: '项目设置', icon: FolderCog },
 ] as const
 
 type ViewID = (typeof NAV)[number]['id']
@@ -163,7 +167,7 @@ type ViewID = (typeof NAV)[number]['id']
 const NAV_GROUPS: { label: string; items: readonly ViewID[] }[] = [
   { label: '项目现场', items: ['overview', 'graph', 'state', 'docs', 'messages', 'runs', 'approvals', 'access'] },
   { label: '发现与证据', items: ['evidence', 'assets', 'vulns', 'playbooks', 'reports'] },
-  { label: '指挥与运行', items: ['commander', 'runtime', 'policy'] },
+  { label: '指挥与运行', items: ['commander', 'runtime', 'policy', 'settings'] },
 ]
 
 const GROUP_IDS = ['runs', 'runtime', 'commander', 'evidence', 'state'] as const
@@ -262,6 +266,7 @@ const VIEW_ALIASES: Record<string, { view: ViewID; tab?: TabID }> = {
   proxy: { view: 'runtime', tab: 'proxy' },
   policy: { view: 'policy' },
   approvals: { view: 'approvals' },
+  settings: { view: 'settings' },
 }
 
 // Record params name a row inside one view. They belong to the view that renders
@@ -815,6 +820,8 @@ export function GraphView({ current, projects, board, boardState, boardAsync, on
       // The project row arrives with the projects list, one render after a
       // deep link or a refresh on this view; the panel reads project.id first.
       project ? <PolicyPanel project={project} /> : <Skeleton className="h-36 w-full rounded-xl" />
+    ) : view === 'settings' ? (
+      <ProjectSettings projectID={current} onChanged={refresh} />
     ) : null
 
   // One verdict for the buttons, from the backend action contract

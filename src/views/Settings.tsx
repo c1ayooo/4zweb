@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { Activity, Cable, Eye, EyeOff, FolderCog, KeyRound, Puzzle, ShieldCheck, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Callout, EmptyState, Input, Skeleton, Spinner, Switch, Textarea, Select, SelectContent, SelectItem, SelectTrigger } from '@cyber/ui'
+import { useCallback, useId, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { Activity, Cable, Eye, EyeOff, KeyRound, Puzzle, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { Badge, Button, Callout, Input, Skeleton, Spinner, Switch, Textarea, Select, SelectContent, SelectItem, SelectTrigger } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
 import { GuardrailPolicyCard } from '@/components/GuardrailPolicyCard'
 import { RouteChainCard } from '@/components/RouteChainCard'
-import { ProjectSettingsCard } from '@/components/ProjectSettingsCard'
-import { ScopeRulesCard } from '@/components/ScopeRulesCard'
-import { ProxyCard } from '@/components/ProxyCard'
 import { TrafficCaptureCard } from '@/components/TrafficCaptureCard'
 import { api } from '@/lib/api'
 import { useLoad, type AsyncState } from '@/lib/hooks'
@@ -30,7 +27,6 @@ const SETTINGS_TABS = [
   { id: 'extensions', label: '扩展工具', icon: Puzzle },
   { id: 'reviews', label: '复核与护栏', icon: ShieldCheck },
   { id: 'traffic', label: '流量捕获', icon: Activity },
-  { id: 'projects', label: '项目设置', icon: FolderCog },
   { id: 'account', label: '账号', icon: KeyRound },
 ] as const
 
@@ -72,30 +68,9 @@ function useSettingsTab(): [SettingsTab, (tab: SettingsTab) => void] {
 export function SettingsPage() {
  const settings = useLoad(api.settings, [])
  const route = useLoad(api.llmRoute, [])
- const index = useLoad(api.projectIndex, [])
  const runtime = useLoad(api.runtimeSettings, [])
  const [tab, setTab] = useSettingsTab()
- const [dirtyProjects, setDirtyProjects] = useState<Set<string>>(new Set())
- const onDirty = useCallback((id: string, dirty: boolean) => {
-  setDirtyProjects(current => {
-   if (current.has(id) === dirty) return current
-   const next = new Set(current)
-   if (dirty) next.add(id)
-   else next.delete(id)
-   return next
-  })
- }, [])
- const hasProjectDrafts = dirtyProjects.size > 0
- useEffect(() => {
-  if (!hasProjectDrafts) return
-  const prevent = (event: BeforeUnloadEvent) => {
-   event.preventDefault()
-   event.returnValue = ''
-  }
-  window.addEventListener('beforeunload', prevent)
-  return () => window.removeEventListener('beforeunload', prevent)
- }, [hasProjectDrafts])
- return <Page title="设置" subtitle="管理模型、扩展工具、复核与护栏、流量捕获和各项目的运行参数。" contentWidth="max-w-[1680px]" className="@container">
+ return <Page title="设置" subtitle="管理模型、扩展工具、复核与护栏、流量捕获和账号；各项目的运行参数在项目工作区的「项目设置」页。" contentWidth="max-w-[1680px]" className="@container">
   <div className="zrcin-settings space-y-5">
    <SettingsTabs tab={tab} onTab={setTab} />
    <div role="tabpanel" id="settings-panel-model" aria-labelledby="settings-tab-model" hidden={tab !== 'model'} className="space-y-4">
@@ -126,22 +101,6 @@ export function SettingsPage() {
    </div>
    <div role="tabpanel" id="settings-panel-account" aria-labelledby="settings-tab-account" hidden={tab !== 'account'} className="space-y-4">
     <AccountPanel />
-   </div>
-   <div role="tabpanel" id="settings-panel-projects" aria-labelledby="settings-tab-projects" hidden={tab !== 'projects'} className="space-y-4">
-    {index.error && <Callout tone="destructive">{index.error}</Callout>}
-    {index.loading && !index.data && <Skeleton className="h-36 w-full rounded-xl" />}
-    {index.data && index.data.projects.length === 0 && <EmptyState title="暂无项目" description="创建项目后，可在这里调整它的运行参数。" />}
-    {index.data && (
-     <div className="grid items-stretch gap-4 @3xl:grid-cols-2">
-      {index.data.projects.map(project => (
-       <div key={project.id} className="space-y-4">
-        <ProjectSettingsCard project={project} defaults={index.data!} onSaved={index.reload} onDirty={onDirty} />
-        <ScopeRulesCard project={project} onSaved={index.reload} onDirty={onDirty} />
-        <ProxyCard project={project} onSaved={index.reload} onDirty={onDirty} />
-       </div>
-      ))}
-     </div>
-    )}
    </div>
   </div>
  </Page>
@@ -963,7 +922,7 @@ export function ReviewDefaultPanel({ runtime }: { runtime: AsyncState<RuntimeSet
     </label>
    </div>
    <p className="text-caption text-ink-3">
-    跟随实例的项目在启动时读取默认值。要立即调整运行中项目的复核，请在「项目设置」中操作。
+    跟随实例的项目在启动时读取默认值。要立即调整运行中项目的复核，请进入该项目的「项目设置」页操作。
    </p>
    <div aria-live="polite" className="space-y-2">
     {notice && <Callout tone="success">{notice}</Callout>}

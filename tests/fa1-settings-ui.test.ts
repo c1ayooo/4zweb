@@ -103,20 +103,19 @@ test('the settings tablist has one tab stop and arrow keys move it with the pane
   await mountSettings()
   const list = renderer!.root.findByProps({ role: 'tablist' })
   const tabs = () => renderer!.root.findAll((node) => node.type === 'button' && node.props.role === 'tab')
-  const six = (selected: boolean[]) => selected.map((s, i) => [s, i === selected.findIndex(Boolean) ? 0 : -1])
-  assert.equal(tabs().length, 6)
-  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [true, false, false, false, false, false])
-  assert.deepEqual(tabs().map((node: any) => node.props.tabIndex), [0, -1, -1, -1, -1, -1])
+  assert.equal(tabs().length, 5)
+  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [true, false, false, false, false])
+  assert.deepEqual(tabs().map((node: any) => node.props.tabIndex), [0, -1, -1, -1, -1])
   assert.equal(tabs()[0].props['aria-controls'], 'settings-panel-model')
 
   await act(async () => { list.props.onKeyDown({ key: 'ArrowRight', preventDefault() {} }) })
-  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [false, true, false, false, false, false])
-  assert.deepEqual(tabs().map((node: any) => node.props.tabIndex), [-1, 0, -1, -1, -1, -1])
+  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [false, true, false, false, false])
+  assert.deepEqual(tabs().map((node: any) => node.props.tabIndex), [-1, 0, -1, -1, -1])
   assert.equal(renderer!.root.findByProps({ id: 'settings-panel-model' }).props.hidden, true)
   assert.equal(renderer!.root.findByProps({ id: 'settings-panel-extensions' }).props.hidden, false)
 
   await act(async () => { list.props.onKeyDown({ key: 'Home', preventDefault() {} }) })
-  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [true, false, false, false, false, false])
+  assert.deepEqual(tabs().map((node: any) => node.props['aria-selected']), [true, false, false, false, false])
 })
 
 test('settings cards live in the tab named after their function', async () => {
@@ -137,9 +136,11 @@ test('settings cards live in the tab named after their function', async () => {
     }
     return false
   }
-  for (const id of ['model', 'extensions', 'reviews', 'traffic', 'projects', 'account']) {
+  // 项目设置已迁到项目工作区（/p/<id>/?view=settings），实例设置只剩五栏。
+  for (const id of ['model', 'extensions', 'reviews', 'traffic', 'account']) {
     assert.ok(renderer!.root.findAllByProps({ id: `settings-panel-${id}` }).length > 0, `settings-panel-${id} exists`)
   }
+  assert.equal(renderer!.root.findAllByProps({ id: 'settings-panel-projects' }).length, 0, 'the projects tab left the instance settings')
   assert.ok(insidePanel('guardrail-policy', 'settings-panel-reviews'), 'the guardrail card sits in 复核与护栏')
   assert.ok(insidePanel('traffic-capture', 'settings-panel-traffic'), 'the capture card sits in 流量捕获')
   assert.ok(insidePanel('traffic-retention', 'settings-panel-traffic'), 'the retention card sits in 流量捕获')
