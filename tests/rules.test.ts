@@ -5,7 +5,6 @@ import {
   generatedByText,
   handoffRows,
   kindOptionLabel,
-  kindUsesFallback,
   nodeState,
   nodeStatus,
   nodeSyncState,
@@ -176,15 +175,6 @@ test('handoff failures become one row per unfinished engine', () => {
   assert.equal(rows[1].label, 'gogo POC')
   assert.equal(rows[2].label, 'zombie')
   assert.equal(rows[1].at, '2026-12-01T02:00:00Z')
-})
-
-test('fallback kinds come from the node list, per kind', () => {
-  assert.equal(kindUsesFallback(['fingers'], 'fingers'), true)
-  assert.equal(kindUsesFallback(['fingers'], 'pocs'), false)
-  assert.equal(kindUsesFallback(['dicts'], 'dicts'), true)
-  assert.equal(kindUsesFallback([], 'fingers'), false)
-  assert.equal(kindUsesFallback(undefined, 'fingers'), false)
-  assert.equal(kindUsesFallback(['fingers'], ''), false)
 })
 
 test('the kind picker marks per-call kinds and shows built-in counts', () => {

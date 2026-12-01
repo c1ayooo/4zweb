@@ -13,6 +13,7 @@ import { installFormElementShim } from './helpers/dom.ts'
 let server: Awaited<ReturnType<typeof createTestServer>>
 let Rules: React.ComponentType
 let ConfirmProvider: React.ComponentType<any>
+let SelectContent: React.ComponentType<any>
 let renderer: ReactTestRenderer | undefined
 
 const DICTS = {
@@ -28,6 +29,7 @@ const PORT = {
 }
 
 let kinds: unknown[] = [DICTS, PORT]
+let listing: unknown[] = []
 const listURLs: string[] = []
 
 const globals = globalThis as Record<string, any>
@@ -60,9 +62,10 @@ before(async () => {
     let body: unknown = {}
     if (path.startsWith('/api/rules/kinds')) body = { kinds }
     else if (path.startsWith('/api/rules/status')) body = { reported: false }
+    else if (path.startsWith('/api/rules/content')) body = { content: 'legacy\n' }
     else if (path.startsWith('/api/rules')) {
       listURLs.push(path)
-      body = { rules: [], matched: 0, builtin: {}, fallback_kinds: [] }
+      body = { rules: listing, matched: listing.length, builtin: {}, fallback_kinds: [] }
     }
     return new Response(JSON.stringify(body), {
       status: 200,
@@ -72,7 +75,9 @@ before(async () => {
 
   server = await createTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
   Rules = (await server.ssrLoadModule('/src/views/Rules.tsx')).Rules
-  ConfirmProvider = (await server.ssrLoadModule('/packages/ui/src/index.ts')).ConfirmProvider
+  const ui = await server.ssrLoadModule('/packages/ui/src/index.ts')
+  ConfirmProvider = ui.ConfirmProvider
+  SelectContent = ui.SelectContent
 })
 
 afterEach(async () => {
@@ -82,6 +87,7 @@ afterEach(async () => {
   })
   listURLs.length = 0
   kinds = [DICTS, PORT]
+  listing = []
 })
 
 after(async () => {
@@ -104,7 +110,16 @@ function button(id: string): any {
   )[0]
 }
 
-test('a per-call kind is not the default kind and does not open the editor', async () => {
+function markup(): string {
+  return JSON.stringify(renderer!.toJSON())
+}
+
+const LEGACY = {
+  kind: 'port', origin: 'generated', name: 'common', path: 'port/gen/legacy.yaml',
+  source: 'generated', state: 'applied', revision: 'rev-legacy',
+}
+
+test('a per-call kind has no new-rule action and never opens the editor', async () => {
   await mount()
   assert.ok(listURLs.some(url => url.includes('kind=dicts')), `list URL should keep the enterable kind: ${listURLs}`)
   assert.equal(button('rule-new').props.disabled, false)
@@ -121,4 +136,43 @@ test('a per-call kind is not the default kind and does not open the editor', asy
     0,
     'clicking the disabled action must not open an editor for a per-call kind',
   )
+})
+
+test('a per-call kind first in the registry is skipped for the default', async () => {
+  kinds = [PORT, DICTS]
+  await mount()
+  assert.ok(listURLs.some(url => url.includes('kind=dicts')), `list URL should skip the per-call first kind: ${listURLs}`)
+  assert.ok(!listURLs.some(url => url.includes('kind=port')), 'the per-call kind must not be the default')
+  assert.equal(button('rule-new').props.disabled, false)
+})
+
+test('the upload picker disables a per-call kind and says 按次', async () => {
+  kinds = [DICTS, PORT]
+  await mount()
+  const contents = renderer!.root.findAllByType(SelectContent)
+  assert.ok(contents.length >= 2, 'both kind pickers render their content')
+  const upload = contents[contents.length - 1]
+  const items = React.Children.toArray(upload.props.children) as React.ReactElement[]
+  const port = items.find(item => item.props.value === 'port')
+  const dicts = items.find(item => item.props.value === 'dicts')
+  assert.ok(port && dicts, 'the upload picker lists both kinds')
+  assert.equal(port.props.disabled, true)
+  assert.match(String(port.props.children), /按次/)
+  assert.notEqual(dicts.props.disabled, true)
+})
+
+test('an old per-call file is listed but has no edit or promote action', async () => {
+  kinds = [PORT]
+  listing = [LEGACY]
+  await mount()
+  assert.match(markup(), /port\/gen\/legacy\.yaml/, 'the legacy file stays listed')
+  await act(async () => { button('rule-detail-toggle').props.onClick() })
+  const page = markup()
+  assert.match(page, /按次使用，不进库/)
+  assert.ok(!page.includes('编辑'), 'a per-call row must not offer the editor')
+  assert.equal(button('promote-rule'), undefined, 'a per-call row must not offer promotion')
+  const remove = renderer!.root.findAll(
+    (node: any) => node.type === 'button' && node.props['aria-label'] === '删除规则',
+  )
+  assert.equal(remove.length, 1, 'delete stays available for cleanup')
 })

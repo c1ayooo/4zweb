@@ -1,4 +1,4 @@
-import type { Rule, RuleGeneratedBy, RuleKind, RuleOrigin, RulesNodeSyncRow, RulesStatus } from './types'
+import type { Rule, RuleGeneratedBy, RuleKind, RuleOrigin, RulesNodeState, RulesNodeSyncRow, RulesStatus } from './types'
 
 /** A status kind the shared StatusIndicator and Badge both know. */
 export type RuleStatus = 'success' | 'warning' | 'error' | 'idle'
@@ -183,7 +183,7 @@ const HANDOFF_LABELS: Record<string, string> = {
 /** The node's handoff failures, ready for the page: one row per engine that
  *  still has an error. An engine the node retried successfully is absent from
  *  the state file and therefore absent here. */
-export function handoffRows(state: RulesNodeStatusLike | undefined): HandoffRow[] {
+export function handoffRows(state: RulesNodeState | undefined): HandoffRow[] {
   const handoffs = state?.handoffs
   if (!handoffs) return []
   return Object.keys(handoffs)
@@ -193,17 +193,6 @@ export function handoffRows(state: RulesNodeStatusLike | undefined): HandoffRow[
       if (!reason) return []
       return [{ engine, label: HANDOFF_LABELS[engine] ?? engine, reason, at: handoffs[engine]?.at }]
     })
-}
-
-/** The minimal state shape handoffRows reads (RulesNodeState satisfies it). */
-export interface RulesNodeStatusLike {
-  handoffs?: Record<string, { error?: string; at?: string }>
-}
-
-/** Whether a kind's built-ins came from the library's embedded fallback. The
- *  node writes this list; a kind it no longer falls back on is absent. */
-export function kindUsesFallback(fallbackKinds: string[] | undefined, kind: string): boolean {
-  return Boolean(kind && fallbackKinds?.includes(kind))
 }
 
 /** One kind's label in the pickers. A per-call kind says so instead of

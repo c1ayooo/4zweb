@@ -123,6 +123,31 @@ test('a node that clears its handoffs shows no warning', async () => {
   assert.ok(!markup().includes('交接未完成'))
 })
 
+test('a cleared engine key disappears while the others stay', async () => {
+  fallbackKinds = []
+  handoffs = {
+    gogo_fingers: { error: 'gogo: fingers rejected' },
+    zombie: { error: 'zombie: dicts failed' },
+  }
+  await mount()
+  assert.match(markup(), /gogo 指纹/)
+  assert.match(markup(), /zombie/)
+
+  await act(async () => { renderer?.unmount() })
+  // The real writeback drops the engine's key; it is not an empty object.
+  handoffs = { zombie: { error: 'zombie: dicts failed' } }
+  await mount()
+  const page = markup()
+  assert.ok(!page.includes('gogo 指纹'), 'a cleared engine must disappear')
+  assert.match(page, /zombie/)
+
+  await act(async () => { renderer?.unmount() })
+  // A state file with no handoffs key at all is the cleared report.
+  handoffs = undefined
+  await mount()
+  assert.ok(!markup().includes('交接未完成'))
+})
+
 test('the fallback badge follows the node list, not the kind', async () => {
   handoffs = undefined
   fallbackKinds = ['fingers']

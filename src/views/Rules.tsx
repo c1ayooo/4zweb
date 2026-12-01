@@ -42,7 +42,6 @@ import {
   generatedByText,
   handoffRows,
   kindOptionLabel,
-  kindUsesFallback,
   nodeState,
   nodeStatus,
   nodeSyncState,
@@ -114,13 +113,18 @@ export function Rules() {
   // list. Until it arrives the list is not queried, so there is no guess.
   const kinds = useLoad(() => api.ruleKinds(), [])
   const kindList = kinds.data?.kinds ?? NO_KINDS
-  const currentKind = kindList.find(item => item.id === kind) ?? kindList[0]
+  // The default kind is one the operator can enter: a per-call kind has no
+  // list or editor worth opening. POC stays the historical default.
+  const defaultKind = kindList.find(item => item.id === 'pocs' && !item.per_call)
+    ?? kindList.find(item => !item.per_call)
+    ?? kindList[0]
+  const currentKind = kindList.find(item => item.id === kind) ?? defaultKind
   const kindID = currentKind?.id ?? ''
   useEffect(() => {
     if (kindList.length === 0) return
     if (kindList.some(item => item.id === kind)) return
-    setKind(kindList.some(item => item.id === 'pocs') ? 'pocs' : kindList[0].id)
-  }, [kindList, kind])
+    setKind(defaultKind.id)
+  }, [kindList, kind, defaultKind])
 
   const list = useLoad(
     () => (kindID ? api.rules({ kind: kindID, source, q: query, offset, limit: PAGE_SIZE }) : Promise.resolve(null)),
@@ -153,7 +157,7 @@ export function Rules() {
   const page = Math.floor(offset / PAGE_SIZE) + 1
   const pageCount = Math.max(1, Math.ceil(matched / PAGE_SIZE))
   const builtin = builtinSummary(list.data?.builtin?.[kindID])
-  const fallback = kindUsesFallback(list.data?.fallback_kinds, kindID)
+  const fallback = Boolean(kindID && (list.data?.fallback_kinds ?? []).includes(kindID))
   const rowKind = current ? kindList.find(item => item.id === current.kind) : undefined
   // New kinds' built-ins are names and counts only; their content is not
   // offered, so the detail says so instead of requesting a 404.
@@ -687,12 +691,17 @@ export function Rules() {
                         <Trash2 className="h-3.5 w-3.5" />删除
                       </Button>
                     )}
-                    {promotable(current) && (
+                    {rowKind?.per_call && (
+                      <p className="mr-auto text-[12px] leading-5 text-ink-2">
+                        按次使用，不进库{rowKind.per_call_hint ? `：${rowKind.per_call_hint}` : ''}
+                      </p>
+                    )}
+                    {promotable(current) && !rowKind?.per_call && (
                       <Button size="sm" variant="outline" data-testid="promote-rule" disabled={busy} onClick={promote}>
                         <ArrowUpRight className="h-3.5 w-3.5" />转正
                       </Button>
                     )}
-                    {current.origin !== 'builtin' && (
+                    {current.origin !== 'builtin' && !rowKind?.per_call && (
                       <Button size="sm" variant="outline" disabled={busy || !content.data} onClick={startEdit}>
                         <SquarePen className="h-3.5 w-3.5" />编辑
                       </Button>
