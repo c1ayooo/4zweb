@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { api } from '../src/lib/api.ts'
+import { assetSeedsPayload } from '../src/lib/asset-seeds.ts'
 import {
   mergeProjectSettings,
   projectSettingsDraft,
@@ -64,8 +65,7 @@ test('a ledger refresh preserves an edited setting while updating untouched fiel
   assert.equal(merged.max_runs, '3', 'an unsaved value is never clobbered by polling')
 })
 
-test('creating a project sends the operator-defined start and end, with no quantified criterion', async () => {
-  const originalFetch = globalThis.fetch
+test('creating a project sends the operator-defined start and end, with no quantified criterion', async () => {  const originalFetch = globalThis.fetch
   let sent: { url?: string; method?: string; body?: unknown } = {}
   globalThis.fetch = async (url, init) => {
     sent = {
@@ -148,6 +148,62 @@ test('no console page writes the brief or the constraint document through the pr
   const projects = readFileSync(join(root, 'views', 'Projects.tsx'), 'utf8')
   assert.match(projects, /\?view=docs/, 'the 起点/约束 dialog must link to the 约束 page')
   assert.doesNotMatch(projects, /saveScope/)
+})
+
+test('asset seed drafts judge as a whole: empty rows drop, bad ports name their row', () => {
+  // Fully empty rows are the operator clearing the form, not seeds.
+  assert.deepEqual(assetSeedsPayload([]), {})
+  assert.deepEqual(assetSeedsPayload([{ kind: 'cidr', value: '', ports: '' }]), {})
+  // A plain row carries no ports key; a row with ports splits and keeps them.
+  assert.deepEqual(
+    assetSeedsPayload([
+      { kind: 'domain', value: 'corp.example' },
+      { kind: 'cidr', value: '10.0.0.0/8', ports: '80, 443' },
+      { kind: 'domain', value: '  ', ports: '' },
+    ]),
+    { seeds: [{ kind: 'domain', value: 'corp.example' }, { kind: 'cidr', value: '10.0.0.0/8', ports: ['80', '443'] }] },
+  )
+  // Ports without a segment is a row-level mistake, named by position.
+  assert.deepEqual(
+    assetSeedsPayload([{ kind: 'cidr', value: '', ports: '80' }]),
+    { problem: '地址段 1：填了端口但没有填地址段本身。' },
+  )
+  // A port outside 1-65535 (or not a number) names its row instead of
+  // reaching the server.
+  assert.deepEqual(
+    assetSeedsPayload([{ kind: 'domain', value: 'corp.example', ports: '70000' }]),
+    { problem: '地址段 1：端口「70000」不是 1-65535 的数字。' },
+  )
+  assert.deepEqual(
+    assetSeedsPayload([{ kind: 'domain', value: 'corp.example', ports: 'http' }]),
+    { problem: '地址段 1：端口「http」不是 1-65535 的数字。' },
+  )
+})
+
+test('creating a project sends the declared asset segments with the create request', async () => {
+  const originalFetch = globalThis.fetch
+  let sent: { url?: string; method?: string; body?: unknown } = {}
+  globalThis.fetch = async (url, init) => {
+    sent = { url: String(url), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined }
+    return new Response(JSON.stringify(project({ id: 'p-seed0001' })), { status: 201 })
+  }
+  try {
+    await api.createProject('段内资产', '起点', '终点', '', {
+      asset_seeds: [
+        { kind: 'cidr', value: '10.0.0.0/8', ports: ['80', '443'] },
+        { kind: 'domain', value: 'corp.example' },
+      ],
+    })
+    assert.equal(sent.url, '/api/projects')
+    assert.equal(sent.method, 'POST')
+    const body = sent.body as Record<string, unknown>
+    assert.deepEqual(body.asset_seeds, [
+      { kind: 'cidr', value: '10.0.0.0/8', ports: ['80', '443'] },
+      { kind: 'domain', value: 'corp.example' },
+    ])
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 })
 
 test('creating a goal sends the operator-defined start and end', async () => {

@@ -2414,6 +2414,17 @@ export const EGRESS_PROXY_SCHEMES = [
 ] as const
 export type EgressProxyScheme = (typeof EGRESS_PROXY_SCHEMES)[number]
 
+/** One creation-time asset row: an operator-declared address segment (a CIDR
+ *  block or a domain) with optional ports. The server canonicalizes the value
+ *  through the fence's host grammar and writes one asset record per row
+ *  (kind range/domain, target, in_fence, source seed). Ports are display/
+ *  provenance columns on the asset row, never fence or fact inputs. */
+export interface AssetSeed {
+  kind: 'cidr' | 'domain'
+  value: string
+  ports?: string[]
+}
+
 /** Options accepted by project creation, applied before the first dispatch so the
  *  operator never has to "create → pause → edit settings → resume". Every key is
  *  optional: an absent key keeps the instance default for that project. */
@@ -2433,6 +2444,14 @@ export interface CreateProjectOptions {
   /** The machine-matchable rule table, same shape as PUT /api/projects/{id}.
    *  Absent with a fence stores a record-default table in the fence's mode. */
   scope_rules?: ScopeRules
+  /** Creation-time asset configuration: each row becomes one asset record in
+   *  the new project. It stores assets only — no rule row, no fence change. */
+  asset_seeds?: AssetSeed[]
+  /** `false` lands the new project paused (只创建): the pause is persisted
+   *  before attach, so the decider starts gated and 「继续项目」 begins the
+   *  engagement. `true` creates it running (创建并开始). Omitted keeps the
+   *  legacy shape for programmatic callers: running. */
+  run?: boolean
 }
 
 /** A directory under the data root that did not load. The instance still serves

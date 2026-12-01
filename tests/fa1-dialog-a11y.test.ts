@@ -169,7 +169,9 @@ test('a project scenario fills 起点 and 终点 and leaves the constraint docum
   await act(async () => { renderer!.root.findByProps({ 'aria-label': '项目名称' }).props.onChange({ target: { value: ' 测评示例 ' } }) })
   await click('只创建')
   assert.equal(created.length, 1)
-  assert.deepEqual(created[0], ['测评示例', foothold.start, foothold.statement, defaults, {}])
+  // 只创建 is an explicit run=false: the engagement lands paused and the
+  // server persists the pause before attach.
+  assert.deepEqual(created[0], ['测评示例', foothold.start, foothold.statement, defaults, { run: false }])
   assert.deepEqual(changes, [false])
 })
 
@@ -328,7 +330,7 @@ test('project options are sent with creation, before the first round', async () 
   await act(async () => { renderer!.root.findByProps({ 'aria-label': '新项目的指挥官单轮时限' }).props.onChange({ target: { value: ' 15m ' } }) })
   await click('只创建')
   assert.equal(created.length, 1)
-  assert.deepEqual(created[0][4], { reviews_disabled: true, max_runs: 8, round_timeout: '15m' })
+  assert.deepEqual(created[0][4], { reviews_disabled: true, max_runs: 8, round_timeout: '15m', run: false })
 })
 
 test('an empty option field inherits the instance instead of sending a value', async () => {
@@ -344,7 +346,8 @@ test('an empty option field inherits the instance instead of sending a value', a
   await click('只创建')
   // The default is 跟随实例 for all three, so nothing is sent. An absent key is
   // exactly "inherit" on the server, and reviews keep following later changes.
-  assert.deepEqual(created[0][4], {})
+  // run is the one explicit key: 只创建 must never read as "start it".
+  assert.deepEqual(created[0][4], { run: false })
 })
 
 test('pinning reviews open is sent as false, not as a follow-the-instance default', async () => {
@@ -359,7 +362,7 @@ test('pinning reviews open is sent as false, not as a follow-the-instance defaul
   await act(async () => { textareas[1].props.onChange({ target: { value: '终点' } }) })
   await act(async () => { renderer!.root.findByProps({ 'data-review-choice': 'on' }).props.onClick() })
   await click('只创建')
-  assert.deepEqual(created[0][4], { reviews_disabled: false })
+  assert.deepEqual(created[0][4], { reviews_disabled: false, run: false })
 })
 
 test('an invalid concurrency blocks creation and marks the field', async () => {

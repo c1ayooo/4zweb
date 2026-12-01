@@ -19,16 +19,21 @@ import {
   DialogTitle,
   Field,
   Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
   Spinner,
   Switch,
   Textarea,
 } from '@cyber/ui'
 import { api } from '@/lib/api'
+import { ASSET_SEED_KINDS, assetSeedsPayload, emptyAssetSeed, type AssetSeedDraft, type AssetSeedKind } from '@/lib/asset-seeds'
 import { useLoad } from '@/lib/hooks'
 import { DEFAULT_PROJECT_CONSTRAINTS, projectDescriptionDraft } from '@/lib/project-defaults'
 import { PROJECT_SCENARIOS, scenarioPreset, type ProjectScenario } from '@/lib/project-scenarios'
 import { durationLabel } from '@/lib/settings'
-import type { CreateProjectOptions, ScopeRule, ScopeRuleAction } from '@/lib/types'
+import type { AssetSeed, CreateProjectOptions, ScopeRule, ScopeRuleAction } from '@/lib/types'
 
 type ReviewChoice = 'inherit' | 'on' | 'off'
 
@@ -124,6 +129,12 @@ export function NewProjectDialog({
   const [fence, setFence] = useState<FenceChoice>('unfenced')
   const [fenceCidr, setFenceCidr] = useState('')
   const [fenceHosts, setFenceHosts] = useState('')
+  // The creation-time asset configuration: declared address segments (CIDR or
+  // domain, optional ports) that become asset records in the new project.
+  // Assets only — no rule row, no fence change; bulk data still goes through
+  // the project's own file import after creation.
+  const [assetSeeds, setAssetSeeds] = useState<AssetSeedDraft[]>([])
+  const [assetSeedError, setAssetSeedError] = useState('')
   // Instance defaults, so the hints can name the number instead of saying
   // "follow the instance" and leaving the operator to guess it.
   const index = useLoad(api.projectIndex, [])
@@ -143,6 +154,7 @@ export function NewProjectDialog({
       setFieldErrors({})
       setMaxRunsError('')
       setError('')
+      setAssetSeedError('')
     }
   }, [open])
 
@@ -230,6 +242,23 @@ export function NewProjectDialog({
       else if (review === 'off') options.reviews_disabled = true
       if (runs) options.max_runs = Number(runs)
       if (roundTimeout.trim()) options.round_timeout = roundTimeout.trim()
+      // The asset rows are judged as a whole before anything is sent, so a
+      // bad port names its row instead of failing at the server.
+      const seedPayload = assetSeedsPayload(assetSeeds)
+      if (seedPayload.problem) {
+        setBusy(false)
+        setAssetSeedError(seedPayload.problem)
+        setError(seedPayload.problem)
+        return
+      }
+      setAssetSeedError('')
+      if (seedPayload.seeds) options.asset_seeds = seedPayload.seeds
+      // The start choice is explicit, never inferred: 只创建 sends run=false so
+      // the engagement lands paused (the server persists the pause before
+      // attach — a fresh ledger with an open goal is commander attention, and
+      // an unpaused runner would answer it on its own); 创建并开始 sends
+      // run=true and adds the immediate round after the redirect.
+      options.run = run
       if (fence !== 'unfenced') {
         options.fence = fence
         const rules = fenceQuickRules(fenceCidr, fenceHosts)
@@ -263,6 +292,8 @@ export function NewProjectDialog({
       setFence('unfenced')
       setFenceCidr('')
       setFenceHosts('')
+      setAssetSeeds([])
+      setAssetSeedError('')
       onOpenChange(false)
       onCreated?.()
       window.location.assign(
@@ -471,6 +502,89 @@ export function NewProjectDialog({
                 )}
               </fieldset>
               <fieldset className="min-w-0 space-y-1.5">
+                <legend className="mb-1.5 text-caption font-medium text-ink-2">资产配置（可选）</legend>
+                {assetSeeds.length === 0 ? (
+                  <p className="text-[11px] leading-4 text-ink-3">
+                    声明落在项目里的地址段：网段（CIDR）与域名两种形式，可指定端口。每行落成一条资产记录（目标、围栏内）；端口只作为资产的展示信息。
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {assetSeeds.map((row, index) => (
+                      <div key={index} className="grid items-start gap-2 sm:grid-cols-[110px_minmax(0,1fr)_minmax(0,140px)_auto]">
+                        <Select
+                          value={row.kind}
+                          onValueChange={(value) => {
+                            setAssetSeeds((current) => current.map((r, i) => (i === index ? { ...r, kind: value as AssetSeedKind } : r)))
+                            setAssetSeedError('')
+                          }}
+                        >
+                          <SelectTrigger className="h-8" aria-label={`地址段 ${index + 1} 的形式`}>
+                            <span>{ASSET_SEED_KINDS.find((k) => k.id === row.kind)?.label}</span>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {ASSET_SEED_KINDS.map((kind) => (
+                              <SelectItem key={kind.id} value={kind.id}>{kind.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Input
+                          value={row.value}
+                          onChange={(e) => {
+                            setAssetSeeds((current) => current.map((r, i) => (i === index ? { ...r, value: e.target.value } : r)))
+                            setAssetSeedError('')
+                          }}
+                          aria-label={`地址段 ${index + 1}`}
+                          spellCheck={false}
+                          autoCapitalize="none"
+                          placeholder={row.kind === 'cidr' ? '10.0.0.0/8' : 'corp.example 或 *.corp.example'}
+                          className="h-8 font-mono text-[12px]"
+                        />
+                        <Input
+                          value={row.ports}
+                          onChange={(e) => {
+                            setAssetSeeds((current) => current.map((r, i) => (i === index ? { ...r, ports: e.target.value } : r)))
+                            setAssetSeedError('')
+                          }}
+                          aria-label={`地址段 ${index + 1} 的端口（可选）`}
+                          spellCheck={false}
+                          inputMode="numeric"
+                          placeholder="端口，如 80,443"
+                          className="h-8 font-mono text-[12px]"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setAssetSeeds((current) => current.filter((_, i) => i !== index))
+                            setAssetSeedError('')
+                          }}
+                          aria-label={`删除地址段 ${index + 1}`}
+                        >
+                          删除
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAssetSeeds((current) => [...current, emptyAssetSeed()])}
+                  >
+                    添加地址段
+                  </Button>
+                  <span className="text-[11px] leading-4 text-ink-3">
+                    与访问围栏互不影响：这里只落资产，不改规则表；批量数据请在创建后用资产页的文件导入。
+                  </span>
+                </div>
+                {assetSeedError && (
+                  <p className="text-[11px] leading-4 text-destructive" role="alert">{assetSeedError}</p>
+                )}
+              </fieldset>
+              <fieldset className="min-w-0 space-y-1.5">
                 <legend className="mb-1.5 text-caption font-medium text-ink-2">复核</legend>
                 <div className="flex flex-wrap gap-1.5">
                   {REVIEW_CHOICES.map((choice) => (
@@ -532,7 +646,7 @@ export function NewProjectDialog({
             </div>
           )}
           <Callout tone="info">
-            「创建并开始」会立刻让指挥官跑一轮（需要已配置模型）；失败会在态势页提示，不会静默重试。只想先建项目就选「只创建」。
+            「创建并开始」会立刻让指挥官跑一轮（需要已配置模型）；失败会在态势页提示，不会静默重试。「只创建」会让项目保持暂停，不会自动开始：之后在项目页点「继续项目」开始。
           </Callout>
         </div>
         <DialogFooter className="gap-2">
