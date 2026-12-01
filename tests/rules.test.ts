@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {
   builtinSummary,
   generatedByText,
+  handoffRows,
+  kindOptionLabel,
+  kindUsesFallback,
   nodeState,
   nodeStatus,
   nodeSyncState,
@@ -154,4 +157,43 @@ test('a rule returned by a remote node keeps the normal generated actions', () =
   assert.equal(promotable(remote), true)
   assert.equal(remoteGenerated(instance({ origin: 'generated', path: 'dicts/gen/local.txt' })), false)
   assert.equal(promotable(instance({ origin: 'instance', path: 'dicts/x.txt' })), false)
+})
+
+test('handoff failures become one row per unfinished engine', () => {
+  assert.deepEqual(handoffRows(undefined), [])
+  assert.deepEqual(handoffRows({}), [])
+  // No error means the engine is absent from the state file, not a blank row.
+  assert.deepEqual(handoffRows({ handoffs: { gogo_fingers: { error: '  ' } } }), [])
+  const rows = handoffRows({
+    handoffs: {
+      zombie: { error: 'zombie: dicts not applied', at: '2026-12-01T01:00:00Z' },
+      gogo_fingers: { error: 'gogo: fingers rejected' },
+      gogo_pocs: { error: 'gogo: pocs rejected', at: '2026-12-01T02:00:00Z' },
+    },
+  })
+  assert.deepEqual(rows.map(row => row.engine), ['gogo_fingers', 'gogo_pocs', 'zombie'])
+  assert.deepEqual(rows[0], { engine: 'gogo_fingers', label: 'gogo 指纹', reason: 'gogo: fingers rejected', at: undefined })
+  assert.equal(rows[1].label, 'gogo POC')
+  assert.equal(rows[2].label, 'zombie')
+  assert.equal(rows[1].at, '2026-12-01T02:00:00Z')
+})
+
+test('fallback kinds come from the node list, per kind', () => {
+  assert.equal(kindUsesFallback(['fingers'], 'fingers'), true)
+  assert.equal(kindUsesFallback(['fingers'], 'pocs'), false)
+  assert.equal(kindUsesFallback(['dicts'], 'dicts'), true)
+  assert.equal(kindUsesFallback([], 'fingers'), false)
+  assert.equal(kindUsesFallback(undefined, 'fingers'), false)
+  assert.equal(kindUsesFallback(['fingers'], ''), false)
+})
+
+test('the kind picker marks per-call kinds and shows built-in counts', () => {
+  const base = {
+    extensions: ['.yaml'], format: '', layout: '', identity: 'name' as const,
+    builtin_content: false, category: false,
+  }
+  assert.equal(kindOptionLabel({ ...base, id: 'pocs', label: 'POC' }, 83), 'POC · 内置 83')
+  assert.equal(kindOptionLabel({ ...base, id: 'pocs', label: 'POC' }), 'POC')
+  assert.equal(kindOptionLabel({ ...base, id: 'port', label: '端口表', per_call: true }, 2), '端口表 · 按次')
+  assert.equal(kindOptionLabel({ ...base, id: 'workflows', label: 'workflow', per_call: true }), 'workflow · 按次')
 })

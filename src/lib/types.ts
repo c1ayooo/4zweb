@@ -1968,6 +1968,11 @@ export interface RuleKind {
   builtin_content: boolean
   /** The kind sorts its files into one category level (fingerprints' tag). */
   category: boolean
+  /** The kind is used per invocation and never enters the library; every
+   *  write route refuses it and the pickers disable it. */
+  per_call?: boolean
+  /** The per-invocation spelling shown in the refusal and next to the kind. */
+  per_call_hint?: string
   example?: string
 }
 
@@ -2077,6 +2082,9 @@ export interface RulesNodeState {
   error?: string
   builtin?: Record<string, number>
   fallback_kinds?: string[]
+  /** Per-engine handoff failures the node could not complete (gogo fingers,
+   *  gogo POCs, zombie). An engine with no failure is absent. */
+  handoffs?: Record<string, { error?: string; at?: string }>
   files?: {
     path: string
     kind: string

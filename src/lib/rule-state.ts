@@ -1,4 +1,4 @@
-import type { Rule, RuleGeneratedBy, RuleOrigin, RulesNodeSyncRow, RulesStatus } from './types'
+import type { Rule, RuleGeneratedBy, RuleKind, RuleOrigin, RulesNodeSyncRow, RulesStatus } from './types'
 
 /** A status kind the shared StatusIndicator and Badge both know. */
 export type RuleStatus = 'success' | 'warning' | 'error' | 'idle'
@@ -164,4 +164,52 @@ export function nodeSyncSummary(rows: RulesNodeSyncRow[] | undefined): { label: 
  *  same path/revision actions). */
 export function remoteGenerated(rule: Rule): boolean {
   return rule.origin === 'generated' && Boolean(rule.generated_by?.node)
+}
+
+/** One engine's unfinished handoff, as the node reported it. */
+export interface HandoffRow {
+  engine: string
+  label: string
+  reason: string
+  at?: string
+}
+
+const HANDOFF_LABELS: Record<string, string> = {
+  gogo_fingers: 'gogo 指纹',
+  gogo_pocs: 'gogo POC',
+  zombie: 'zombie',
+}
+
+/** The node's handoff failures, ready for the page: one row per engine that
+ *  still has an error. An engine the node retried successfully is absent from
+ *  the state file and therefore absent here. */
+export function handoffRows(state: RulesNodeStatusLike | undefined): HandoffRow[] {
+  const handoffs = state?.handoffs
+  if (!handoffs) return []
+  return Object.keys(handoffs)
+    .sort()
+    .flatMap((engine) => {
+      const reason = (handoffs[engine]?.error ?? '').trim()
+      if (!reason) return []
+      return [{ engine, label: HANDOFF_LABELS[engine] ?? engine, reason, at: handoffs[engine]?.at }]
+    })
+}
+
+/** The minimal state shape handoffRows reads (RulesNodeState satisfies it). */
+export interface RulesNodeStatusLike {
+  handoffs?: Record<string, { error?: string; at?: string }>
+}
+
+/** Whether a kind's built-ins came from the library's embedded fallback. The
+ *  node writes this list; a kind it no longer falls back on is absent. */
+export function kindUsesFallback(fallbackKinds: string[] | undefined, kind: string): boolean {
+  return Boolean(kind && fallbackKinds?.includes(kind))
+}
+
+/** One kind's label in the pickers. A per-call kind says so instead of
+ *  carrying a built-in count: the shell's registry is the only list, so the
+ *  page reads the flag from the API and keeps no second set of names. */
+export function kindOptionLabel(kind: RuleKind, builtinCount?: number): string {
+  if (kind.per_call) return `${kind.label} · 按次`
+  return builtinCount === undefined ? kind.label : `${kind.label} · 内置 ${builtinCount}`
 }

@@ -40,6 +40,9 @@ import {
   builtinSummary,
   contentName,
   generatedByText,
+  handoffRows,
+  kindOptionLabel,
+  kindUsesFallback,
   nodeState,
   nodeStatus,
   nodeSyncState,
@@ -150,7 +153,7 @@ export function Rules() {
   const page = Math.floor(offset / PAGE_SIZE) + 1
   const pageCount = Math.max(1, Math.ceil(matched / PAGE_SIZE))
   const builtin = builtinSummary(list.data?.builtin?.[kindID])
-  const fallback = (list.data?.fallback_kinds ?? []).includes(kindID)
+  const fallback = kindUsesFallback(list.data?.fallback_kinds, kindID)
   const rowKind = current ? kindList.find(item => item.id === current.kind) : undefined
   // New kinds' built-ins are names and counts only; their content is not
   // offered, so the detail says so instead of requesting a 404.
@@ -184,6 +187,9 @@ export function Rules() {
   function search(next: string) { setQ(next); setOffset(0) }
 
   function startNew() {
+    // A per-call kind never enters the library; the picker disables it, and
+    // the button stays inert if a stale page still has one selected.
+    if (currentKind?.per_call) return
     setError(''); setNotice('')
     setDraft({ content: currentKind?.example ?? '', category: 'custom', name: '' })
   }
@@ -293,6 +299,7 @@ export function Rules() {
   const status = nodeStatus(node.data)
   const nodeRows = node.data?.nodes ?? []
   const nodeSummary = nodeSyncSummary(nodeRows)
+  const handoffs = handoffRows(node.data?.state)
   const origin = current ? originMeta(current.origin) : null
 
   return (
@@ -304,7 +311,12 @@ export function Rules() {
       </>}
       subtitle={`${matched} 条${searching ? ' · 搜索结果' : ''}`}
       actions={!draft && (
-        <Button size="sm" disabled={busy || kindList.length === 0} onClick={startNew}>
+        <Button
+          size="sm"
+          data-testid="rule-new"
+          disabled={busy || kindList.length === 0 || Boolean(currentKind?.per_call)}
+          onClick={startNew}
+        >
           <SquarePen className="h-3.5 w-3.5" />新增规则
         </Button>
       )}
@@ -321,14 +333,11 @@ export function Rules() {
                 <span>{currentKind?.label ?? '读取种类…'}</span>
               </SelectTrigger>
               <SelectContent>
-                {kindList.map(item => {
-                  const count = list.data?.builtin?.[item.id]
-                  return (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.label}{count === undefined ? '' : ` · 内置 ${count}`}
-                    </SelectItem>
-                  )
-                })}
+                {kindList.map(item => (
+                  <SelectItem key={item.id} value={item.id} disabled={item.per_call}>
+                    {kindOptionLabel(item, list.data?.builtin?.[item.id])}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <span className="mx-0.5 hidden h-4 w-px bg-hairline sm:block" />
@@ -391,6 +400,22 @@ export function Rules() {
             </div>
           )}
 
+          {handoffs.length > 0 && (
+            <div role="status">
+              <Callout tone="warning" icon={<TriangleAlert className="h-4 w-4" />}>
+                <div className="space-y-1">
+                  <div className="font-medium">交接未完成</div>
+                  {handoffs.map(row => (
+                    <div key={row.engine} className="zrcin-break text-[12px] leading-5">
+                      <span className="font-medium">{row.label}</span>
+                      {row.at ? ` · ${row.at}` : ''}：{row.reason}
+                    </div>
+                  ))}
+                </div>
+              </Callout>
+            </div>
+          )}
+
           <Panel
             title={`规则 · ${currentKind?.label ?? ''}`.trim()}
             extra={(
@@ -416,7 +441,7 @@ export function Rules() {
                   icon={FileCode2}
                   title="这个种类还没有规则"
                   description="内置规则随节点上报；本实例的规则由你添加，执行者生成的条目在 gen/ 下。"
-                  action={<Button size="sm" variant="outline" disabled={kindList.length === 0} onClick={startNew}>新增规则</Button>}
+                  action={<Button size="sm" variant="outline" disabled={kindList.length === 0 || Boolean(currentKind?.per_call)} onClick={startNew}>新增规则</Button>}
                 />
               )
             ) : null}
@@ -700,7 +725,11 @@ export function Rules() {
                   <span>{uploadKindSpec?.label ?? '读取种类…'}</span>
                 </SelectTrigger>
                 <SelectContent>
-                  {kindList.map(item => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}
+                  {kindList.map(item => (
+                    <SelectItem key={item.id} value={item.id} disabled={item.per_call}>
+                      {kindOptionLabel(item)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </Field>
