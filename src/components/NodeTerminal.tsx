@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Terminal as XTerm } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
@@ -15,19 +15,45 @@ export function NodeTerminal({
   node,
   mode = 'shell',
   onClose,
+  resolveURL,
+  chrome = true,
+  subtitle,
+  onExit,
+  onDisconnect,
+  onConnect,
 }: {
   node: string
   mode?: 'shell' | 'repl'
   onClose?: () => void
+  /** Overrides the default node endpoint. Called with the fitted terminal size. */
+  resolveURL?: (cols: number, rows: number) => string
+  /** False for a caller that already owns the frame and header. */
+  chrome?: boolean
+  subtitle?: string
+  onExit?: (message: string, fatal: boolean) => void
+  onDisconnect?: () => void
+  onConnect?: () => void
 }) {
   // A callback ref (not a ref object) so the effect runs after the pane has
   // attached: the panel mounts conditionally, and an effect keyed only on
   // `node` can run before the div exists.
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   const [hint, setHint] = useState('连接中…')
+  // Callbacks are refs so a parent render cannot tear down a live terminal.
+  const exitRef = useRef(onExit)
+  const disconnectRef = useRef(onDisconnect)
+  const connectRef = useRef(onConnect)
+  const resolveRef = useRef(resolveURL)
+  useEffect(() => {
+    exitRef.current = onExit
+    disconnectRef.current = onDisconnect
+    connectRef.current = onConnect
+    resolveRef.current = resolveURL
+  })
 
   useEffect(() => {
-    if (!node || !host) return
+    if (!host) return
+    let disposed = false
     setHint('连接中…')
     // The PTY is a themed console inside a themeable shell: read the live CSS
     // variables so the terminal canvas, the pane frame and the rest of the
@@ -72,18 +98,21 @@ export function NodeTerminal({
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'
     const project = projectID()
     const prefix = project ? `/p/${encodeURIComponent(project)}` : ''
-    const url = `${proto}://${window.location.host}${prefix}/api/nodes/${encodeURIComponent(node)}/terminal?cols=${term.cols}&rows=${term.rows}&mode=${mode}`
+    const url = resolveRef.current
+      ? resolveRef.current(term.cols, term.rows)
+      : `${proto}://${window.location.host}${prefix}/api/nodes/${encodeURIComponent(node)}/terminal?cols=${term.cols}&rows=${term.rows}&mode=${mode}`
     const socket = new WebSocket(url)
     socket.binaryType = 'arraybuffer'
 
     socket.onopen = () => {
       term.focus()
       fit.fit()
+      connectRef.current?.()
     }
     socket.onmessage = (event) => {
       if (typeof event.data === 'string') {
         try {
-          const msg = JSON.parse(event.data) as { type?: string; message?: string }
+          const msg = JSON.parse(event.data) as { type?: string; message?: string; fatal?: boolean }
           if (msg.type === 'status') {
             setHint(msg.message || '连接中…')
             return
@@ -91,6 +120,7 @@ export function NodeTerminal({
           if (msg.type === 'exit') {
             setHint('已断开')
             term.write(`\r\n\x1b[2m[${msg.message || '会话结束'}]\x1b[0m\r\n`)
+            exitRef.current?.(msg.message || '', Boolean(msg.fatal))
           }
         } catch {
           /* a control frame we do not know: ignore it rather than corrupt the screen */
@@ -102,7 +132,10 @@ export function NodeTerminal({
     }
     socket.onclose = () => {
       setHint('已断开')
-      term.write('\r\n\x1b[2m[连接已关闭]\x1b[0m\r\n')
+      if (!disposed) {
+        term.write('\r\n\x1b[2m[连接已关闭]\x1b[0m\r\n')
+        disconnectRef.current?.()
+      }
     }
 
     const dataSub = term.onData((data) => {
@@ -134,6 +167,7 @@ export function NodeTerminal({
     observer?.observe(host)
 
     return () => {
+      disposed = true
       if (frame) cancelAnimationFrame(frame)
       observer?.disconnect()
       dataSub.dispose()
@@ -143,15 +177,20 @@ export function NodeTerminal({
     }
   }, [node, host, mode])
 
+  const label = node
+  const sub = subtitle ?? (mode === 'repl' ? 'scan REPL' : '节点 shell')
+  if (!chrome) {
+    return <div ref={setHost} role="region" aria-label={`${label} 终端`} className="min-h-0 flex-1 p-1.5" />
+  }
   return (
     <div
       role="region"
-      aria-label={`${node} ${mode === 'repl' ? 'scan REPL' : '节点 shell'} 终端`}
+      aria-label={`${label} ${sub} 终端`}
       className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-hairline bg-background"
     >
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-hairline bg-surface-1 px-4">
-        <span className="truncate font-mono text-[12px] text-ink">{node}</span>
-        <span className="text-[11px] text-ink-3">{mode === 'repl' ? 'scan REPL' : '节点 shell'}</span>
+        <span className="truncate font-mono text-[12px] text-ink">{label}</span>
+        <span className="text-[11px] text-ink-3">{sub}</span>
         {hint && <span className="zrcin-break truncate text-[11px] text-ink-3">· {hint}</span>}
         {onClose && (
           <Button size="icon-sm" variant="ghost" className="ml-auto shrink-0" onClick={onClose} title="关闭终端" aria-label="关闭终端">

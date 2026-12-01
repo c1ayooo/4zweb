@@ -35,6 +35,7 @@ import {
 import { cn } from '@cyber/theme'
 import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { CopyButton } from '@/components/CopyButton'
+import { TerminalFilesActions } from '@/components/TerminalFilesActions'
 import { api } from '@/lib/api'
 import { useLoad, usePoll } from '@/lib/hooks'
 import {
@@ -230,6 +231,7 @@ export function Ops() {
               onEdit={() => startEdit(current)}
               onDelete={() => void remove(current)}
               onProbe={() => void probe(current)}
+              onChanged={() => connections.reload()}
             />
           ) : (
             <Panel bodyClassName="p-4">
@@ -365,6 +367,7 @@ export function ConnectionDetail({
   onEdit,
   onDelete,
   onProbe,
+  onChanged,
 }: {
   row: OpsConnectionView
   probe?: OpsReceipt
@@ -374,6 +377,7 @@ export function ConnectionDetail({
   onEdit: () => void
   onDelete: () => void
   onProbe: () => void
+  onChanged?: () => void
 }) {
   const confirm = useConfirm()
   const reading = opsProbeReading(row.last_probe)
@@ -403,6 +407,7 @@ export function ConnectionDetail({
       }
       bodyClassName="space-y-3"
     >
+      <TerminalFilesActions row={row} onChanged={onChanged} />
       {state && <Callout tone="warning">{state}</Callout>}
       {notice && <Callout tone="success">{notice}</Callout>}
       {row.credential_error && <Callout tone="destructive">{row.credential_error}</Callout>}

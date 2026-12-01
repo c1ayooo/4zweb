@@ -144,6 +144,7 @@ import type {
   OpsConnectionInput,
   OpsReceipt,
   OpsCredentialFact,
+  OpsFileReceipt,
   EgressCurrent,
   ToolCatalog,
   ToolAction,
@@ -679,6 +680,14 @@ export const api = {
   opsCredentialFacts: () => get<{ facts: OpsCredentialFact[] }>(`${pbase()}/api/ops/credential-facts`),
   opsCredentialPrefill: (id: string) =>
     get<{ prefill: { host: string; username: string } }>(`${pbase()}/api/ops/credential-facts/${encodeURIComponent(id)}/prefill`),
+  listOpsFiles: (id: string, body: { path: string }) =>
+    post<{ receipt: OpsFileReceipt }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}/files/list`, body),
+  mkdirOpsFiles: (id: string, body: { path: string }) =>
+    post<{ receipt: OpsFileReceipt }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}/files/mkdir`, body),
+  renameOpsFiles: (id: string, body: { path: string; target: string }) =>
+    post<{ receipt: OpsFileReceipt }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}/files/rename`, body),
+  deleteOpsFiles: (id: string, body: { path: string }) =>
+    post<{ receipt: OpsFileReceipt }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}/files/delete`, body),
 
   // ---- instance: the node ingress (docs/14) ----
   //

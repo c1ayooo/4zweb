@@ -3864,6 +3864,27 @@ export interface OpsReceipt {
   error?: { code: string; message: string }
 }
 
+/** One directory entry and one bounded listing from the node SFTP executor. */
+export interface OpsDirEntry {
+  name: string
+  size: number
+  mode: string
+  mod_time: string
+  is_dir: boolean
+}
+
+export interface OpsDirListing {
+  path: string
+  entries?: OpsDirEntry[]
+  truncated?: boolean
+  note?: string
+}
+
+/** File request/response receipt; `listing` is only set by the list word. */
+export interface OpsFileReceipt extends OpsReceipt {
+  listing?: OpsDirListing
+}
+
 /** One cred fact without a structured connection block. */
 export interface OpsCredentialFact {
   id: string
