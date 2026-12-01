@@ -63,7 +63,11 @@ const realTests = (output, file) =>
 
 function runOne(file) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--test', join('tests', file)], { cwd: root })
+    // The reporter is pinned to TAP because the accounting below reads the TAP
+    // summary and `ok N -` points. Node ≥24 defaults to the spec reporter even
+    // on a pipe, which would read as "0 tests" and turn every file red; pinning
+    // it here keeps the wrapper honest on any node.
+    const child = spawn(process.execPath, ['--test', '--test-reporter=tap', join('tests', file)], { cwd: root })
     let stdout = ''
     const budget = setTimeout(() => {
       child.kill('SIGKILL')
