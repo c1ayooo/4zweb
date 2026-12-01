@@ -3861,7 +3861,66 @@ export interface OpsReceipt {
   fingerprint?: string
   trust?: 'first_trust' | 'trusted'
   version?: string
+  catalog?: OpsCatalog
+  rows?: OpsBrowseResult
+  query?: OpsQueryResult
   error?: { code: string; message: string }
+}
+
+// ---- remote operations: database client (4zops) ----
+
+/** The three levels the module's catalog can answer; a kind without a level
+ *  never gets a fabricated one. */
+export type OpsCatalogLevel = 'databases' | 'tables' | 'columns'
+
+export interface OpsCatalogItem {
+  name: string
+  /** PostgreSQL tables carry their schema; other kinds leave it empty. */
+  schema?: string
+  /** Column definition; only the columns level sets these. */
+  type?: string
+  nullable?: boolean
+  /** Server-side row estimate when it provides one. */
+  rows?: number
+}
+
+export interface OpsCatalog {
+  level: OpsCatalogLevel
+  items: OpsCatalogItem[]
+  note?: string
+}
+
+/** One paged read. Cells are already stringified by the module and cut to its
+ *  byte cap; the flags say so explicitly. */
+export interface OpsBrowseResult {
+  columns: string[]
+  rows: string[][]
+  note?: string
+  rows_truncated?: boolean
+  cells_truncated?: boolean
+}
+
+/** One executed statement: a read carries rows, a write carries affected. */
+export interface OpsQueryResult {
+  read_only: boolean
+  affected: number
+  rows?: OpsBrowseResult
+  note?: string
+}
+
+/** One structured history record (`.ops/query-history.jsonl`). */
+export interface OpsQueryRecord {
+  id: string
+  connection_id: string
+  at: string
+  by: string
+  node_id?: string
+  statement: string
+  read_only: boolean
+  affected: number
+  error_code?: string
+  error_message?: string
+  rerun_of?: string
 }
 
 /** One directory entry and one bounded listing from the node SFTP executor. */
@@ -3884,6 +3943,15 @@ export interface OpsDirListing {
 export interface OpsFileReceipt extends OpsReceipt {
   listing?: OpsDirListing
 }
+
+
+/** One allow-write toggle, stored on the connection row with its audit line. */
+export interface OpsWriteSwitch {
+  at: string
+  by: string
+  enabled: boolean
+}
+
 
 /** One cred fact without a structured connection block. */
 export interface OpsCredentialFact {

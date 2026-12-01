@@ -36,7 +36,9 @@ import { cn } from '@cyber/theme'
 import { Page, Panel, pageBodyPad, pageGutter } from '@/components/Page'
 import { CopyButton } from '@/components/CopyButton'
 import { TerminalFilesActions } from '@/components/TerminalFilesActions'
+import { DatabaseClient } from '@/views/DatabaseClient'
 import { api } from '@/lib/api'
+import { dbWriteSwitchConfirm } from '@/lib/database'
 import { useLoad, usePoll } from '@/lib/hooks'
 import {
   emptyOpsForm,
@@ -63,6 +65,7 @@ export function Ops() {
   const connections = usePoll(api.opsConnections, 5000)
   const facts = useLoad(api.opsCredentialFacts, [])
   const [selected, setSelected] = useState<string>('')
+  const [clientID, setClientID] = useState('')
   const [editingID, setEditingID] = useState('')
   const [form, setForm] = useState<OpsForm | null>(null)
   const [busy, setBusy] = useState(false)
@@ -73,6 +76,7 @@ export function Ops() {
   const rows = connections.data?.connections ?? []
   const groups = useMemo(() => opsGroups(rows), [rows])
   const current = rows.find((row) => row.id === selected) ?? null
+  const client = rows.find((row) => row.id === clientID) ?? null
 
   const startCreate = () => {
     setError('')
@@ -173,6 +177,11 @@ export function Ops() {
         </div>
       }
     >
+      {client ? (
+        <div className={cn('h-full min-h-0', pageBodyPad, pageGutter)}>
+          <DatabaseClient row={client} onClose={() => setClientID('')} onChanged={() => connections.reload()} />
+        </div>
+      ) : (
       <div className={cn('flex h-full min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain @4xl:flex-row @4xl:overflow-hidden', pageBodyPad, pageGutter)}>
         <div className="min-w-0 flex-none space-y-3 @4xl:flex-1 @4xl:overflow-y-auto @4xl:pr-1">
           {connections.error && (
@@ -232,6 +241,7 @@ export function Ops() {
               onDelete={() => void remove(current)}
               onProbe={() => void probe(current)}
               onChanged={() => connections.reload()}
+              onOpenClient={opsIsSSH(current.kind) ? undefined : () => setClientID(current.id)}
             />
           ) : (
             <Panel bodyClassName="p-4">
@@ -240,6 +250,7 @@ export function Ops() {
           )}
         </div>
       </div>
+      )}
     </Page>
   )
 }
@@ -368,6 +379,7 @@ export function ConnectionDetail({
   onDelete,
   onProbe,
   onChanged,
+  onOpenClient,
 }: {
   row: OpsConnectionView
   probe?: OpsReceipt
@@ -378,6 +390,7 @@ export function ConnectionDetail({
   onDelete: () => void
   onProbe: () => void
   onChanged?: () => void
+  onOpenClient?: () => void
 }) {
   const confirm = useConfirm()
   const reading = opsProbeReading(row.last_probe)
@@ -390,6 +403,11 @@ export function ConnectionDetail({
       title={opsAddress(row)}
       extra={
         <div className="flex items-center gap-1">
+          {onOpenClient && (
+            <Button size="xs" onClick={onOpenClient}>
+              <Database className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> 打开客户端
+            </Button>
+          )}
           <Button size="xs" variant="outline" disabled={busy} onClick={onProbe}>
             <Activity className="mr-1 h-3.5 w-3.5" /> 探测
           </Button>
@@ -553,12 +571,7 @@ export function ConnectionForm({
           <Switch
             checked={form.allowWrite}
             onCheckedChange={(checked) => {
-              if (!checked) { set({ allowWrite: false }); return }
-              void confirm({
-                title: '允许这条连接写目标？',
-                description: '开启后，执行者可通过这条连接执行写语句；每次开关都会记账。',
-                confirmLabel: '允许写操作',
-              }).then((ok) => { if (ok) set({ allowWrite: true }) })
+              void confirm(dbWriteSwitchConfirm(checked)).then((ok) => { if (ok) set({ allowWrite: checked }) })
             }}
             disabled={busy}
             aria-label="允许写操作"

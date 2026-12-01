@@ -145,6 +145,9 @@ import type {
   OpsReceipt,
   OpsCredentialFact,
   OpsFileReceipt,
+  OpsCatalogLevel,
+  OpsQueryRecord,
+  OpsWriteSwitch,
   EgressCurrent,
   ToolCatalog,
   ToolAction,
@@ -677,6 +680,24 @@ export const api = {
   deleteOpsConnection: (id: string) => del<{ deleted: boolean }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}`),
   probeOpsConnection: (id: string, body: { node_id?: string } = {}) =>
     post<{ receipt: OpsReceipt }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}/probe`, body),
+  // Database client (docs/35-06): catalog levels, one paged browse, one
+  // statement, and the per-connection history with rerun. The write switch is
+  // still the connection row's `allow_write`; the interface only forwards it.
+  opsCatalog: (id: string, body: { level: OpsCatalogLevel; database?: string; schema?: string; table?: string; node_id?: string }) =>
+    post<{ receipt: OpsReceipt }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}/catalog`, body),
+  opsBrowse: (id: string, body: { database?: string; schema?: string; table?: string; limit?: number; offset?: number; node_id?: string }) =>
+    post<{ receipt: OpsReceipt }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}/browse`, body),
+  opsQuery: (id: string, body: { statement: string; node_id?: string }) =>
+    post<{ receipt: OpsReceipt; history_id: string }>(`${pbase()}/api/ops/connections/${encodeURIComponent(id)}/query`, body),
+  opsQueryHistory: (id: string, limit = 50) =>
+    get<{ queries: OpsQueryRecord[]; write_switches: OpsWriteSwitch[] }>(
+      `${pbase()}/api/ops/connections/${encodeURIComponent(id)}/history${queryString({ limit })}`,
+    ),
+  opsRerunQuery: (id: string, queryID: string, body: { node_id?: string } = {}) =>
+    post<{ receipt: OpsReceipt; history_id: string }>(
+      `${pbase()}/api/ops/connections/${encodeURIComponent(id)}/history/${encodeURIComponent(queryID)}/rerun`,
+      body,
+    ),
   opsCredentialFacts: () => get<{ facts: OpsCredentialFact[] }>(`${pbase()}/api/ops/credential-facts`),
   opsCredentialPrefill: (id: string) =>
     get<{ prefill: { host: string; username: string } }>(`${pbase()}/api/ops/credential-facts/${encodeURIComponent(id)}/prefill`),
