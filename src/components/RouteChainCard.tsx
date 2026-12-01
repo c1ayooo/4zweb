@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import {
   Badge, Button, Callout, Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, useConfirm,
@@ -9,8 +9,8 @@ import { Panel } from '@/components/Page'
 import { api } from '@/lib/api'
 import type { AsyncState } from '@/lib/hooks'
 import {
-  appendConnection, appendKey, currentLine, currentProxyText, removeConnection, removeKey, routeGroups, startView,
-  updateConnectionBody, updateKeyBody, usableCount, wantsAddSupplier,
+  appendConnection, appendKey, currentLine, currentProxyText, offChainCurrent, removeConnection, removeKey, routeGroups,
+  startView, updateConnectionBody, updateKeyBody, usableCount, wantsAddSupplier,
   type RouteGroup, type RouteKeyRow,
 } from '@/lib/llm-route'
 import type { SettingsView, LlmRouteConnection, LlmRouteView, LlmRouteWrite } from '@/lib/types.ts'
@@ -132,6 +132,24 @@ export function RouteChainCard({ route, settings }: {
     }
   }
 
+  // 休眠是操作员在 harness 侧改了模型连接：接管需要显式确认（服务端 Readopt）。
+  // 请求入队即返回；刷新一次拿到排队后的状态，切换确认由后续轮询补齐。
+  async function readopt() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await api.readoptLlmRoute()
+      setNotice('已请求重新采用：链上当前号会接管并替换原连接，确认后状态更新。')
+      await route.reload()
+    } catch (e) {
+      setError(`重新采用失败：${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   // 起始态的第一条记录：草稿字段直接写进路由文档，第一个号继承当前生效 Key。
   function saveFirst(fields: RecordFields) {
     const body = startView(
@@ -172,7 +190,25 @@ export function RouteChainCard({ route, settings }: {
     <div aria-live="polite" className="space-y-2">
       {error && <Callout tone="destructive">{error}</Callout>}
       {notice && <Callout tone="success">{notice}</Callout>}
-      {view.run.dormant && <Callout tone="warning">{view.run.dormant}</Callout>}
+      {view.run.dormant && (
+        <Callout tone="warning">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{view.run.dormant}</span>
+            {/* 前提不满足时在线下发不可能发生：不给一个注定 409 的按钮。 */}
+            {!view.run.precondition && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                title={`用链上选中的号接管当前连接${view.current.model ? `（${view.current.model}）` : ''}`}
+                onClick={() => void readopt()}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> 重新采用
+              </Button>
+            )}
+          </div>
+        </Callout>
+      )}
       {view.run.precondition && <Callout tone="info">在线切换不可用：{view.run.precondition}。改动仍会保存，下次满足条件时生效。</Callout>}
       {view.run.pending_key && <Callout tone="warning">有一个切换待应用，巡检会自动重试。</Callout>}
     </div>
@@ -212,6 +248,7 @@ export function RouteChainCard({ route, settings }: {
 
   const groups = routeGroups(view)
   const proxyClause = currentProxyText(view)
+  const offChain = offChainCurrent(view)
   const currentConnectionID = view.keys.find((k) => k.id === view.current.key_id)?.connection_id
   return (
     <Panel
@@ -235,6 +272,18 @@ export function RouteChainCard({ route, settings }: {
           当前生效：<span className="zrcin-mono text-ink">{currentLine(view)}{proxyClause && ` · ${proxyClause}`}</span>
           {view.run.last_switch && <span className="text-ink-3"> · 上次切换 {view.run.last_switch}</span>}
         </p>
+        {offChain && (
+          <div className="zrcin-inset space-y-1 rounded-lg px-3 py-2" data-testid="route-offchain-current">
+            <p className="text-caption text-ink-3">当前生效连接不在路由链上</p>
+            <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+              <ConfigRow label="接口地址" value={view.current.base_url} />
+              <ConfigRow label="模型" value={view.current.model} />
+              <ConfigRow label="协议" value={view.current.provider} />
+              <ConfigRow label="Key" value={view.current.key_hint} />
+              <ConfigRow label="请求代理" value={view.current.proxy} />
+            </dl>
+          </div>
+        )}
       </div>
       <div className="grid items-stretch gap-4 border-t border-hairline p-3 @3xl:grid-cols-2">
         {groups.map((group) => (
@@ -271,6 +320,17 @@ export function RouteChainCard({ route, settings }: {
         />
       )}
     </Panel>
+  )
+}
+
+/** 只读配置行：字段名 + 值。空值不占位（协议/代理/Key 都可能没配）。 */
+function ConfigRow({ label, value }: { label: string; value?: string }) {
+  if (!value) return null
+  return (
+    <div className="flex gap-2 text-caption">
+      <dt className="shrink-0 text-ink-3">{label}</dt>
+      <dd className="zrcin-mono zrcin-break min-w-0 text-ink-2">{value}</dd>
+    </div>
   )
 }
 

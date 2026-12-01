@@ -336,6 +336,13 @@ test('下移同样只在本家块内：块尾号不动，块内号可以下移',
   assert.deepEqual(downA2.keys.map((k) => k.id), ['a1', 'a2', 'b1']) // a2 是 A 家块尾：不动
 })
 
+test('休眠判定：当前生效连接有地址/模型且对不上链上号', () => {
+  assert.equal(lib.offChainCurrent(view()), false)
+  assert.equal(lib.offChainCurrent(view({ current: { configured: true, model: 'glm-5.3-flash' } })), true)
+  assert.equal(lib.offChainCurrent(view({ current: { configured: true, base_url: 'https://gw.example.com/v1' } })), true)
+  assert.equal(lib.offChainCurrent(view({ current: { configured: false } })), false)
+})
+
 test('当前生效行文案：链上号 → 备注 · 家 · 模型；不在链上 → 回退 current；未接管', () => {
   assert.equal(lib.currentLine(view()), 'A1 主号 · A 家 · model-a')
   const orphan = view({ current: { key_id: '', label: '外部 Key', model: 'model-x', configured: true } })
@@ -362,6 +369,56 @@ test('API 读面：空链的 null 数组归一为 []，其余字段原样', asyn
   } finally {
     globalThis.fetch = original
   }
+})
+
+// 复现：harness 侧手改了模型连接后路由休眠。之前界面只显示模型名，操作员既
+// 看不到这条连接的实际配置，也没有唤醒入口（后端 Readopt 只有首次保存会调用）。
+// 边界：只读展示，不改任何路由文档；重新采用才会让链路接管。
+test('休眠态设置卡：只读展示当前生效连接的真实配置，并提供「重新采用」', () => {
+  const v = view({
+    run: { dormant: '当前生效的模型连接不在路由链上；确认后点「重新采用」接管' },
+    current: {
+      configured: true,
+      base_url: 'https://open.bigmodel.cn/api/coding/paas/v4',
+      model: 'glm-5.3-flash',
+      provider: 'openai',
+      key_hint: '····0030',
+      proxy: 'http://***@10.0.0.9:3128',
+    },
+  })
+  const html = renderToStaticMarkup(
+    React.createElement(ConfirmProvider, null,
+      React.createElement(RouteChainCard, { route: state(v), settings: state(settings()) })),
+  )
+  assert.match(html, /data-testid="route-offchain-current"/)
+  assert.match(html, /当前生效连接不在路由链上/)
+  assert.match(html, /https:\/\/open\.bigmodel\.cn\/api\/coding\/paas\/v4/)
+  assert.match(html, /glm-5\.3-flash/)
+  assert.match(html, /····0030/)
+  assert.match(html, /10\.0\.0\.9:3128/)
+  // 唤醒入口就在休眠提示旁边；文案与服务端原因一致。
+  assert.match(html, /重新采用/)
+  assert.match(html, /当前生效的模型连接不在路由链上/)
+  // 链上号的只读行照旧存在（当前号是 off-chain，故无「当前」徽章）。
+  assert.match(html, /A1 主号/)
+})
+
+test('重新采用走 POST /api/llm-route/readopt', async () => {
+  const { api } = await server.ssrLoadModule('/src/lib/api.ts')
+  const original = globalThis.fetch
+  let seen: { url: string; method?: string } | null = null
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    seen = { url: String(url), method: init?.method }
+    return new Response(JSON.stringify({ readopt: true }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    })
+  }) as typeof fetch
+  try {
+    await api.readoptLlmRoute()
+  } finally {
+    globalThis.fetch = original
+  }
+  assert.deepEqual(seen, { url: '/api/llm-route/readopt', method: 'POST' })
 })
 
 test('设置卡链态渲染：只读当前生效行、一条记录一张卡、徽章与 aria-current', () => {

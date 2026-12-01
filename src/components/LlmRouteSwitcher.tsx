@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, KeyRound, Lock, Plus, Settings2, ShieldOff, RotateCcw } from 'lucide-react'
+import { ArrowDown, ArrowUp, KeyRound, Lock, Plus, RefreshCw, Settings2, ShieldOff, RotateCcw } from 'lucide-react'
 import {
   Badge, Button, Callout, Input, Popover, PopoverContent, PopoverTrigger,
   Select, SelectContent, SelectItem, SelectTrigger, Switch,
@@ -25,6 +25,7 @@ import type { LlmRouteView } from '@/lib/types.ts'
 export function LlmRouteSwitcher() {
   const route = usePoll(api.llmRoute, 15000)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [adding, setAdding] = useState(false)
 
@@ -35,11 +36,30 @@ export function LlmRouteSwitcher() {
     if (busy) return
     setBusy(true)
     setError('')
+    setNotice('')
     try {
       await api.saveLlmRoute(body)
       await route.reload()
     } catch (e) {
       setError(`${what}失败：${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // 休眠是操作员在 harness 侧改了模型连接：只有显式确认才允许链路接管
+  //（服务端 Readopt）。切换请求入队即返回，确认看轮询到的 run。
+  async function readopt() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await api.readoptLlmRoute()
+      setNotice('已请求重新采用：链上当前号会接管并替换原连接，确认后状态更新。')
+      await route.reload()
+    } catch (e) {
+      setError(`重新采用失败：${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setBusy(false)
     }
@@ -65,11 +85,26 @@ export function LlmRouteSwitcher() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-1.5">
-        <div aria-live="polite" className="px-1.5 pb-1">
+        <div aria-live="polite" className="space-y-1 px-1.5 pb-1">
           {error && <Callout tone="destructive">{error}</Callout>}
+          {notice && <Callout tone="success">{notice}</Callout>}
           {dormant && <Callout tone="warning">{dormant}</Callout>}
           {!dormant && precondition && <Callout tone="info">在线切换不可用：{precondition}</Callout>}
         </div>
+        {dormant && !precondition && (
+          <div className="px-1.5 pb-1">
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full justify-start"
+              disabled={busy}
+              title={`用链上选中的号接管当前连接${view.current.model ? `（${view.current.model}）` : ''}`}
+              onClick={() => void readopt()}
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" /> 重新采用
+            </Button>
+          </div>
+        )}
         <RouteList
           view={view}
           groups={groups}

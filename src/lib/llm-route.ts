@@ -322,6 +322,13 @@ export function startView(
   }
 }
 
+/** 当前生效连接不在链上（休眠，或前提不满足时宿主仍跑着旧连接）：有连接
+ *  信息、但 current.key_id 对不上任何链上号。设置卡据此展示它的真实配置。 */
+export function offChainCurrent(view: LlmRouteView): boolean {
+  const onChain = view.keys.some((k) => k.id === view.current.key_id)
+  return !onChain && Boolean(view.current.base_url || view.current.model)
+}
+
 /** 卡片顶部只读行的文案：当前生效「备注 · 家 · 模型」。current.key_id 不在
  *  链上（尚未接管或刚被清空）时退回 GET 里的 current 字段。 */
 export function currentLine(view: LlmRouteView): string {

@@ -3785,6 +3785,8 @@ export interface LlmRouteCurrent {
   provider?: string
   /** 当前连接的代理，打码形态；空 = 直连 */
   proxy?: string
+  /** 当前生效 Key 的后四位（"····" + 4 位）；空 = 没配 Key */
+  key_hint?: string
   configured: boolean
 }
 

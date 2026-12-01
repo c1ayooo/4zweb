@@ -6,7 +6,7 @@ import { GuardrailPolicyCard } from '@/components/GuardrailPolicyCard'
 import { RouteChainCard } from '@/components/RouteChainCard'
 import { TrafficCaptureCard } from '@/components/TrafficCaptureCard'
 import { api } from '@/lib/api'
-import { useLoad, type AsyncState } from '@/lib/hooks'
+import { useLoad, usePoll, type AsyncState } from '@/lib/hooks'
 import {
   concurrencyProblem,
   mcpServersDraftText,
@@ -67,7 +67,9 @@ function useSettingsTab(): [SettingsTab, (tab: SettingsTab) => void] {
 
 export function SettingsPage() {
  const settings = useLoad(api.settings, [])
- const route = useLoad(api.llmRoute, [])
+ // 路由的 run 是运行态（当前号、冷却、休眠、待应用）：设置卡与页头面板一样
+ // 轮询，重新采用/在线切换的确认不需要手动刷新页面。
+ const route = usePoll(api.llmRoute, 15000)
  const runtime = useLoad(api.runtimeSettings, [])
  const [tab, setTab] = useSettingsTab()
  return <Page title="设置" subtitle="管理模型、扩展工具、复核与护栏、流量捕获和账号；各项目的运行参数在项目工作区的「项目设置」页。" contentWidth="max-w-[1680px]" className="@container">

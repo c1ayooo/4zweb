@@ -50,7 +50,7 @@ import type {
   GlobalFence,
   FenceBuiltin,
   FenceHitsResponse,
-  LlmRouteView, LlmRouteWrite, LlmRouteSaveResult,
+  LlmRouteView, LlmRouteWrite, LlmRouteSaveResult, LlmRouteRunState,
   NodeDoctorReport,
   GlobalFenceSave,
   IOAObservations,
@@ -508,6 +508,10 @@ export const api = {
   saveLlmRoute: (body: LlmRouteWrite) => put<LlmRouteSaveResult>('/api/llm-route', body),
   resetLlmRoute: (body: { key_id?: string; connection_id?: string } = {}) =>
     post<{ reset: boolean }>('/api/llm-route/reset', body),
+  /** 休眠路由的显式接管（POST /api/llm-route/readopt）：清掉休眠，下一次巡检
+   *  把链上选中的号推给宿主。应答只表示请求已入队，节点接受与否看随后 GET 的
+   *  run（applied_key / pending_key / last_error）。 */
+  readoptLlmRoute: () => post<{ readopt: boolean; run?: LlmRouteRunState }>('/api/llm-route/readopt'),
   // The instance-level gate shared by verifier and report runs. It is not a
   // project setting: one value bounds every project's auxiliary calls.
   runtimeSettings: () => get<RuntimeSettings>('/api/runtime-settings'),
