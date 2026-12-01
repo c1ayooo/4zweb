@@ -195,7 +195,7 @@ export function Rules() {
     // the button stays inert if a stale page still has one selected.
     if (currentKind?.per_call) return
     setError(''); setNotice('')
-    setDraft({ content: currentKind?.example ?? '', category: 'custom', name: '' })
+    setDraft({ content: currentKind?.example ?? '', category: currentKind?.routes?.[0] ?? 'custom', name: '' })
   }
   function startEdit() {
     if (!current || !content.data) return
@@ -264,7 +264,11 @@ export function Rules() {
     try {
       const res = await api.uploadRules(uploadFile, {
         kind: uploadKindID,
-        category: uploadKindSpec?.category ? (uploadCategory.trim() || undefined) : undefined,
+        category: uploadKindSpec?.category
+          ? (uploadCategory.trim() || undefined)
+          : uploadKindSpec?.routes?.length
+            ? (uploadCategory || uploadKindSpec.routes[0])
+            : undefined,
         overwrite,
       })
       setUploadReport(res)
@@ -585,6 +589,22 @@ export function Rules() {
                   />
                 </Field>
               )}
+              {!draft.path && currentKind?.routes?.length ? (
+                <Field label="路由" hint="子目录决定写哪个资源键">
+                  <Select
+                    value={draft.category || currentKind.routes[0]}
+                    onValueChange={(value) => setDraft({ ...draft, category: value })}
+                    disabled={busy}
+                  >
+                    <SelectTrigger className="h-8" aria-label="proton 路由">
+                      <span>{draft.category || currentKind.routes[0]}</span>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {currentKind.routes.map(route => <SelectItem key={route} value={route}>{route}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              ) : null}
               <Field label="内容" hint={currentKind?.format ?? ''}>
                 <Textarea
                   value={draft.content}
@@ -600,6 +620,7 @@ export function Rules() {
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button
                   size="sm"
+                  data-testid="rule-save"
                   onClick={save}
                   disabled={busy || !draft.content.trim() || (!draft.path && (currentKind?.identity === 'file' || currentKind?.identity === 'none') && !draft.name.trim())}
                   aria-busy={busy}
@@ -754,6 +775,22 @@ export function Rules() {
                 />
               </Field>
             )}
+            {uploadKindSpec?.routes?.length ? (
+              <Field label="路由" hint="子目录决定写哪个资源键">
+                <Select
+                  value={uploadCategory || uploadKindSpec.routes[0]}
+                  onValueChange={setUploadCategory}
+                  disabled={busy || kindList.length === 0}
+                >
+                  <SelectTrigger className="h-8" aria-label="上传路由">
+                    <span>{uploadCategory || uploadKindSpec.routes[0]}</span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {uploadKindSpec.routes.map(route => <SelectItem key={route} value={route}>{route}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
+            ) : null}
             {uploadReport && uploadReport.files.length > 0 && (
               <ul role="list" data-testid="rule-upload-report" className="space-y-1.5" aria-label="上传结果">
                 {uploadReport.files.map((f, i) => (

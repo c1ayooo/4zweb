@@ -161,6 +161,21 @@ test('the upload picker disables a per-call kind and says 按次', async () => {
   assert.notEqual(dicts.props.disabled, true)
 })
 
+test('the kind picker disables a per-call kind and says 按次', async () => {
+  kinds = [DICTS, PORT]
+  await mount()
+  const contents = renderer!.root.findAllByType(SelectContent)
+  assert.ok(contents.length >= 2, 'both kind pickers render their content')
+  const header = contents[0]
+  const items = React.Children.toArray(header.props.children) as React.ReactElement[]
+  const port = items.find(item => item.props.value === 'port')
+  const dicts = items.find(item => item.props.value === 'dicts')
+  assert.ok(port && dicts, 'the kind picker lists both kinds')
+  assert.equal(port.props.disabled, true)
+  assert.match(String(port.props.children), /按次/)
+  assert.notEqual(dicts.props.disabled, true)
+})
+
 test('an old per-call file is listed but has no edit or promote action', async () => {
   kinds = [PORT]
   listing = [LEGACY]

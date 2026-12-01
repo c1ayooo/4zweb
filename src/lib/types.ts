@@ -1968,6 +1968,10 @@ export interface RuleKind {
   builtin_content: boolean
   /** The kind sorts its files into one category level (fingerprints' tag). */
   category: boolean
+  /** The subdirectories a routed kind writes into (proton's keys, spray,
+   *  spray-proton). The operator picks one; the shell never keeps a second
+   *  list. */
+  routes?: string[]
   /** The kind is used per invocation and never enters the library; every
    *  write route refuses it and the pickers disable it. */
   per_call?: boolean
