@@ -2,7 +2,7 @@
 // mounts them: instance-level endpoints (/api/projects, /api/vulns, …) and the
 // project namespace (/p/<id>/api/…). See cmd/zrcin/hub.go and internal/api/api.go.
 
-import { decodeLocationPart, locationPath } from './navigation.ts'
+import { decodeLocationPart, locationPath, navigate } from './navigation.ts'
 import { focusSearchParams } from './focus.ts'
 import { markWelcomeReturn } from './welcome.ts'
 import type { FocusPage, FocusRequest } from './focus.ts'
@@ -319,10 +319,15 @@ function queryString(params: Record<string, string | number | boolean | undefine
   return text ? `?${text}` : ''
 }
 
+/** The project a pathname looks at: /p/<id>/…, or "" before one is chosen. */
+export function projectIDFromPath(pathname: string): string {
+  const m = /^\/p\/([^/]+)/.exec(pathname)
+  return m ? decodeLocationPart(m[1]) : ''
+}
+
 /** The project this page is looking at: /p/<id>/…, or "" before one is chosen. */
 export function projectID(): string {
-  const m = /^\/p\/([^/]+)/.exec(window.location.pathname)
-  return m ? decodeLocationPart(m[1]) : ''
+  return projectIDFromPath(window.location.pathname)
 }
 
 /** Base of the project namespace, "" when the URL carries no project. */
@@ -1356,8 +1361,10 @@ export const api = {
   bundleURL: (name: string) => `${pbase()}/api/bundles/${encodeURIComponent(name)}`,
 }
 
-/** Switch the page to another project. A full navigation keeps one source of
- *  truth: the project lives in the URL, not in client state. */
+/** Switch the page to another project. Same-document navigation keeps one
+ *  source of truth — the project lives in the URL, not in client state — and
+ *  the shell swaps without a reload flash: <App> re-reads the URL through
+ *  useConsoleLocation and remounts <ProjectApp> for the new id. */
 export function gotoProject(id: string) {
-  window.location.assign(`/p/${encodeURIComponent(id)}/`)
+  navigate(`/p/${encodeURIComponent(id)}/`)
 }

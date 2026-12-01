@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { deepEqual } from './equal'
 import { createRequestGate } from './requests'
-import { locationPath, subscribeLocation } from './navigation'
+import { locationPath, guardNavigation, subscribeLocation } from './navigation'
 
 /**
  * Read the current route on both application navigation and Back/Forward.
@@ -121,4 +121,26 @@ export function useDebounced<T>(value: T, ms = 250): T {
     return () => window.clearTimeout(t)
   }, [value, ms])
   return v
+}
+
+/**
+ * A half-written form must not be lost silently. `beforeunload` covers a real
+ * reload; guardNavigation covers in-app navigation (a project switch, a rail
+ * click, Back). The guard must answer synchronously inside the click handler,
+ * so it asks with window.confirm rather than the async useConfirm dialog.
+ */
+export function useUnsavedChangesGuard(dirty: boolean, message: string): void {
+  useEffect(() => {
+    if (!dirty) return
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    const unguard = guardNavigation(() => window.confirm(message))
+    return () => {
+      window.removeEventListener('beforeunload', beforeUnload)
+      unguard()
+    }
+  }, [dirty, message])
 }

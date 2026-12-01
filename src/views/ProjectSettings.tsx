@@ -5,14 +5,14 @@
 // Entry: the project rail's 指挥与运行 group. Address: /p/<id>/?view=settings.
 // The instance-level defaults these cards inherit stay on the global console's
 // 设置 page (复核与护栏 tab).
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Badge, Callout, Skeleton } from '@cyber/ui'
 import { Page } from '@/components/Page'
 import { ProjectSettingsCard } from '@/components/ProjectSettingsCard'
 import { ScopeRulesCard } from '@/components/ScopeRulesCard'
 import { ProxyCard } from '@/components/ProxyCard'
 import { api } from '@/lib/api'
-import { useLoad } from '@/lib/hooks'
+import { useLoad, useUnsavedChangesGuard } from '@/lib/hooks'
 import type { ProjectInfo } from '@/lib/types'
 
 export function ProjectSettings({ projectID, onChanged }: {
@@ -25,16 +25,10 @@ export function ProjectSettings({ projectID, onChanged }: {
   const [dirty, setDirty] = useState(false)
   const onDirty = useCallback((_: string, next: boolean) => setDirty(next), [])
 
-  // A half-written form must not be lost silently.
-  useEffect(() => {
-    if (!dirty) return
-    const prevent = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', prevent)
-    return () => window.removeEventListener('beforeunload', prevent)
-  }, [dirty])
+  // A half-written form must not be lost silently: beforeunload covers a real
+  // reload, the navigation guard covers in-app navigation (project switch,
+  // rail click, Back).
+  useUnsavedChangesGuard(dirty, '有未保存的更改，离开将丢失。仍要离开吗？')
 
   const project: ProjectInfo | undefined = index.data?.projects.find((p) => p.id === projectID)
 

@@ -6,7 +6,7 @@ import { GuardrailPolicyCard } from '@/components/GuardrailPolicyCard'
 import { RouteChainCard } from '@/components/RouteChainCard'
 import { TrafficCaptureCard } from '@/components/TrafficCaptureCard'
 import { api } from '@/lib/api'
-import { useLoad, usePoll, type AsyncState } from '@/lib/hooks'
+import { useLoad, usePoll, useUnsavedChangesGuard, type AsyncState } from '@/lib/hooks'
 import {
   concurrencyProblem,
   mcpServersDraftText,
@@ -215,7 +215,7 @@ export function ExtensionsPanel({ settings }: { settings: AsyncState<SettingsVie
   setDraft(current => (old === undefined || current === old) ? next : current)
  },[data])
  const dirty = !!data && (touched || (baseline.current !== undefined && draft !== baseline.current) || searchKey.trim() !== '' || clearKey)
- useEffect(()=>{if(!dirty)return; const prevent=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''}; window.addEventListener('beforeunload',prevent); return()=>window.removeEventListener('beforeunload',prevent)},[dirty])
+ useUnsavedChangesGuard(dirty, '有未保存的更改，离开将丢失。仍要离开吗？')
  async function save(){
   if(lock.current || !data || !dirty) return
   const parsed = parseMCPServersDraft(draft)

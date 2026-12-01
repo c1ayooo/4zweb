@@ -5,6 +5,47 @@ export function locationPath(): string {
 }
 
 /**
+ * A dirty form can refuse a same-document navigation (project switch, rail
+ * click, Back). The guards run synchronously inside the click handler and ask
+ * the operator themselves (window.confirm); beforeunload still covers real
+ * reloads. On a refused popstate the browser has already moved, so the guard
+ * result pushes the URL back and re-notifies React.
+ */
+const navigationGuards = new Set<() => boolean>()
+
+/** The path the popstate revert restores to; only tracked while guards exist. */
+let wired = false
+let currentPath = ''
+
+function guardsAllow(): boolean {
+  for (const allow of navigationGuards) if (!allow()) return false
+  return true
+}
+
+/** Wired lazily on the first guard: no guard, no listener, no import-time
+ *  side effect (tests stub `window` without addEventListener). */
+function wirePopstateRevert(): void {
+  if (wired) return
+  wired = true
+  currentPath = locationPath()
+  window.addEventListener('popstate', () => {
+    if (guardsAllow()) {
+      currentPath = locationPath()
+      return
+    }
+    window.history.pushState(null, '', currentPath)
+    window.dispatchEvent(new Event(navigationEvent))
+  })
+}
+
+/** Register a synchronous guard; returns the unregister function. */
+export function guardNavigation(allow: () => boolean): () => void {
+  wirePopstateRevert()
+  navigationGuards.add(allow)
+  return () => { navigationGuards.delete(allow) }
+}
+
+/**
  * Same-document navigation must notify React as well as the browser history.
  *
  * Both happen in the same task, synchronously, and nothing animates the swap:
@@ -26,9 +67,11 @@ export function locationPath(): string {
  *     report something is noise.
  */
 export function navigate(url: string, replace = false): void {
+  if (!guardsAllow()) return
   if (url === locationPath()) return
   if (replace) window.history.replaceState(null, '', url)
   else window.history.pushState(null, '', url)
+  if (wired) currentPath = locationPath()
   window.dispatchEvent(new Event(navigationEvent))
 }
 

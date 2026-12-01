@@ -3,13 +3,13 @@ import { WelcomeTransition } from '@/components/WelcomeTransition'
 import { lazy, Suspense, useEffect } from 'react'
 import { Skeleton, SkeletonList } from '@cyber/ui'
 import { cn } from '@cyber/theme'
-import { api, gotoProject, projectID } from '@/lib/api'
+import { api, gotoProject, projectIDFromPath } from '@/lib/api'
 import { readRailCollapsed } from '@/lib/rail-state'
 import { equalIgnoring } from '@/lib/equal'
-import { useLoad, usePoll } from '@/lib/hooks'
+import { useConsoleLocation, useLoad, usePoll, type AsyncState } from '@/lib/hooks'
 import { pageTitle } from '@/lib/page-title'
 import { pageBodyPad, pageGutter } from '@/components/Page'
-import type { BoardResponse } from '@/lib/types'
+import type { BoardResponse, ProjectInfo } from '@/lib/types'
 
 // The two shells are split: opening the instance page must not download the
 // graph view (and its xterm terminal), and vice versa.
@@ -76,13 +76,16 @@ function Boot() {
 
 export default function App() {
   // The URL is the route: /p/<id>/ is one engagement, /g/ is the instance.
-  const pid = projectID()
+  // Reading it through useConsoleLocation (not a plain projectID() call) keeps
+  // the shell mounted across gotoProject's same-document navigation: the push
+  // re-renders App, swaps ProjectApp for the new id and never reloads the page.
+  const pid = projectIDFromPath(useConsoleLocation().pathname)
   return (
     <>
       {/* 登录成功后的首次进入：唯一允许的一次性动效（UI 规范 §11.3 例外条款）。
           遮罩盖在 shell 之上，shell 照常挂载，交棒与跳过都落到已就绪的页面。 */}
       <WelcomeTransition />
-      <Suspense fallback={<Boot />}>{pid ? <ProjectApp pid={pid} /> : <GlobalShell />}</Suspense>
+      <Suspense fallback={<Boot />}>{pid ? <ProjectApp key={pid} pid={pid} /> : <GlobalShell />}</Suspense>
     </>
   )
 }
@@ -98,8 +101,29 @@ function sameBoardContent(a: BoardResponse, b: BoardResponse): boolean {
   return equalIgnoring(a, b, 'generated_at')
 }
 
+/**
+ * Instance-wide state lives here and survives a project switch: the project
+ * list is the same for every pid, and keeping it loaded means the header's
+ * project name never blanks out between two switches.
+ */
 function ProjectApp({ pid }: { pid: string }) {
   const projects = useLoad(api.projects, [])
+  // Keyed by pid: a project switch remounts the project-scoped shell with its
+  // polls (board, operator inbox, panels) so every request targets the new
+  // /p/<id>/ namespace. The GraphView chunk is already downloaded by then, so
+  // the swap is one React commit — no reload, no Boot skeleton, no white flash.
+  return <ProjectScope key={pid} pid={pid} projects={projects} />
+}
+
+/**
+ * One engagement's shell. Mounts fresh per pid, so its polls and effects never
+ * mix two projects' data: a poll whose URL comes from pbase() is only safe
+ * inside a component whose lifetime is one project.
+ */
+function ProjectScope({ pid, projects }: {
+  pid: string
+  projects: AsyncState<ProjectInfo[]>
+}) {
   const board = usePoll(api.board, 5000, [], sameBoardContent)
 
   // A stale/unknown project id falls back to the first project (or the instance
