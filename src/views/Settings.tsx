@@ -1,6 +1,6 @@
 import { useCallback, useId, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Activity, Cable, Eye, EyeOff, KeyRound, Puzzle, ShieldCheck, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Callout, Input, Skeleton, Spinner, Switch, Textarea, Select, SelectContent, SelectItem, SelectTrigger } from '@cyber/ui'
+import { Badge, Button, Callout, Input, Skeleton, Spinner, Switch, Select, SelectContent, SelectItem, SelectTrigger } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
 import { GuardrailPolicyCard } from '@/components/GuardrailPolicyCard'
 import { RouteChainCard } from '@/components/RouteChainCard'
@@ -9,8 +9,6 @@ import { api } from '@/lib/api'
 import { useLoad, usePoll, useUnsavedChangesGuard, type AsyncState } from '@/lib/hooks'
 import {
   concurrencyProblem,
-  mcpServersDraftText,
-  parseMCPServersDraft,
   retentionBytesFromDraft,
   retentionDraft,
   retentionProblem,
@@ -177,122 +175,50 @@ function SettingsField({ id, label, hint, hintID, error, errorID, children }: {
 }
 
 /**
- * 扩展工具: the scan node's product sections (MCP servers, Tavily search keys).
- *
- * They are edited as JSON because the harness shape is nested (command/url,
- * args, env, headers, timeouts) and a row editor would still serialise it. The
- * secret semantics are the server's: env/header values read back as "***" and a
- * save keeps the stored value; a typed Tavily key is write-only (only has_key /
- * count are ever returned). Product sections are read when the scan starts, so
- * a changed save says "needs restart" instead of claiming it is already live.
+ * 扩展工具: the scan node's Tavily search keys. MCP servers moved to their own
+ * global page (views/Mcp.tsx); this card keeps only the write-only search key.
+ * The secret semantics are the server's: a typed Tavily key is write-only (only
+ * has_key / count are ever returned). Product sections are read when the scan
+ * starts, so a changed save says "needs restart" instead of claiming it is
+ * already live.
  */
 export function ExtensionsPanel({ settings }: { settings: AsyncState<SettingsView> }) {
  const data = settings.data
- const baseline = useRef<string>()
- const [draft,setDraft] = useState('')
- const [touched,setTouched] = useState(false)
  const [searchKey,setSearchKey] = useState('')
  const [revealKey,setRevealKey] = useState(false)
  const [clearKey,setClearKey] = useState(false)
  const [busy,setBusy] = useState(false)
  const [error,setError] = useState('')
- const [warnings,setWarnings] = useState<string[]>([])
  const [apply,setApply] = useState<{tone:'success'|'warning'|'info';text:string}|null>(null)
  const lock = useRef(false)
  const uid = useId()
- const jsonID = `${uid}-mcp`
- const jsonHintID = `${uid}-mcp-hint`
- const jsonErrorID = `${uid}-mcp-error`
  const keyID = `${uid}-tavily`
  const keyHintID = `${uid}-tavily-hint`
- // Stored (masked) count, not the draft's: it reports what the scan will load.
- const mcpCount = Object.keys(data?.mcp_servers ?? {}).length
- useEffect(()=>{
-  if(!data) return
-  const next = mcpServersDraftText(data.mcp_servers)
-  const old = baseline.current
-  baseline.current = next
-  setDraft(current => (old === undefined || current === old) ? next : current)
- },[data])
- const dirty = !!data && (touched || (baseline.current !== undefined && draft !== baseline.current) || searchKey.trim() !== '' || clearKey)
+ const dirty = !!data && (searchKey.trim() !== '' || clearKey)
  useUnsavedChangesGuard(dirty, '有未保存的更改，离开将丢失。仍要离开吗？')
  async function save(){
   if(lock.current || !data || !dirty) return
-  const parsed = parseMCPServersDraft(draft)
-  setWarnings(parsed.warnings)
-  if(parsed.error || parsed.value == null){
-   setError(parsed.error ?? 'MCP 服务器配置无效')
-   setApply(null)
-   return
-  }
   lock.current=true;setBusy(true);setError('');setApply(null)
   try{
    // Only this save's own fields are sent; the server keeps the model fields
    // a request leaves out.
-   const body: Partial<SettingsView> = { mcp_servers: parsed.value }
+   const body: Partial<SettingsView> = {}
    if(searchKey.trim()) body.search_tavily_key = searchKey.trim()
    if(clearKey) body.clear_search_key = true
    const next = await api.saveSettings(body)
    settings.setData(next)
-   baseline.current = mcpServersDraftText(next.mcp_servers)
-   setDraft(baseline.current)
-   setTouched(false); setSearchKey(''); setClearKey(false)
+   setSearchKey(''); setClearKey(false)
    setApply(settingsApplyNotice(next))
   }catch(e){setError(e instanceof Error?e.message:String(e))}finally{lock.current=false;setBusy(false)}
  }
  return <Panel title="扩展工具" extra={<Badge variant="outline" size="sm">实例级</Badge>} bodyClassName="@container space-y-4">
   <p className="text-body text-ink-2">
-   配置 scan 节点上的 MCP 服务器和 Tavily 搜索。节点启动时读取配置，保存后会提示是否需要重启。
+   配置 scan 节点上的 Tavily 搜索。节点启动时读取配置，保存后会提示是否需要重启；MCP 服务器已独立为全局「MCP」页。
   </p>
-  {/* Visibility model: MCP is a process-level command registry on the scan
-      node. It is not a per-role switch, so the commander and executor sessions
-      on the same node see the same servers. */}
-  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-hairline bg-surface-2/30 px-3 py-2 text-caption text-ink-3">
-   <Badge size="sm" variant={mcpCount > 0 ? 'success' : 'muted'}>
-    {mcpCount > 0 ? `已配置 ${mcpCount} 个 MCP 服务器` : 'MCP 未启用'}
-   </Badge>
-   <span className="min-w-0 basis-60 grow">
-    同一 scan 节点上的指挥官和执行者共享这些服务器。
-   </span>
-  </div>
   {data?.product_error && <Callout tone="destructive">已保存的产品配置无法解析：<span className="zrcin-break">{data.product_error}</span></Callout>}
   {settings.error && <Callout tone="destructive">读取设置失败：{settings.error}</Callout>}
   <form noValidate onSubmit={(event) => { event.preventDefault(); void save() }} className="space-y-4">
    <fieldset disabled={busy||settings.loading||!data} className="space-y-4">
-    <div className="block space-y-1.5">
-     <label htmlFor={jsonID} className="block text-[12px] font-medium leading-4 text-ink-2">MCP 服务器（JSON）</label>
-     <Textarea
-      id={jsonID}
-      aria-label="MCP 服务器 JSON"
-      aria-describedby={[jsonHintID, error ? jsonErrorID : ''].filter(Boolean).join(' ')}
-      aria-invalid={error ? true : undefined}
-      data-user-invalid={error ? 'true' : undefined}
-      rows={8}
-      spellCheck={false}
-      autoComplete="off"
-      className="font-mono text-caption"
-      value={draft}
-      onChange={(e) => { setDraft(e.target.value); setTouched(true); setError('') }}
-      placeholder={'{\n  "playwright": {\n    "command": "npx",\n    "args": ["-y", "@playwright/mcp"],\n    "env": { "TOKEN": "***" }\n  }\n}'}
-     />
-     {error ? (
-      <span id={jsonErrorID} className="flex items-start gap-1 text-[11px] leading-4 text-destructive">
-       <TriangleAlert aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
-       <span className="zrcin-break">{error}</span>
-      </span>
-     ) : (
-      <span id={jsonHintID} className="block text-[11px] leading-4 text-ink-3">
-       别名可用字母、数字、- 和 _。每个服务器填写 command 或 url 中的一项。留空或填写 {'{}'} 会清空配置，保留 *** 会沿用已保存的密钥。
-      </span>
-     )}
-    </div>
-    {warnings.length > 0 && (
-     <Callout tone="warning">
-      <ul role="list" className="space-y-0.5">
-       {warnings.map((warning) => <li key={warning} className="zrcin-break">{warning}</li>)}
-      </ul>
-     </Callout>
-    )}
     <div className="block space-y-1.5">
      <label htmlFor={keyID} className="block text-[12px] font-medium leading-4 text-ink-2">Tavily 搜索 Key</label>
      <div className="flex flex-wrap gap-1.5">

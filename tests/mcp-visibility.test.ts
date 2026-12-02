@@ -2,18 +2,18 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import React from 'react'
-import { act, create, type ReactTestRenderer } from 'react-test-renderer'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { createTestServer } from './helpers/vite.ts'
 import type { SettingsView } from '../src/lib/types.ts'
 
-// The MCP section's visibility model: unconfigured = disabled, and a configured
+// The MCP page's visibility model: unconfigured = disabled, and a configured
 // server is visible to every session on the same scan node (a process-level
 // command registry), not only to one role. These are the mental-model lines an
-// operator needs before enabling MCP for the first time.
+// operator needs before enabling MCP for the first time. The panel is rendered
+// without the <Page> frame; the static markup is enough for these sentences.
 
 let server: Awaited<ReturnType<typeof createTestServer>>
-let ExtensionsPanel: React.ComponentType<any>
-let renderer: ReactTestRenderer | undefined
+let McpPanel: React.ComponentType<any>
 
 function settingsView(over: Partial<SettingsView> = {}): SettingsView {
   return {
@@ -31,24 +31,19 @@ function asyncState(data: SettingsView): any {
 }
 
 after(async () => {
-  await act(async () => { renderer?.unmount() })
   await server?.close()
 })
 
-async function mount(data: SettingsView) {
+async function render(data: SettingsView) {
   if (!server) {
     server = await createTestServer({ root: fileURLToPath(new URL('..', import.meta.url)) })
-    ExtensionsPanel = (await server.ssrLoadModule('/src/views/Settings.tsx')).ExtensionsPanel
+    McpPanel = (await server.ssrLoadModule('/src/views/Mcp.tsx')).McpPanel
   }
-  await act(async () => {
-    renderer?.unmount()
-    renderer = create(React.createElement(ExtensionsPanel, { settings: asyncState(data) }))
-  })
-  return JSON.stringify(renderer!.toJSON())
+  return renderToStaticMarkup(React.createElement(McpPanel, { settings: asyncState(data) }))
 }
 
 test('configured MCP servers show their count and the node-wide visibility rule', async () => {
-  const text = await mount(settingsView({
+  const text = await render(settingsView({
     mcp_servers: {
       playwright: { command: 'npx', args: ['-y', '@playwright/mcp'] },
       idamcp: { url: 'https://mcp.example/sse' },
@@ -59,7 +54,7 @@ test('configured MCP servers show their count and the node-wide visibility rule'
 })
 
 test('no MCP configuration is shown as disabled instead of an error', async () => {
-  const text = await mount(settingsView())
+  const text = await render(settingsView())
   assert.ok(text.includes('MCP 未启用'), text)
   assert.ok(text.includes('同一 scan 节点上的指挥官和执行者共享这些服务器'), text)
   assert.ok(!text.includes('已配置 0 个'), text)

@@ -2116,6 +2116,42 @@ export interface RuleUploadReport {
   files: RuleUploadFile[]
 }
 
+/** Where a skill entry lives: 内嵌 / 操作员 / 实例上传 / 项目上传 / 引擎内置. */
+export type SkillSource = 'embedded' | 'operator' | 'uploaded' | 'project' | 'builtin'
+
+/** How a skill reaches a run: 随 run 预载 / 模型按需读取 / 会话内 /skill: 展开. */
+export type SkillUsage = 'preloaded' | 'on-demand' | 'slash'
+
+/** One skill entry (GET /api/skills). `nodes` names the running nodes whose
+ *  skill directory carries it; `diagnostics` is the engine's parse complaint. */
+export interface SkillEntry {
+  name: string
+  description: string
+  source: SkillSource
+  location?: string
+  usage?: SkillUsage
+  deletable?: boolean
+  nodes?: string[]
+  diagnostics?: string[]
+}
+
+export interface SkillsResponse {
+  skills: SkillEntry[]
+}
+
+/** POST /api/skills: the entry that was written. */
+export interface SkillUploadResult {
+  name: string
+  scope?: string
+  location?: string
+}
+
+/** DELETE /api/skills/{name} 409: the running intents still holding the skill. */
+export interface SkillDeleteBlocked {
+  error: string
+  intents?: string[]
+}
+
 /** The node's report of what it runs, as its state file was written. */
 export interface RulesNodeState {
   brick?: number

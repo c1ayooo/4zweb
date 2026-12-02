@@ -2,8 +2,10 @@ import { Suspense, lazy, useEffect, type ComponentType } from 'react'
 import {
   ArrowUpRight,
   Bell,
+  Blocks,
   BookOpen,
   FolderKanban,
+  Puzzle,
   Radar,
   Settings as SettingsIcon,
   Shield,
@@ -34,8 +36,10 @@ const GLOBAL_NAV = [
   { id: 'kb', label: '世界知识', icon: BookOpen },
   { id: 'vulns', label: '漏洞库', icon: ShieldAlert },
   { id: 'rules', label: '规则库', icon: SquareTerminal },
+  { id: 'skills', label: '技能', icon: Blocks },
   { id: 'notifications', label: '通知中心', icon: Bell },
   { id: 'fence', label: '围栏', icon: Shield },
+  { id: 'mcp', label: 'MCP', icon: Puzzle },
   { id: 'settings', label: '设置', icon: SettingsIcon },
 ] as const
 
@@ -50,8 +54,10 @@ const PAGE_LOADERS = {
   kb: () => import('@/views/Knowledge').then((m) => ({ default: m.Knowledge })),
   vulns: () => import('@/views/Vulns').then((m) => ({ default: m.Vulns })),
   rules: () => import('@/views/Rules').then((m) => ({ default: m.Rules })),
+  skills: () => import('@/views/Skills').then((m) => ({ default: m.Skills })),
   notifications: () => import('@/views/Notifications').then((m) => ({ default: m.Notifications })),
   fence: () => import('@/views/Fence').then((m) => ({ default: m.Fence })),
+  mcp: () => import('@/views/Mcp').then((m) => ({ default: m.McpPage })),
   settings: () => import('@/views/Settings').then((m) => ({ default: m.SettingsPage })),
 } satisfies Record<GlobalView, () => Promise<{ default: ComponentType<any> }>>
 
@@ -65,10 +71,12 @@ for (const id of Object.keys(PAGE_LOADERS) as GlobalView[]) {
 const Fence = lazy(PAGE_LOADERS.fence)
 const Fleet = lazy(PAGE_LOADERS.fleet)
 const Knowledge = lazy(PAGE_LOADERS.kb)
+const McpPage = lazy(PAGE_LOADERS.mcp)
 const Notifications = lazy(PAGE_LOADERS.notifications)
 const Rules = lazy(PAGE_LOADERS.rules)
 const Projects = lazy(PAGE_LOADERS.projects)
 const SettingsPage = lazy(PAGE_LOADERS.settings)
+const Skills = lazy(PAGE_LOADERS.skills)
 const Vulns = lazy(PAGE_LOADERS.vulns)
 
 export function GlobalShell() {
@@ -183,10 +191,14 @@ export function GlobalShell() {
               <Vulns projects={list} />
             ) : view === 'rules' ? (
               <Rules />
+            ) : view === 'skills' ? (
+              <Skills />
             ) : view === 'notifications' ? (
               <Notifications />
             ) : view === 'fence' ? (
               <Fence tab={initialParams.get('tab') ?? undefined} />
+            ) : view === 'mcp' ? (
+              <McpPage />
             ) : (
               <SettingsPage />
             )}

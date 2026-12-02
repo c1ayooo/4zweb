@@ -90,6 +90,8 @@ import type {
   RuleSourceResponse,
   RuleSourceSyncResponse,
   RulesStatus,
+  SkillUploadResult,
+  SkillsResponse,
   PremisePolicy,
   PremisePolicyResponse,
   ProjectExportResult,
@@ -1260,6 +1262,14 @@ export const api = {
   syncRuleSource: () => post<RuleSourceSyncResponse>('/api/rules/source/sync', {}),
   cancelRuleSource: () => post<RuleSourceSyncResponse>('/api/rules/source/cancel', {}),
   rollbackRuleSource: () => post<RuleSourceSyncResponse>('/api/rules/source/rollback', {}),
+  // The skill library (instance + project + embedded + engine built-ins). The
+  // list is the engine's projection: `nodes` names the running nodes that carry
+  // an entry, `diagnostics` is its parse complaint. A delete answers 409 with
+  // the intents still running against it; the caller reads them from ApiError.
+  skills: () => get<SkillsResponse>('/api/skills'),
+  uploadSkill: (body: { name: string; content: string }) =>
+    post<SkillUploadResult>('/api/skills', body),
+  deleteSkill: (name: string) => del<{ deleted: boolean }>(`/api/skills/${encodeURIComponent(name)}`),
   importTraffic: (path: string, fenceHosts: string[] = []) =>
     post<ImportResult>(`${pbase()}/api/traffic/import`, { path, fence_hosts: fenceHosts }),
   trafficImportPreview: (path: string) => post<ImportPreview>(`${pbase()}/api/traffic/import/preview`, { path }),

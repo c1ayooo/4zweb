@@ -74,18 +74,15 @@ test('saving the extensions panel preserves an unsaved retention draft', async (
   const original = await mountSettings()
   api.saveSettings = async (patch: Record<string, unknown>) => ({ ...original, ...patch })
   const field = (label: string) => renderer!.root.findAllByProps({ 'aria-label': label }).find((node) => typeof node.type === 'string')!
-  const draft = '{"local":{"command":"local-preview"}}'
-  // Blank stored values are valid baselines. Refreshing settings after a save
-  // used to treat them as unloaded and replace unsaved changes in other cards.
+  // MCP moved to its own page; this card now saves only the Tavily key.
   await act(async () => {
-    field('MCP 服务器 JSON').props.onChange({ target: { value: draft } })
+    field('Tavily 搜索 Key').props.onChange({ target: { value: 'tvly-preview' } })
     field('捕获保留上限（MiB）').props.onChange({ target: { value: '4096' } })
   })
   await act(async () => { await button('保存扩展工具').props.onClick() })
-  // The MCP draft round-trips through the saved section (normalized by the
-  // parser); the retention draft in the other card must survive untouched.
-  assert.ok(field('MCP 服务器 JSON').props.value.includes('local-preview'))
+  // The retention draft in the other card must survive the sibling save.
   assert.equal(field('捕获保留上限（MiB）').props.value, '4096')
+  assert.equal(field('Tavily 搜索 Key').props.value, '')
 })
 
 test('changing the default review switch preserves an unsaved concurrency edit', async () => {
