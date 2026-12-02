@@ -2139,6 +2139,22 @@ export interface SkillsResponse {
   skills: SkillEntry[]
 }
 
+/** GET /api/skills/{name}: the listing row plus the raw SKILL.md body when
+ *  the shell can read it. `reason` explains a missing body (engine built-in
+ *  rows compile inside the engine bundle; oversized bodies are truncated). */
+export interface SkillDetail {
+  name: string
+  description: string
+  source: SkillSource
+  location?: string
+  usage?: SkillUsage
+  deletable?: boolean
+  nodes?: string[]
+  diagnostics?: string[]
+  content?: string
+  reason?: string
+}
+
 /** POST /api/skills: the entry that was written. */
 export interface SkillUploadResult {
   name: string

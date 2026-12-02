@@ -5,8 +5,8 @@ import React from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { createTestServer } from './helpers/vite.ts'
 
-// 技能页：按来源分组、触发方式徽标、运行节点、解析问题与可删除行。数据由
-// api.skills 打桩，不发真请求；删除/上传的交互由页面自己的状态承担。
+// 技能页：按来源分组、触发方式徽标、运行节点、解析问题与可删除行；行可点开
+// 看 SKILL.md 原文（api.skillDetail 打桩）。删除/上传的交互由页面自己的状态承担。
 
 let server: Awaited<ReturnType<typeof createTestServer>>
 let Skills: React.ComponentType<any>
@@ -69,4 +69,22 @@ test('解析问题醒目列出，只有 deletable 的行有删除按钮', async 
     '删除技能 project-skill',
   ])
   assert.ok(renderer!.root.findAllByProps({ 'aria-label': '技能名称' }).length === 0, 'the upload dialog is closed by default')
+})
+
+test('每行可点开详情：点击行触发 SKILL.md 详情请求', async () => {
+  // Radix Dialog 走 DOM portal，渲染内容进不了 react-test-renderer 的树；
+  // 弹层内容的断言在 skill-detail-dialog.test.ts 里用桩 UI 做，这里只验证
+  // 页面把点击接线到了详情请求。
+  const detailCalls: string[] = []
+  api.skillDetail = async (name: string) => {
+    detailCalls.push(name)
+    return { name, description: '', source: 'embedded', content: 'x' }
+  }
+  await mount()
+
+  await act(async () => {
+    renderer!.root.findByProps({ 'aria-label': '查看技能 recon-notes' }).props.onClick()
+  })
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+  assert.deepEqual(detailCalls, ['recon-notes'], 'clicking a row fetches its detail')
 })

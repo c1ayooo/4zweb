@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Blocks, FileText, Trash2, TriangleAlert, Upload } from 'lucide-react'
+import { Blocks, ChevronRight, FileText, Trash2, TriangleAlert, Upload } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -19,20 +19,30 @@ import {
   useConfirm,
 } from '@cyber/ui'
 import { Page, Panel } from '@/components/Page'
+import { SkillDetailDialog } from '@/components/SkillDetailDialog'
 import { api, ApiError } from '@/lib/api'
 import { useLoad } from '@/lib/hooks'
 import type { SkillDeleteBlocked, SkillEntry, SkillSource, SkillUsage } from '@/lib/types'
 
-// 五个来源固定顺序：内嵌在引擎里，操作员和两个上传目录在实例/项目数据里，
+// 五个来源固定顺序：外壳自带、操作员和两个上传目录在实例/项目数据里，
 // 引擎内置随 scan 编译进去。分组顺序就是这五级，未知来源排在最后。
 const SOURCE_ORDER: SkillSource[] = ['embedded', 'operator', 'uploaded', 'project', 'builtin']
 
 const SOURCE_LABEL: Record<SkillSource, string> = {
-  embedded: '内嵌',
+  embedded: '平台内嵌',
   operator: '操作员（--skills）',
   uploaded: '实例上传',
   project: '项目上传',
   builtin: '引擎内置',
+}
+
+/** 组说明：内嵌与内置不是一回事——一个在实例磁盘上，一个编译在引擎里。 */
+const SOURCE_HINT: Record<SkillSource, string> = {
+  embedded: '外壳随二进制自带，启动时写入实例技能目录；升级实例随之更新。',
+  operator: '实例启动参数 --skills 指定的技能文件，每个 run 都注入。',
+  uploaded: '上传到实例技能目录，节点在系统提示词里自行发现。',
+  project: '上传到项目 case 目录，随本项目每次派发注入。',
+  builtin: '编译进引擎 bundle 的技能（cyber、audit-* 等），随节点上报；实例磁盘上没有文件。',
 }
 
 const SOURCE_VARIANT: Record<SkillSource, 'muted' | 'outline' | 'info' | 'primary' | 'success'> = {
@@ -62,19 +72,21 @@ interface Blocked {
   intents: string[]
 }
 
-function usageOf(skill: SkillEntry): SkillUsage | undefined {
+function usageOf(skill: { usage?: SkillUsage }): SkillUsage | undefined {
   return skill.usage && skill.usage in USAGE_LABEL ? skill.usage : undefined
 }
 
-function sourceOf(skill: SkillEntry): SkillSource {
-  return skill.source in SOURCE_LABEL ? skill.source : 'embedded'
+function sourceOf(skill: { source?: SkillSource }): SkillSource {
+  return skill.source && skill.source in SOURCE_LABEL ? skill.source : 'embedded'
 }
 
-/** 技能库：按来源分组的条目、每个节点的可用性、解析问题与显式上传/删除。 */
+/** 技能库：按来源分组的条目、每个节点的可用性、解析问题与显式上传/删除；
+ *  行可点开看 SKILL.md 原文。 */
 export function Skills() {
   const confirm = useConfirm()
   const list = useLoad(api.skills, [])
   const [deleting, setDeleting] = useState('')
+  const [viewing, setViewing] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [blocked, setBlocked] = useState<Blocked | null>(null)
@@ -191,6 +203,7 @@ export function Skills() {
             bodyClassName="p-0"
             data-testid={`skill-group-${source}`}
           >
+            <p className="border-b border-hairline px-3 py-2 text-[11px] leading-4 text-ink-3">{SOURCE_HINT[source]}</p>
             <ul role="list" className="divide-y divide-hairline" aria-label={`${SOURCE_LABEL[source]}技能`}>
               {rows.map(skill => {
                 const usage = usageOf(skill)
@@ -199,36 +212,44 @@ export function Skills() {
                 return (
                   <li key={`${source}:${skill.name}`} className="px-3 py-2.5">
                     <div className="flex min-w-0 items-start gap-2.5">
-                      <FileText className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <span className="truncate text-[13px] font-medium leading-5 text-ink">{skill.name}</span>
-                          {usage && <Badge size="sm" variant={USAGE_VARIANT[usage]}>{USAGE_LABEL[usage]}</Badge>}
-                        </div>
-                        {skill.description && (
-                          <p className="zrcin-break text-[12px] leading-5 text-ink-2">{skill.description}</p>
-                        )}
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4 text-ink-3">
-                          {nodes.length > 0
-                            ? nodes.map(node => <Badge key={node} size="sm" variant="outline">{node}</Badge>)
-                            : <span>未在运行节点上发现</span>}
-                          {skill.location && (
-                            <span className="zrcin-break font-mono">{skill.location}</span>
+                      <button
+                        type="button"
+                        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-md text-left hover:bg-muted"
+                        onClick={() => setViewing(skill.name)}
+                        aria-label={`查看技能 ${skill.name}`}
+                      >
+                        <FileText className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 space-y-1">
+                          <span className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className="truncate text-[13px] font-medium leading-5 text-ink underline-offset-2 group-hover:underline">{skill.name}</span>
+                            {usage && <Badge size="sm" variant={USAGE_VARIANT[usage]}>{USAGE_LABEL[usage]}</Badge>}
+                          </span>
+                          {skill.description && (
+                            <span className="zrcin-break block text-[12px] leading-5 text-ink-2">{skill.description}</span>
                           )}
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4 text-ink-3">
+                            {nodes.length > 0
+                              ? nodes.map(node => <Badge key={node} size="sm" variant="outline">{node}</Badge>)
+                              : <span>未在运行节点上发现</span>}
+                            {skill.location && (
+                              <span className="zrcin-break font-mono">{skill.location}</span>
+                            )}
+                          </span>
+                        </span>
+                        <ChevronRight className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
+                      </button>
+                      {diagnostics.length > 0 && (
+                        <div role="alert" className="w-full">
+                          <Callout tone="warning" icon={<TriangleAlert className="h-4 w-4" />}>
+                            <span className="space-y-0.5">
+                              <span className="block font-medium">解析问题</span>
+                              {diagnostics.map((line, index) => (
+                                <span key={index} className="zrcin-break block text-[12px] leading-5">{line}</span>
+                              ))}
+                            </span>
+                          </Callout>
                         </div>
-                        {diagnostics.length > 0 && (
-                          <div role="alert">
-                            <Callout tone="warning" icon={<TriangleAlert className="h-4 w-4" />}>
-                              <div className="space-y-0.5">
-                                <div className="font-medium">解析问题</div>
-                                {diagnostics.map((line, index) => (
-                                  <div key={index} className="zrcin-break text-[12px] leading-5">{line}</div>
-                                ))}
-                              </div>
-                            </Callout>
-                          </div>
-                        )}
-                      </div>
+                      )}
                       {skill.deletable && (
                         <Button
                           size="xs"
@@ -253,6 +274,8 @@ export function Skills() {
         ))}
       </div>
 
+      {viewing && <SkillDetailDialog name={viewing} onClose={() => setViewing('')} />}
+
       {uploadOpen && (
         <UploadSkillDialog
           onClose={() => setUploadOpen(false)}
@@ -267,6 +290,7 @@ export function Skills() {
     </Page>
   )
 }
+
 
 /** 上传技能：名称 + Markdown 正文。400 的后端 error 原样显示在弹层里。 */
 function UploadSkillDialog({ onClose, onUploaded }: {

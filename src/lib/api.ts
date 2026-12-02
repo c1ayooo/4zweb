@@ -91,6 +91,7 @@ import type {
   RuleSourceSyncResponse,
   RulesStatus,
   SkillUploadResult,
+  SkillDetail,
   SkillsResponse,
   PremisePolicy,
   PremisePolicyResponse,
@@ -1267,6 +1268,7 @@ export const api = {
   // an entry, `diagnostics` is its parse complaint. A delete answers 409 with
   // the intents still running against it; the caller reads them from ApiError.
   skills: () => get<SkillsResponse>('/api/skills'),
+  skillDetail: (name: string) => get<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
   uploadSkill: (body: { name: string; content: string }) =>
     post<SkillUploadResult>('/api/skills', body),
   deleteSkill: (name: string) => del<{ deleted: boolean }>(`/api/skills/${encodeURIComponent(name)}`),
