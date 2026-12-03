@@ -67,9 +67,14 @@ export function Assets() {
   const search = useDebounced(query, 200)
   const [fence, setFence] = useState<FenceFilter>('')
   const [tag, setTag] = useState('')
+  // 意图过滤：服务端 ?intent_id= 只返回该方向真碰过的行（捕获流量或事实声明）。
+  const [intent, setIntent] = useState('')
   const [view, setView] = useState<'table' | 'graph'>('graph')
-  const table = usePoll(api.assetsTable, 10_000)
+  const table = usePoll(() => api.assetsTable(intent), 10_000, [intent])
   const rows = table.data?.rows ?? []
+  // 下拉选项读项目意图清单而不是当前行的并集：过滤生效后行里只剩选中的
+  // 那个意图，从行反推选项会让下拉缩水成单项、回不去。
+  const intents = useLoad(async () => (view === 'table' ? api.intents() : []), [view])
   const tags = useMemo(() => allAssetTags(rows), [rows])
   const filtered = useMemo(
     () => filterAssetRows(rows, { query: search, fence, tag }),
@@ -80,6 +85,7 @@ export function Assets() {
   const [importOpen, setImportOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const unlinked = table.data?.unlinked_vulns ?? 0
+  const unshaped = table.data?.unshaped_facts ?? 0
 
   // A selection that the filter (or a reload) no longer shows must not leave
   // a stale sheet open over a different table.
@@ -146,6 +152,21 @@ export function Assets() {
                   {chip.label}
                 </Button>
               ))}
+              {(intents.data?.length ?? 0) > 0 && (
+                <Select value={intent || '__all__'} onValueChange={(value) => setIntent(value === '__all__' ? '' : value)}>
+                  <SelectTrigger className="h-8 w-[170px]" aria-label="按意图筛选">
+                    <span>按意图：{intent ? intents.data?.find((it) => it.id === intent)?.title || intent : '全部'}</span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">全部意图</SelectItem>
+                    {intents.data?.map((it) => (
+                      <SelectItem key={it.id} value={it.id}>
+                        {it.title || it.id}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               {tags.length > 0 && (
                 <Select value={tag || '__all__'} onValueChange={(value) => setTag(value === '__all__' ? '' : value)}>
                   <SelectTrigger className="h-8 w-[150px]" aria-label="按标签筛选">
@@ -241,6 +262,15 @@ export function Assets() {
               <span className="ml-auto text-[11px] text-ink-3">查看</span>
             </button>
           )}
+
+          {unshaped > 0 && (
+            <div className="flex w-full items-center gap-2 rounded-lg border border-hairline bg-surface-2/40 px-3 py-2.5 text-[12px] text-ink-2">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
+              <span>
+                {unshaped} 条事实的标题不是裸主机或 IP（未收编）：没有计入任何资产行，也不会被静默丢弃
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -296,6 +326,11 @@ function AssetTableRow({ row, onOpen }: { row: AssetRow; onOpen: () => void }) {
       <td className="px-3 py-2.5">
         <span className="zrcin-break font-mono text-[13px] font-medium text-ink">{row.key}</span>
         <span className="ml-2 text-[11px] text-ink-3">{kindLabel(row.kind)}</span>
+        {row.vhosts?.map((v) => (
+          <Badge key={v} size="sm" variant="muted" className="ml-1.5 align-middle" title="Host 头里的虚域名，归属本行">
+            {v}
+          </Badge>
+        ))}
         <HoneypotBadge hint={row.honeypot} className="ml-2 align-middle" />
       </td>
       <td className="zrcin-nums hidden px-3 py-2.5 text-right font-mono text-[11px] text-ink-2 @xl:table-cell">{row.host_count}</td>
@@ -433,6 +468,11 @@ function DetailBody({ detail, onChanged }: { detail: AssetDetail; onChanged: () 
           <Badge size="sm" variant="muted">{row.target ? '目标' : '非目标'}</Badge>
         )}
         <HoneypotBadge hint={row.honeypot} />
+        {row.vhosts?.map((v) => (
+          <Badge key={v} size="sm" variant="muted" title="Host 头里的虚域名，归属本行">
+            {v}
+          </Badge>
+        ))}
         <span className="text-[11px] text-ink-3">{kindLabel(row.kind)} · {row.host_count} 主机 · {row.requests} 请求</span>
       </div>
 
@@ -459,6 +499,11 @@ function DetailBody({ detail, onChanged }: { detail: AssetDetail; onChanged: () 
               <span className="zrcin-break font-mono text-[12px] text-ink">{host.host}</span>
               <Badge size="sm" variant={fenceVariant(host.fence)}>{FENCE_LABELS[fenceStateOf(host)]}</Badge>
               <HoneypotBadge hint={host.honeypot} />
+              {host.vhosts?.map((v) => (
+                <Badge key={v} size="sm" variant="muted" title="Host 头里的虚域名，归属本主机">
+                  {v}
+                </Badge>
+              ))}
               <span className="zrcin-nums ml-auto font-mono text-[11px] text-ink-3">
                 {host.requests} 请求
                 {host.intents?.length ? ` · ${host.intents.length} 意图` : ''}
@@ -476,8 +521,13 @@ function DetailBody({ detail, onChanged }: { detail: AssetDetail; onChanged: () 
         ) : (
           <ul role="list" className="divide-y divide-hairline rounded-lg border border-hairline">
             {detail.urls.map((u) => (
-              <li key={u.url} className="px-3 py-2">
+              <li key={`${u.method ?? ''}|${u.url}`} className="px-3 py-2">
                 <div className="flex flex-wrap items-center gap-2">
+                  {u.method && (
+                    <span className="font-mono text-[10px] font-medium text-ink-3" aria-label="HTTP 方法">
+                      {u.method}
+                    </span>
+                  )}
                   <span className="zrcin-break min-w-0 flex-1 font-mono text-[11px] leading-5 text-ink">{u.url}</span>
                   {u.verdict && (
                     <Badge

@@ -1306,8 +1306,9 @@ export const api = {
 
 
   // 资产页投影（spec #1 工单6/#7）：表格一行一个域名，详情下钻该行。
-  assetsTable: (options?: RequestOptions) =>
-    get<AssetTableResponse>(`${pbase()}/api/assets/table`, options),
+  // intent 非空时只返回该意图真碰过的行（捕获流量或事实声明）。
+  assetsTable: (intent = '', options?: RequestOptions) =>
+    get<AssetTableResponse>(`${pbase()}/api/assets/table${queryString({ intent_id: intent })}`, options),
   assetDetail: (key: string, host?: string, options?: RequestOptions) =>
     get<AssetDetail>(`${pbase()}/api/assets/detail${queryString({ key, host })}`, options),
   unlinkedVulns: (options?: RequestOptions) =>

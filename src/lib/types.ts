@@ -3129,6 +3129,12 @@ export interface AssetRow {
   last_seen?: string
   /** Static honeypot hint; display only, never a fact. */
   honeypot?: AssetHoneypot
+  /** Directions whose captured traffic or declared facts touched any host
+   *  under the row; server-side, also the ?intent_id= filter's key set. */
+  intents?: string[]
+  /** Host-header domains observed on requests that named an IP host under
+   *  the row: the virtual-host dimension, folded here instead of rows. */
+  vhosts?: string[]
 }
 
 export interface AssetHostDetail {
@@ -3142,6 +3148,9 @@ export interface AssetHostDetail {
   requests: number
   statuses?: Record<string, number>
   intents?: string[]
+  /** Virtual-host dimension of this exact host (Host-header domains on
+   *  requests that named it by IP), display only. */
+  vhosts?: string[]
   last_seen?: string
   vulns: number
   /** Static honeypot hint; display only, never a fact. */
@@ -3152,6 +3161,9 @@ export interface AssetHostDetail {
  *  newest exchange's response summary. */
 export interface TrafficURLRow {
   url: string
+  /** The endpoint's HTTP method; part of the identity since the projection
+   *  splits same-path rows per method. Absent on legacy reads. */
+  method?: string
   requests: number
   statuses?: Record<string, number>
   intents?: string[]
@@ -3179,6 +3191,9 @@ export interface AssetDetail {
 export interface AssetTableResponse {
   rows: AssetRow[]
   unlinked_vulns: number
+  /** Fact titles that normalized to no host identity (未收编): counted apart
+   *  instead of becoming rows or vanishing. */
+  unshaped_facts?: number
   total: number
 }
 
